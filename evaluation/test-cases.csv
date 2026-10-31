@@ -1,0 +1,13 @@
+id,scenario,expected,status,evidence
+MAN-01,Android permission granted,Camera preview and capture work,not_run,
+MAN-02,Android permission denied,Clear explanation and permission recovery,not_run,
+MAN-03,Mock mode scan,Demo label and unknown result with saved history,not_run,
+MAN-04,Real banana scan with Qwen,Visible observations and bounded recommendation; live mode label,not_run,
+MAN-05,Non-banana or blurred image,Unknown or request a clearer banana photo,not_run,
+MAN-06,Wrong laptop address,Actionable connection error and retry,not_run,
+MAN-07,Model server unavailable,Visible error and no substitution with demo result,not_run,
+MAN-08,Backend restart,Scan history persists in SQLite,not_run,
+MAN-09,Clear history,Records disappear after confirmation,not_run,
+MAN-10,External API unavailable,Scan still works; nutrition unavailable or labeled cached,not_run,
+MAN-11,Pairing key mismatch,Unauthorized error without exposing key,not_run,
+MAN-12,Two purchase goals,Today and later give goal-appropriate guidance,not_run,

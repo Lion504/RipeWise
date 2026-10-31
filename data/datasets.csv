@@ -1,0 +1,6 @@
+dataset_id,title,version,source_url,publisher_original_count,publisher_augmented_or_total_count,labels,license,planned_use,download_status,checked_on
+bananaimagebd_ripeness,BananaImageBD ripeness,2,https://data.mendeley.com/datasets/ptfscwtnyz/2,820,2457,"green;semi-ripe;ripe;overripe",CC-BY-4.0,ripeness baseline,not_downloaded,2026-10-30
+fresh_rotten_mendeley,Fresh and Rotten Fruits Dataset for Machine-Based Evaluation of Fruit Quality,1,https://data.mendeley.com/datasets/bdd69gyhv8/1,3200,12335,"8 fruit types x fresh/rotten",CC-BY-4.0,visible condition baseline,not_downloaded,2026-10-30
+fruits360_100x100,Fruits-360 100x100,2026.9.27.0,https://github.com/fruits-360/fruits-360-100x100,,,268 classes,CC-BY-SA-4.0,"later recognition; README reports 190876 total; pin commit before download",not_downloaded,2026-10-30
+own_phone_pilot,RipeWise own-phone pilot,planned,,,,"unripe;turning;ripe;overripe;uncertain;negative",undecided,"target 300 photos; 0 acquired by starter",not_collected,2026-10-30
+fresh_stale_candidate,Fresh and Stale Images of Fruits and Vegetables,1,https://www.kaggle.com/datasets/raghavrpotdar/fresh-and-stale-images-of-fruits-and-vegetables,,,12 classes,"CC0 on card; borrowed-image provenance unresolved",optional vegetable research only,not_downloaded,2026-10-30
