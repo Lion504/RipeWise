@@ -1,29 +1,67 @@
+# Local dependencies and tool environments
 node_modules/
 .tools/
 .venv/
+venv/
+
+# Python caches and test reports
 __pycache__/
 *.py[cod]
-.pytest_cache/
 *.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage/
+
+# Private configuration; keep reusable examples
 .env
-.env.local
-.env.*.local
+.env.*
 !.env.example
+!.env.*.example
+
+# Expo, builds and generated native projects
 .expo/
 dist/
 build/
+*.tsbuildinfo
 mobile/android/
 mobile/ios/
+.gradle/
+local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Local SQLite databases and sidecar files
 *.db
 *.db-shm
 *.db-wal
+*.db-journal
 *.sqlite*
-data/raw/*
-!data/raw/.gitkeep
-data/processed/*
-!data/processed/.gitkeep
-models/*
-!models/.gitkeep
-evaluation/results/*
-!evaluation/results/.gitkeep
+
+# Local datasets, weights and generated experiment results
+/data/raw/*
+!/data/raw/.gitkeep
+/data/processed/*
+!/data/processed/.gitkeep
+/models/*
+!/models/.gitkeep
+/evaluation/results/*
+!/evaluation/results/.gitkeep
+/experiments/outputs/*
+!/experiments/outputs/.gitkeep
+*.gguf
+*.safetensors
+
+# Notebook checkpoints, logs and operating-system metadata
+.ipynb_checkpoints/
+*.log
 .DS_Store
+Thumbs.db
+
+# Local sprint planning documents
+/docs/sprints/
