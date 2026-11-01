@@ -15,6 +15,9 @@ A banana-first Android school project helping buyers compare visible ripeness an
 
 - [Project plan and architecture](docs/PLAN.md)
 - [Developer notes and repository map](DEV.md)
+- [API contract](docs/API.md)
+- [Database design](docs/DATABASE.md)
+- [Banana label definitions](docs/BANANA_LABELS.md)
 - [Dataset sources and evaluation method](docs/DATASETS.md)
 - [Implementation and testing status](docs/TEST_RESULTS.md)
 

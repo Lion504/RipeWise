@@ -39,6 +39,9 @@ RipeWise/
 ├── models/               local model weights
 ├── docs/
 │   ├── PLAN.md
+│   ├── API.md
+│   ├── DATABASE.md
+│   ├── BANANA_LABELS.md
 │   ├── DATASETS.md
 │   └── TEST_RESULTS.md
 ├── README.md
@@ -80,23 +83,31 @@ The root `Justfile` coordinates commands; each project retains its own dependenc
 
 Setup commands use `uv sync --locked` and `bun install --frozen-lockfile`. Each project has a generated lockfile; commit it alongside its manifest. Lockfiles reproduce resolved package versions but do not guarantee application behavior or GPU compatibility. Application entry points are not implemented yet.
 
-To intentionally update dependencies, run `uv lock --upgrade --project backend`, `uv lock --upgrade --project experiments`, or `bun update` inside `mobile/`, then review the lockfile changes and run local checks.
-
 Check GPU/PyTorch compatibility in Colab before installing the experiment environment. When initializing the mobile app, run `bunx expo install --check` and resolve any SDK compatibility issues after dependency changes. See the [uv project guide](https://docs.astral.sh/uv/guides/projects/) and [Expo CLI dependency checks](https://docs.expo.dev/more/expo-cli/).
 
-## Local formatting
+## Team contribution workflow
+
+1. Start a focused branch from current `main`, using a descriptive name such as `feature/banana-upload` or `fix/image-validation`.
+2. Follow [PLAN](docs/PLAN.md), the [API contract](docs/API.md), [database design](docs/DATABASE.md) and [banana labels](docs/BANANA_LABELS.md). Update the relevant document in the same change if a shared interface changes.
+3. Run local checks below and any tests relevant to the change. Record actual evaluation evidence in [TEST_RESULTS](docs/TEST_RESULTS.md).
+4. Open a pull request explaining the change, validation and remaining limitations. Review the diff for secrets, datasets, model weights and generated outputs.
+5. Merge after team review and a passing **Formatting and dependencies** check. GitHub enforces this only when configured as a required branch check.
+
+### Local checks
 
 After backend/mobile setup:
 
 ```sh
-just format-check  # Check Python formatting/lint and mobile JS/TS/JSON
+just format-check  # Python formatting/lint and mobile JS/TS/JSON
 just format        # Apply formatting and Python import fixes
+uv lock --check --project backend
+uv lock --check --project experiments
 ```
 
-Ruff covers backend, experiments, scripts and notebooks using the backend development environment. Prettier covers the mobile project. The `Checks` GitHub Actions workflow runs the same formatting rules on pushes and pull requests, validates both Python lockfiles, and installs mobile dependencies with the frozen lockfile.
+Ruff covers backend, experiments, scripts and notebooks; Prettier covers mobile. `just setup-mobile` verifies its frozen lockfile. The `Checks` workflow repeats formatting and dependency checks on pushes and pull requests.
 
-## Development conventions
+### Dependency changes
 
-- Follow the implementation sequence in [PLAN](docs/PLAN.md); local sprint backlogs provide acceptance criteria.
-- Keep private settings, datasets, generated outputs and model weights out of Git.
-- Record executed checks and measured results in [TEST_RESULTS](docs/TEST_RESULTS.md).
+Add Python packages with `uv add --project backend PACKAGE` or `uv add --project experiments PACKAGE`; add mobile packages with `bun add PACKAGE` inside `mobile/`. Preserve our version-range policy and check Expo compatibility for native packages.
+
+For intentional upgrades, use `uv lock --upgrade --project backend`, `uv lock --upgrade --project experiments`, or `bun update` inside `mobile/`. Commit the affected manifest and generated lockfile together, review transitive changes and rerun local checks.

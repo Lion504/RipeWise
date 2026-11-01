@@ -12,7 +12,7 @@ We will use **BananaImageBD originals for ripeness** and **the Mendeley fresh/ro
 
 ## Evaluation method
 
-Use human-reviewed labels for visible ripeness and defects. Preserve source labels: overripe and rotten are not interchangeable, and brown spotting alone does not prove rot. Product limitations are defined in [PLAN](PLAN.md#product-and-first-useful-result).
+Use the human-reviewed definitions and source mappings in [BANANA_LABELS](BANANA_LABELS.md). Product limitations are defined in [PLAN](PLAN.md#product-and-first-useful-result).
 
 Split by physical fruit/bunch, capture session and source before augmentation. Keep related photos in one split and reserve an untouched final test set.
 
