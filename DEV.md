@@ -57,7 +57,7 @@ RipeWise/
 
 ## Dependencies
 
-Bun manages `mobile/package.json`; uv manages the separate Python projects in `backend/` and `experiments/`. Both Python environments select Python 3.12. Dependencies use `>=` minimums; mobile packages also have upper bounds to keep the Expo SDK release family compatible.
+Bun manages `mobile/package.json`; uv manages the separate Python projects in `backend/` and `experiments/`. Both Python environments select Python 3.12. Dependencies use `>=` minimums with mobile compatibility bounds. React is pinned to the exact version required by the selected Expo SDK.
 
 | Project     | Included dependencies                                                                                                               |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -69,7 +69,7 @@ SQLite is built into Python. llama.cpp is a separate executable. MCP, RAG and na
 
 ## Dependency setup
 
-Install [Just](https://just.systems/man/en/installation.html), uv and Bun first. On macOS, Just is available through `brew install just`. From the repository root:
+Install [Just](https://just.systems/man/en/installation.html), uv and Bun first. Expo development also requires Node.js 24.x (at least 24.3.0), as declared in `mobile/package.json`. On macOS, Just is available through `brew install just`. From the repository root:
 
 ```sh
 just                    # List commands
@@ -83,7 +83,7 @@ The root `Justfile` coordinates commands; each project retains its own dependenc
 
 Setup commands use `uv sync --locked` and `bun install --frozen-lockfile`. Each project has a generated lockfile; commit it alongside its manifest. Lockfiles reproduce resolved package versions but do not guarantee application behavior or GPU compatibility. Application entry points are not implemented yet.
 
-Check GPU/PyTorch compatibility in Colab before installing the experiment environment. When initializing the mobile app, run `bunx expo install --check` and resolve any SDK compatibility issues after dependency changes. See the [uv project guide](https://docs.astral.sh/uv/guides/projects/) and [Expo CLI dependency checks](https://docs.expo.dev/more/expo-cli/).
+Check GPU/PyTorch compatibility in Colab before installing the experiment environment. After mobile dependency changes, run `bun --bun node_modules/expo/bin/cli install --check` inside `mobile/` to verify Expo compatibility. See the [uv project guide](https://docs.astral.sh/uv/guides/projects/) and [Expo CLI dependency checks](https://docs.expo.dev/more/expo-cli/).
 
 ## Team contribution workflow
 
@@ -104,7 +104,7 @@ uv lock --check --project backend
 uv lock --check --project experiments
 ```
 
-Ruff covers backend, experiments, scripts and notebooks; Prettier covers mobile. `just setup-mobile` verifies its frozen lockfile. The `Checks` workflow repeats formatting and dependency checks on pushes and pull requests.
+Ruff covers backend, experiments, scripts and notebooks; Prettier covers mobile. `just setup-mobile` verifies its frozen lockfile. The `Checks` workflow repeats formatting, lockfile and Expo compatibility checks on pushes and pull requests. Formatting runs through Bun locally and in CI; both mobile scripts load the root ignore file.
 
 ### Dependency changes
 

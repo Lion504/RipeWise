@@ -20,9 +20,9 @@ For each run, record image source/split, model and vision-file checksums, runtim
 
 ## Metrics
 
-Use the evaluation targets in [PLAN](PLAN.md#evaluation-targets). The smoke set verifies the workflow; the held-out benchmark measures:
+The smoke set verifies the workflow; the held-out benchmark measures:
 
-- Ripeness confusion matrix, per-class precision/recall and macro F1 on labelled banana examples.
+- Separate ripeness and visible-condition confusion matrices, per-class precision/recall and macro F1 on reviewed labels. Exclude unannotated condition labels from condition metrics.
 - How often supported bananas are accepted, uncertain, or rejected, and how often non-bananas are incorrectly accepted as bananas.
 - Results for low light, multiple objects, blur and damaged examples separately.
 - Median and 95th-percentile end-to-end latency, model/version, image size, prompt version and hardware.
@@ -31,3 +31,5 @@ Use the evaluation targets in [PLAN](PLAN.md#evaluation-targets). The smoke set 
 Record the decision and observable evidence; confidence calibration needs a separate evaluation.
 
 Templates are in [data/labels.csv](../data/labels.csv) and [data/evaluation.csv](../data/evaluation.csv). They contain headers only. Keep actual results distinct from expected behaviour and illustrative examples.
+
+In `data/evaluation.csv`, status fields use `assessed`, `unclear` or `unsupported`; condition fields use [BANANA_LABELS](BANANA_LABELS.md). A blank expected condition means unannotated, not a negative example. A blank prediction means no label was returned; status and error fields distinguish abstention from technical failure.
