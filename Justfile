@@ -25,10 +25,10 @@ setup-training:
 format-check:
     uv run --locked --project backend ruff format --check backend experiments scripts notebooks
     uv run --locked --project backend ruff check backend experiments scripts notebooks
-    cd mobile && bun run format:check
+    cd mobile && bun run --bun format:check
 
 # Apply Python formatting/import fixes and mobile formatting.
 format:
     uv run --locked --project backend ruff check --fix backend experiments scripts notebooks
     uv run --locked --project backend ruff format backend experiments scripts notebooks
-    cd mobile && bun run format
+    cd mobile && bun run --bun format

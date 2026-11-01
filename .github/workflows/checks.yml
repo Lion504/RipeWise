@@ -44,3 +44,10 @@ jobs:
       - name: Check mobile formatting
         working-directory: mobile
         run: bun run --bun format:check
+
+      - name: Check Expo dependency compatibility
+        working-directory: mobile
+        env:
+          CI: "1"
+          EXPO_OFFLINE: "1"
+        run: bun --bun node_modules/expo/bin/cli install --check
