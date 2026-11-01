@@ -1,6 +1,6 @@
 # Database design
 
-Version 1 schema for SQLite at `backend/data/ripewise.db`, configured by the root `.env.example`. The schema, query functions and seed loading are implemented in `backend/app/db/`; reviewed guide content is not written yet. The root `data/` folder is for datasets, not application storage.
+Version 1 schema for SQLite at `backend/data/ripewise.db`, configured by the root `.env.example`. The schema, query functions and seed loading are implemented in `backend/app/db/`; banana guide v1 (`backend/app/db/seed/guides/banana-selection-v1.json`) awaits teammate review. The root `data/` folder is for datasets, not application storage.
 
 ## Relationships
 
