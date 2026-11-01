@@ -11,8 +11,8 @@
   },
   "devDependencies": {
     "@types/react": ">=19.3.0 <19.4.0",
-    "typescript": ">=7.0.2 <8.0.0",
-    "prettier": ">=3.9.10 <4.0.0"
+    "prettier": ">=3.9.10 <4.0.0",
+    "typescript": "~6.0.3"
   },
   "scripts": {
     "format": "prettier --ignore-path ../.prettierignore --write \"**/*.{js,jsx,ts,tsx,json}\"",
