@@ -21,6 +21,14 @@ setup-experiments:
 setup-training:
     uv sync --locked --project experiments --extra training
 
+# Create or update the SQLite database; pass --samples to load mock demo history.
+db-init *args:
+    cd backend && uv run --locked python -m app.db {{args}}
+
+# Run backend tests.
+test-backend:
+    cd backend && uv run --locked pytest
+
 # Check Python formatting/imports and mobile formatting locally.
 format-check:
     uv run --locked --project backend ruff format --check backend experiments scripts notebooks

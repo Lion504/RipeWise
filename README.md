@@ -2,7 +2,7 @@
 
 A banana-first Android school project helping buyers compare visible ripeness and condition and make their own produce-selection decisions.
 
-**Status:** scaffold with dependency manifests; application entry points are not implemented yet.
+**Status:** scaffold with dependency manifests. The SQLite database and its two model tools are implemented in `backend/app/`; application entry points are not implemented yet.
 
 ## Planned stack
 

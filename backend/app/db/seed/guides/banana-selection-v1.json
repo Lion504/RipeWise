@@ -1,0 +1,64 @@
+{
+    "guide_key": "banana-selection",
+    "version": "1",
+    "produce": "banana",
+    "title": "Choosing bananas by visible appearance",
+    "sources": [
+        {
+            "ref": "usda_ams_guide",
+            "title": "USDA Visual Aid: Color Index Numbers for Banana Ripening",
+            "url": "https://www.ams.usda.gov/sites/default/files/media/Bananas_Visual_Aid%5B1%5D.pdf",
+            "accessed_at": "2026-11-01"
+        },
+        {
+            "ref": "usda_inspect_inst",
+            "title": "USDA Shipping Point and Market Inspection Instructions for Bananas",
+            "url": "https://www.ams.usda.gov/sites/default/files/media/Bananas_Inspection_Instructions%5B1%5D.pdf",
+            "accessed_at": "2026-11-01"
+        },
+        {
+            "ref": "usda_fns_storage",
+            "title": "USDA Food and Nutrition Administration: Storing Fresh Produce",
+            "url": "https://www.fna.usda.gov/fs/produce-safety/storage",
+            "accessed_at": "2026-11-01"
+        }
+    ],
+    "points": [
+        {
+            "stage": "unripe",
+            "topic": "appearance",
+            "text": "A green or light green peel (USDA colour stages 1–2) shows the banana has not started ripening.",
+            "source": "usda_ams_guide"
+        },
+        {
+            "stage": "turning",
+            "topic": "appearance",
+            "text": "A peel that is a mix of green and yellow (USDA colour stages 3–4) shows the banana is turning ripe.",
+            "source": "usda_ams_guide"
+        },
+        {
+            "stage": "ripe",
+            "topic": "appearance",
+            "text": "A yellow peel with green tips (stage 5) or a fully yellow peel (stage 6) shows a ripe banana.",
+            "source": "usda_ams_guide"
+        },
+        {
+            "stage": "overripe",
+            "topic": "appearance",
+            "text": "Small brown specks on a yellow peel appear as bananas become fully ripe; in advanced cases the spots grow large and cover most of the peel.",
+            "source": "usda_inspect_inst"
+        },
+        {
+            "stage": "any",
+            "topic": "defects",
+            "text": "Chilled bananas can ripen to a dull or smoky yellow instead of bright yellow. Frozen bananas turn black and will not ripen.",
+            "source": "usda_inspect_inst"
+        },
+        {
+            "stage": "any",
+            "topic": "storage",
+            "text": "Keep bananas in dry storage between 60°F and 70°F (15°C–21°C) rather than in cold refrigeration to protect peel quality and permit proper ripening.",
+            "source": "usda_fns_storage"
+        }
+    ]
+}

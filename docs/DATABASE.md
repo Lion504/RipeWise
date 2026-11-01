@@ -1,12 +1,14 @@
 # Database design
 
-Version 1 plan for SQLite at `backend/data/ripewise.db`, configured by the root `.env.example`. Tables and migrations are not implemented yet. The root `data/` folder is for datasets, not application storage.
+Version 2 schema for SQLite at `backend/data/ripewise.db`, configured by the root `.env.example`. The schema, query functions, nutrition cache storage and seed loading are implemented in `backend/app/db/`. Banana guide v2 supersedes draft v1 with corrected appearance guidance and storage wording; both versions remain available so existing scan references are preserved. Guide content awaits teammate review. The root `data/` folder is for datasets, not application storage.
 
 ## Relationships
 
 ```mermaid
 erDiagram
     PRODUCE_GUIDES ||--o{ GUIDE_SOURCES : cites
+    PRODUCE_GUIDES ||--o{ GUIDE_POINTS : contains
+    GUIDE_SOURCES ||--o{ GUIDE_POINTS : supports
     PRODUCE_GUIDES o|--o{ SCANS : informs
 
     PRODUCE_GUIDES {
@@ -15,7 +17,6 @@ erDiagram
         text version
         text produce
         text title
-        text points_json
     }
     GUIDE_SOURCES {
         integer id PK
@@ -23,6 +24,15 @@ erDiagram
         text title
         text url
         text accessed_at
+    }
+    GUIDE_POINTS {
+        integer id PK
+        integer guide_id FK
+        integer position
+        text stage
+        text topic
+        text text
+        integer source_id FK
     }
     SCANS {
         text id PK
@@ -48,7 +58,9 @@ erDiagram
     }
 ```
 
-A scan references zero or one guide version. A guide version can support multiple scans and cite multiple sources. Nutrition facts are cached independently of assessments. The [nutrition API contract](API.md#nutrition-facts) defines Fruityvice lookup and cache states.
+A scan references zero or one guide version. A guide version can support multiple scans and cite multiple sources. Each guide point belongs to one ripeness stage (or `any`) and one topic and cites one source of the same guide version, so guidance can be filtered by the assessed stage. Nutrition facts are cached independently of assessments. The [nutrition API contract](API.md#nutrition-facts) defines Fruityvice lookup and cache states.
+
+`insert_guide()` ensures that each guide point references a source belonging to the same guide version. The SQL foreign keys ensure that the referenced guide and source exist.
 
 ## Tables and constraints
 
@@ -56,8 +68,9 @@ All columns are required (`NOT NULL`) except the nullable scan fields listed bel
 
 | Table            | Purpose                          | Constraints                                                                                                                         |
 | ---------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `produce_guides` | Reviewed selection guidance      | Integer primary key; unique `(guide_key, version)`; `points_json` is an array of strings                                            |
+| `produce_guides` | Reviewed selection guidance      | Integer primary key; unique `(guide_key, version)`                                                                                  |
 | `guide_sources`  | Sources cited by a guide version | Integer primary key; `guide_id` references `produce_guides.id`; unique `(guide_id, url)`                                            |
+| `guide_points`   | Guide statements in order        | Integer primary key; unique `(guide_id, position)`; `stage` is a ripeness label or `any`; `topic` is `appearance`, `storage`, `uses` or `defects`; `source_id` references `guide_sources.id` |
 | `scans`          | Assessment history               | Opaque text primary key; status and labels follow the API; `duration_ms >= 0`                                                       |
 | `facts_cache`    | External nutrition facts         | `produce` is the primary key; one provider per produce initially; `payload_json` is an object; expiry must be later than fetch time |
 
@@ -73,12 +86,14 @@ Use database `CHECK` constraints for allowed statuses, inference modes and [bana
 | `observations`, `limitations`              | Decode the respective JSON arrays                                                                           |
 | `guide.id`, `guide.version`                | Referenced guide's `guide_key` and `version`; both represented by API `guide: null` when `guide_id` is null |
 | `inference.mode`, `.model`, `.duration_ms` | `inference_mode`, `model`, `duration_ms`                                                                    |
-| Guide `points`                             | Decode `points_json`                                                                                        |
+| Guide `points`                             | Texts of associated `guide_points` rows in `position` order                                                 |
 | Guide `sources`                            | Read associated `guide_sources` rows in ID order                                                            |
 
 The API guide ID, such as `banana-selection`, is a stable key; the integer guide primary key is internal. In version 1, guide versions are positive integer strings (`"1"`, `"2"`, ...). The guide endpoint selects the highest numeric version for the configured produce guide key; scan history always reads its stored version.
 
 For `facts_cache`, `provider` is initially `fruityvice`. `payload_json` stores the validated normalized `basis_g`, `nutrients` and `source` fields defined in the nutrition contract. Availability status is derived at request time; `fetched_at` and `expires_at` are stored in their dedicated columns. An unavailable response creates no cache row.
+
+`get_cached_facts(conn, produce)` returns a validated `FactsCacheEntry` or `None`. `upsert_cached_facts(conn, entry)` validates before replacing an entry transactionally. Entries require a 100 g basis, five finite nonnegative nutrient values, Fruityvice attribution and canonical UTC timestamps with expiry after fetch. Provider requests, expiry policy and availability states remain backend integration work.
 
 ## Persistence rules
 
@@ -91,17 +106,60 @@ For `facts_cache`, `provider` is initially `fruityvice`. `payload_json` stores t
 - Refresh a cache entry only after a valid provider response. An outage leaves the previous timestamps unchanged; expired data may be displayed only with an explicit stale indication.
 - Use transactions when saving a guide with its sources or replacing a cache entry. Persist a scan before returning its successful API response.
 
-Index scan history on `(created_at DESC, id DESC)` for pagination, and add indexes on both foreign-key columns. The primary and unique keys cover guide identity and produce-cache lookups.
+Index scan history on `(created_at DESC, id DESC)`. Index the four foreign-key columns: `scans.guide_id`, `guide_sources.guide_id`, `guide_points.guide_id` and `guide_points.source_id`. The composite index on `guide_points (guide_id, stage)` covers `guide_points.guide_id`. The primary and unique keys cover guide identity and produce-cache lookups.
 
 ## Implementation locations
 
 ```text
 backend/
 ├── app/
-│   └── db/                  Planned connection and query code
-│       └── migrations/      Planned versioned SQL changes
+│   ├── schemas.py           Shared scan and guide shapes with API validation rules
+│   └── db/
+│       ├── connection.py    Connections, migrations, UTC timestamps
+│       ├── scans.py         Save, list, filter and delete scans
+│       ├── guides.py        Insert guide versions; latest guide; filter points
+│       ├── facts.py         Validate, read and replace nutrition cache entries
+│       ├── seed.py          Load guide files and sample scans
+│       ├── migrations/      Versioned SQL changes (0001_initial.sql, ...)
+│       └── seed/
+│           ├── guides/          Reviewed guide versions, one JSON file each
+│           └── sample_scans.json  Demo history, stored as mock results
 └── data/
     └── ripewise.db         Local database, ignored by Git
 ```
 
-These database paths will be created during backend implementation. Commit schema migrations and reviewed guide seed data, not the SQLite file. Apply migrations in order and track the current schema version with SQLite `user_version`; schema versions are separate from guide content versions.
+Commit schema migrations and reviewed guide seed data, not the SQLite file. Apply migrations in order and track the current schema version with SQLite `user_version`; schema versions are separate from guide content versions.
+
+Migration 0002 adds explicit non-null text identities while preserving existing scans, guides and cached facts. Invalid legacy null identities abort the migration without deleting records; inspect and correct the data before retrying.
+
+Run `just db-init` to create or update the database at `DATABASE_PATH` and load any new guide versions; `just db-init --samples` also loads the sample history. Both are safe to repeat. Sample scans are dated relative to the time they are loaded, so date filters keep working in demos, and they are always stored with `inference_mode = 'mock'`.
+
+A guide seed file lists its sources with a short `ref` and cites one `ref` per point:
+
+```json
+{
+  "guide_key": "banana-selection",
+  "version": "1",
+  "produce": "banana",
+  "title": "Choosing bananas by visible appearance",
+  "sources": [
+    { "ref": "src1", "title": "...", "url": "https://...", "accessed_at": "2026-11-01" }
+  ],
+  "points": [
+    { "stage": "ripe", "topic": "appearance", "text": "...", "source": "src1" }
+  ]
+}
+```
+
+Guide text must come from the cited sources and be reviewed by a teammate before it is committed; follow the [banana label rules](BANANA_LABELS.md#annotation-and-output-rules).
+
+## Model tools
+
+`backend/app/tools.py` exposes two read-only LangChain tools. `make_database_tools(conn)` returns them bound to one connection, ready for `model.bind_tools(...)`.
+
+| Tool                | Arguments (all validated against the shared labels)                                                  | Returns                                                                                             |
+| ------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `get_produce_guide` | `stage` (required ripeness label); optional `topic`                                                    | Latest banana guide ID/version and the matching points (stage-specific plus `any`) with source title and URL |
+| `get_scan_history`  | Optional `ripeness`, `visible_condition`, `status`, `days` (1–365); `limit` (1–20, default 5)        | Matching scans, newest first, with ID, timestamp, labels, note and `sample: true` for mock records  |
+
+Both results include the applied `filters` and a `count`, so answers can be checked against stored records. Empty results add a `message` stating that nothing matched; the tools never fill gaps. Arguments outside the allowed values return an error message to the model instead of raising, so it can correct the call.
