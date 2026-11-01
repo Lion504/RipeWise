@@ -1,0 +1,46 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  formatting-and-deps:
+    name: Formatting and dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.10.4"
+          python-version: "3.12"
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+
+      - name: Check Python lockfiles
+        run: |
+          uv lock --check --project backend
+          uv lock --check --project experiments
+
+      - name: Install locked Python check tools
+        run: uv sync --locked --project backend --only-group dev
+
+      - name: Check Python formatting and lint
+        run: |
+          uv run --no-sync --project backend ruff format --check backend experiments scripts notebooks
+          uv run --no-sync --project backend ruff check backend experiments scripts notebooks
+
+      - name: Install locked mobile dependencies
+        working-directory: mobile
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Check mobile formatting
+        working-directory: mobile
+        run: bun run --bun format:check

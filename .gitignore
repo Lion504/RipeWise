@@ -65,3 +65,6 @@ Thumbs.db
 
 # Local sprint planning documents
 /docs/sprints/
+
+# Local acceptance-test backlog
+/evaluation/test-cases.csv

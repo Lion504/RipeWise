@@ -1,0 +1,21 @@
+{
+  "name": "ripewise-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RipeWise Android camera interface",
+  "dependencies": {
+    "expo": ">=58.0.22 <59.0.0",
+    "expo-camera": ">=58.0.14 <59.0.0",
+    "react": ">=19.3.0 <19.4.0",
+    "react-native": ">=0.88.1 <0.89.0"
+  },
+  "devDependencies": {
+    "@types/react": ">=19.3.0 <19.4.0",
+    "typescript": ">=7.0.2 <8.0.0",
+    "prettier": ">=3.9.10 <4.0.0"
+  },
+  "scripts": {
+    "format": "prettier --write \"**/*.{js,jsx,ts,tsx,json}\"",
+    "format:check": "prettier --check \"**/*.{js,jsx,ts,tsx,json}\""
+  }
+}
