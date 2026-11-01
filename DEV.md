@@ -79,7 +79,7 @@ just setup-experiments  # Model evaluation and notebooks
 just setup-training     # Experiments plus optional PEFT
 ```
 
-The root `Justfile` coordinates commands; each project retains its own dependency manifest, environment and lockfile. Run only the setup commands needed for the current work. Application and test commands will be added when their entry points exist.
+The root `Justfile` coordinates commands; each project retains its own dependency manifest, environment and lockfile. Run only the setup commands needed for the current work. After `just setup-backend`, `just db-init` creates the local SQLite database (`--samples` adds mock demo history) and `just test-backend` runs the backend tests; see [database implementation](docs/DATABASE.md#implementation-locations).
 
 Setup commands use `uv sync --locked` and `bun install --frozen-lockfile`. Each project has a generated lockfile; commit it alongside its manifest. Lockfiles reproduce resolved package versions but do not guarantee application behavior or GPU compatibility. Application entry points are not implemented yet.
 

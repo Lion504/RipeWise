@@ -1,0 +1,132 @@
+[
+  {
+    "id": "sample_01",
+    "age_hours": 2,
+    "scan": {
+      "status": "assessed",
+      "produce": "banana",
+      "ripeness": "ripe",
+      "visible_condition": "no_obvious_defects",
+      "observations": ["The peel is evenly yellow.", "No marks are visible."],
+      "selection_note": "Sample record: the visible peel suggests a ripe banana with no obvious surface damage.",
+      "limitations": ["Firmness and internal condition cannot be assessed from a photo."]
+    }
+  },
+  {
+    "id": "sample_02",
+    "age_hours": 20,
+    "scan": {
+      "status": "assessed",
+      "produce": "banana",
+      "ripeness": "overripe",
+      "visible_condition": "minor_defects",
+      "observations": ["Extensive brown spotting covers most of the peel.", "A small scratch is visible near the stem."],
+      "selection_note": "Sample record: extensive spotting is consistent with advanced ripeness; the scratch looks superficial.",
+      "limitations": ["Dark patches may also reflect bruising rather than ripeness."]
+    }
+  },
+  {
+    "id": "sample_03",
+    "age_hours": 30,
+    "scan": {
+      "status": "assessed",
+      "produce": "banana",
+      "ripeness": "unripe",
+      "visible_condition": "no_obvious_defects",
+      "observations": ["The peel is predominantly green."],
+      "selection_note": "Sample record: the green peel suggests an unripe banana.",
+      "limitations": ["Lighting can make green and yellow harder to distinguish."]
+    }
+  },
+  {
+    "id": "sample_04",
+    "age_hours": 50,
+    "scan": {
+      "status": "assessed",
+      "produce": "banana",
+      "ripeness": "turning",
+      "visible_condition": "minor_defects",
+      "observations": ["The peel shows a clear mix of green and yellow.", "One small dark mark is visible on the side."],
+      "selection_note": "Sample record: the mixed colour suggests a banana that is turning ripe.",
+      "limitations": ["Only one side of the banana is visible."]
+    }
+  },
+  {
+    "id": "sample_05",
+    "age_hours": 75,
+    "scan": {
+      "status": "assessed",
+      "produce": "banana",
+      "ripeness": "overripe",
+      "visible_condition": "possible_decay",
+      "observations": ["The peel is mostly dark brown.", "A white, mold-like patch is visible at the tip."],
+      "selection_note": "Sample record: the mold-like patch suggests possible decay.",
+      "limitations": ["A photo cannot confirm mold or establish food safety."]
+    }
+  },
+  {
+    "id": "sample_06",
+    "age_hours": 100,
+    "scan": {
+      "status": "unclear",
+      "produce": "banana",
+      "ripeness": null,
+      "visible_condition": null,
+      "observations": ["The image is blurred."],
+      "selection_note": "Sample record: a banana is recognizable but the photo is too blurred to assess. Please take another photo.",
+      "limitations": ["Blur prevents assessment of peel colour and spotting."]
+    }
+  },
+  {
+    "id": "sample_07",
+    "age_hours": 130,
+    "scan": {
+      "status": "assessed",
+      "produce": "banana",
+      "ripeness": "ripe",
+      "visible_condition": "major_defects",
+      "observations": ["The peel is mostly yellow.", "An open split exposes the flesh."],
+      "selection_note": "Sample record: the banana looks ripe but has a visible split.",
+      "limitations": ["Internal condition cannot be assessed from a photo."]
+    }
+  },
+  {
+    "id": "sample_08",
+    "age_hours": 200,
+    "scan": {
+      "status": "unsupported",
+      "produce": null,
+      "ripeness": null,
+      "visible_condition": null,
+      "observations": ["The image shows an apple."],
+      "selection_note": "Sample record: no banana is visible in this photo.",
+      "limitations": ["Only bananas are supported in this version."]
+    }
+  },
+  {
+    "id": "sample_09",
+    "age_hours": 260,
+    "scan": {
+      "status": "assessed",
+      "produce": "banana",
+      "ripeness": "ripe",
+      "visible_condition": "minor_defects",
+      "observations": ["The peel is yellow with a few small brown spots.", "Light surface scratches are visible."],
+      "selection_note": "Sample record: the peel suggests a ripe banana with minor surface marks.",
+      "limitations": ["Firmness cannot be assessed from a photo."]
+    }
+  },
+  {
+    "id": "sample_10",
+    "age_hours": 340,
+    "scan": {
+      "status": "assessed",
+      "produce": "banana",
+      "ripeness": "overripe",
+      "visible_condition": null,
+      "observations": ["The peel is heavily spotted.", "Shadows hide part of the surface."],
+      "selection_note": "Sample record: heavy spotting suggests an overripe banana; condition could not be determined.",
+      "limitations": ["Shadows prevent a reliable condition assessment."]
+    }
+  }
+]

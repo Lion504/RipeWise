@@ -109,7 +109,7 @@ Observed provider response:
 }
 ```
 
-This verifies the provider endpoint only; our backend integration and cache are not implemented. We preserve attribution and show these values as reference nutrition.
+This verifies the provider endpoint only. Validated cache storage is implemented; provider requests and backend availability-state handling remain unimplemented. We preserve attribution and show these values as reference nutrition.
 
 ### RipeWise response contract
 

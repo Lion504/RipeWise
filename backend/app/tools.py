@@ -1,0 +1,153 @@
+"""Database tools the model can call; results are plain JSON-ready dicts."""
+
+import inspect
+import sqlite3
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+
+from langchain_core.tools import BaseTool, tool
+from pydantic import BaseModel, Field, ValidationError
+
+from app.db import find_guide_points, find_scans
+from app.schemas import GuideTopic, Ripeness, Status, VisibleCondition
+
+BANANA_GUIDE_KEY = "banana-selection"
+MAX_HISTORY = 20
+
+
+class ProduceGuideArgs(BaseModel):
+    stage: Ripeness = Field(
+        description="Ripeness stage assessed from the photo, e.g. 'ripe'."
+    )
+    topic: GuideTopic | None = Field(
+        default=None,
+        description="Optional subject: 'appearance', 'storage', 'uses' or "
+        "'defects'. Omit to get every topic.",
+    )
+
+
+class ScanHistoryArgs(BaseModel):
+    ripeness: Ripeness | None = Field(
+        default=None, description="Only scans with this ripeness label."
+    )
+    visible_condition: VisibleCondition | None = Field(
+        default=None, description="Only scans with this visible condition label."
+    )
+    status: Status | None = Field(
+        default=None,
+        description="Only scans with this status; 'unclear' means the photo could "
+        "not be assessed, 'unsupported' means no banana was found.",
+    )
+    days: int | None = Field(
+        default=None,
+        ge=1,
+        le=365,
+        description="Only scans from the last N days, e.g. 7 for 'this week'.",
+    )
+    limit: int = Field(
+        default=5, ge=1, le=MAX_HISTORY, description="Maximum number of scans."
+    )
+
+
+def make_database_tools(
+    conn: sqlite3.Connection, now: Callable[[], datetime] = lambda: datetime.now(UTC)
+) -> list[BaseTool]:
+    """Create the guide and history tools bound to one database connection."""
+
+    @tool("get_produce_guide", args_schema=ProduceGuideArgs)
+    def get_produce_guide(stage: str, topic: str | None = None) -> dict:
+        """Look up reviewed banana-selection guidance for a ripeness stage.
+
+        Call this after assessing a banana photo to explain what the visible
+        stage means for the buyer. Use only the returned points and cite their
+        sources; if none are returned, say that no reviewed guidance is stored.
+        """
+        points = find_guide_points(conn, BANANA_GUIDE_KEY, stage=stage, topic=topic)
+        result = {
+            "filters": {"stage": stage, "topic": topic},
+            "count": len(points),
+            "guide": points[0].guide.model_dump() if points else None,
+            "points": [
+                {
+                    "stage": point.stage,
+                    "topic": point.topic,
+                    "text": point.text,
+                    "source_title": point.source.title,
+                    "source_url": point.source.url,
+                }
+                for point in points
+            ],
+        }
+        if not points:
+            result["message"] = (
+                f"No reviewed guidance is stored for stage={stage!r}"
+                + (f" and topic={topic!r}" if topic else "")
+                + "."
+            )
+        return result
+
+    @tool("get_scan_history", args_schema=ScanHistoryArgs)
+    def get_scan_history(
+        ripeness: str | None = None,
+        visible_condition: str | None = None,
+        status: str | None = None,
+        days: int | None = None,
+        limit: int = 5,
+    ) -> dict:
+        """Search the user's saved banana scans, newest first.
+
+        Call this when the user asks about previous scans, e.g. "show my
+        overripe bananas from this week". Every filter is optional and filters
+        combine. Report only the returned records; records marked
+        `sample: true` are demo data, not real assessments.
+        """
+        filters = {
+            "ripeness": ripeness,
+            "visible_condition": visible_condition,
+            "status": status,
+            "days": days,
+            "limit": limit,
+        }
+        since = now() - timedelta(days=days) if days else None
+        scans = find_scans(
+            conn,
+            ripeness=ripeness,
+            visible_condition=visible_condition,
+            status=status,
+            since=since,
+            limit=limit,
+        )
+        result = {
+            "filters": filters,
+            "count": len(scans),
+            "records": [
+                {
+                    "id": scan.id,
+                    "created_at": scan.created_at,
+                    "status": scan.status,
+                    "ripeness": scan.ripeness,
+                    "visible_condition": scan.visible_condition,
+                    "selection_note": scan.selection_note,
+                    "sample": scan.inference.mode == "mock",
+                }
+                for scan in scans
+            ],
+        }
+        if not scans:
+            used = ", ".join(f"{k}={v!r}" for k, v in filters.items() if v is not None)
+            result["message"] = f"No saved scans match {used}."
+        return result
+
+    tools = [get_produce_guide, get_scan_history]
+    for t in tools:
+        t.description = inspect.cleandoc(t.description)
+        t.handle_validation_error = _explain_invalid_arguments
+    return tools
+
+
+def _explain_invalid_arguments(error: ValidationError) -> str:
+    """Tell the model which argument was wrong instead of raising."""
+    problems = "; ".join(
+        f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in error.errors()
+    )
+    return f"Invalid arguments ({problems}). Check the allowed values and try again."
