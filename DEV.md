@@ -1,89 +1,102 @@
 # RipeWise developer notes
 
-This repository currently contains planning documents, reference data, empty evaluation templates and folder structure only. All implementation is deferred.
+Repository layout and development conventions. See [README](README.md) for project instructions and [PLAN](docs/PLAN.md) for architecture and workflow.
 
 ## Repository map
 
 ```text
 RipeWise/
+├── .github/workflows/
+│   └── checks.yml        Formatting and dependency checks
 ├── backend/
-│   ├── app/              Future Python API and model integration
-│   ├── tests/            Future backend tests
-│   └── data/             Future local SQLite database
+│   ├── app/              Python API and model integration
+│   ├── tests/            backend tests
+│   ├── data/             local SQLite database
+│   ├── pyproject.toml    API and test dependencies
+│   ├── uv.lock           Resolved backend dependencies
+│   └── .python-version   Python version for uv
 ├── mobile/
-│   └── src/              Future Android interface
+│   ├── src/              Android interface
+│   ├── package.json      Frontend dependencies
+│   └── bun.lock          Resolved frontend dependencies
 ├── experiments/
-│   └── outputs/          Future model experiment results
-├── notebooks/            Future Colab notebooks
-├── scripts/              Future development utilities
+│   ├── outputs/          model experiment results
+│   ├── pyproject.toml    Evaluation and optional training dependencies
+│   ├── uv.lock           Resolved experiment dependencies
+│   └── .python-version   Python version for uv
+├── notebooks/            Colab notebooks
+├── scripts/              development utilities
 ├── data/
-│   ├── raw/              Future original datasets and photographs
-│   ├── processed/        Future prepared datasets
+│   ├── raw/              original datasets and photographs
+│   ├── processed/        prepared datasets
 │   ├── datasets.csv      Dataset source register
 │   ├── labels.csv        Empty annotation template
 │   ├── evaluation.csv    Empty model evaluation template
-│   └── README.md         Data collection notes
+│   └── README.md         Dataset usage notes
 ├── evaluation/
-│   ├── results/          Future test results
-│   ├── test-cases.csv    Planned manual acceptance cases
+│   ├── results/          test results
 │   └── README.md         Evaluation plan
-├── models/               Future local model weights
+├── models/               local model weights
 ├── docs/
-│   ├── sprints/
-│   │   ├── SPRINT_1.md
-│   │   ├── SPRINT_2.md
-│   │   └── SPRINT_3.md
 │   ├── PLAN.md
 │   ├── DATASETS.md
 │   └── TEST_RESULTS.md
 ├── README.md
 ├── DEV.md
+├── Justfile              Root dependency setup commands
+├── .env.example         Shared configuration template
+├── ruff.toml            Python formatting and lint rules
+├── .prettierrc.json      Mobile formatting rules
+├── .prettierignore       Generated mobile files
 ├── .editorconfig
 └── .gitignore
 ```
 
-Empty directories contain only `.gitkeep` so Git preserves their structure.
+## Dependencies
 
-## Plan-to-folder mapping
+Bun manages `mobile/package.json`; uv manages the separate Python projects in `backend/` and `experiments/`. Both Python environments select Python 3.12. Dependencies use `>=` minimums; mobile packages also have upper bounds to keep the Expo SDK release family compatible.
 
-| Planned responsibility | Folder |
-|---|---|
-| Android camera, preview, results and history interface | `mobile/src/` |
-| Python API, Qwen adapter, stored-data tools and external API integration | `backend/app/` |
-| SQLite database | `backend/data/` |
-| Backend automated tests | `backend/tests/` |
-| Reusable model experiments and later training | `experiments/` |
-| Experiment outputs | `experiments/outputs/` |
-| Colab notebooks importing experiment modules | `notebooks/` |
-| Dataset originals and prepared splits | `data/raw/`, `data/processed/` |
-| Evaluation cases and recorded results | `evaluation/`, `evaluation/results/` |
-| Downloaded local model weights | `models/` |
-| Development and setup utilities | `scripts/` |
-| Sprint backlogs | `docs/sprints/` |
+| Project     | Included dependencies                                                                                                               |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Backend     | FastAPI, Uvicorn, HTTPX, Pillow, pydantic-settings, python-multipart, LangChain, langchain-openai; pytest and Ruff in the dev group |
+| Experiments | PyTorch, Transformers, Accelerate, Pillow, HTTPX, scikit-learn, ipykernel; PEFT in the optional `training` extra                    |
+| Mobile      | Expo, Expo Camera, React, React Native; TypeScript, React types and Prettier for development                                        |
 
-This structure covers the original plan. Keep implementation folders empty for now. Dependency manifests and lockfiles from the runnable version are deferred until implementation; do not add empty, invalid manifests or generated dependency folders just to fill the tree.
+SQLite is built into Python. llama.cpp is a separate executable. MCP, RAG and native phone inference packages will be added with their features.
 
+## Dependency setup
 
-## Planned dependencies
+Install [Just](https://just.systems/man/en/installation.html), uv and Bun first. On macOS, Just is available through `brew install just`. From the repository root:
 
-Add dependencies when implementing the corresponding feature:
+```sh
+just                    # List commands
+just setup-backend
+just setup-mobile
+just setup-experiments  # Model evaluation and notebooks
+just setup-training     # Experiments plus optional PEFT
+```
 
-| Area | Planned packages/tools |
-|---|---|
-| Android | Bun, Node.js, Expo, React Native, TypeScript, Expo Camera |
-| Backend | Python, FastAPI, Uvicorn, HTTPX, Pillow, configuration validation; built-in sqlite3 |
-| Tests | pytest and appropriate Android checks |
-| Colab experiments | Transformers, PyTorch and experiment-specific packages |
-| Later course integrations | LangChain, MCP and retrieval components only when needed |
+The root `Justfile` coordinates commands; each project retains its own dependency manifest, environment and lockfile. Run only the setup commands needed for the current work. Application and test commands will be added when their entry points exist.
 
-There are no dependency manifests, lockfiles or installed environments yet. Create these and document working commands as implementation begins.
+Setup commands use `uv sync --locked` and `bun install --frozen-lockfile`. Each project has a generated lockfile; commit it alongside its manifest. Lockfiles reproduce resolved package versions but do not guarantee application behavior or GPU compatibility. Application entry points are not implemented yet.
 
-## Development approach
+To intentionally update dependencies, run `uv lock --upgrade --project backend`, `uv lock --upgrade --project experiments`, or `bun update` inside `mobile/`, then review the lockfile changes and run local checks.
 
-1. Follow [Sprint 1](docs/sprints/SPRINT_1.md) to implement the first camera-to-result flow.
-2. Keep reusable Python source separate from Colab experiment presentation; notebooks should import source rather than overwrite application files.
-3. Distinguish mock demonstrations, real model inference, software checks and measured prediction accuracy.
-4. Record actual results only after running the corresponding tests.
-5. Keep private settings, downloaded datasets, generated outputs and model weights out of Git.
+Check GPU/PyTorch compatibility in Colab before installing the experiment environment. When initializing the mobile app, run `bunx expo install --check` and resolve any SDK compatibility issues after dependency changes. See the [uv project guide](https://docs.astral.sh/uv/guides/projects/) and [Expo CLI dependency checks](https://docs.expo.dev/more/expo-cli/).
 
-The architecture and API choices in [the plan](docs/PLAN.md) are proposals, not implemented features. Phone hardware, model runtime, review dates and final performance targets remain to be confirmed.
+## Local formatting
+
+After backend/mobile setup:
+
+```sh
+just format-check  # Check Python formatting/lint and mobile JS/TS/JSON
+just format        # Apply formatting and Python import fixes
+```
+
+Ruff covers backend, experiments, scripts and notebooks using the backend development environment. Prettier covers the mobile project. The `Checks` GitHub Actions workflow runs the same formatting rules on pushes and pull requests, validates both Python lockfiles, and installs mobile dependencies with the frozen lockfile.
+
+## Development conventions
+
+- Follow the implementation sequence in [PLAN](docs/PLAN.md); local sprint backlogs provide acceptance criteria.
+- Keep private settings, datasets, generated outputs and model weights out of Git.
+- Record executed checks and measured results in [TEST_RESULTS](docs/TEST_RESULTS.md).
