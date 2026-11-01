@@ -12,7 +12,7 @@ End-of-course scope: reliable banana workflow plus **up to two additional produc
 
 ## Architecture
 
-The [API contract](API.md) defines requests and results; [BANANA_LABELS](BANANA_LABELS.md) defines the shared assessment vocabulary.
+The [API contract](API.md), including the [Fruityvice nutrition lookup](API.md#nutrition-facts), defines requests and results; [BANANA_LABELS](BANANA_LABELS.md) defines the shared assessment vocabulary.
 
 ```mermaid
 flowchart LR

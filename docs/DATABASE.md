@@ -48,7 +48,7 @@ erDiagram
     }
 ```
 
-A scan references zero or one guide version. A guide version can support multiple scans and cite multiple sources. Nutrition facts are cached independently of assessments.
+A scan references zero or one guide version. A guide version can support multiple scans and cite multiple sources. Nutrition facts are cached independently of assessments. The [nutrition API contract](API.md#nutrition-facts) defines Fruityvice lookup and cache states.
 
 ## Tables and constraints
 
@@ -77,6 +77,8 @@ Use database `CHECK` constraints for allowed statuses, inference modes and [bana
 | Guide `sources`                            | Read associated `guide_sources` rows in ID order                                                            |
 
 The API guide ID, such as `banana-selection`, is a stable key; the integer guide primary key is internal. In version 1, guide versions are positive integer strings (`"1"`, `"2"`, ...). The guide endpoint selects the highest numeric version for the configured produce guide key; scan history always reads its stored version.
+
+For `facts_cache`, `provider` is initially `fruityvice`. `payload_json` stores the validated normalized `basis_g`, `nutrients` and `source` fields defined in the nutrition contract. Availability status is derived at request time; `fetched_at` and `expires_at` are stored in their dedicated columns. An unavailable response creates no cache row.
 
 ## Persistence rules
 
