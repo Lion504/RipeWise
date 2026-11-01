@@ -61,6 +61,8 @@ class ScanCreate(BaseModel):
                 raise ValueError(
                     "assessed requires a recognized banana and at least one label"
                 )
+            if None in labels and not any(text.strip() for text in self.limitations):
+                raise ValueError("an undetermined dimension requires a limitation")
         elif labels != (None, None):
             raise ValueError(f"{self.status} results cannot contain assessment labels")
         if self.status == "unsupported" and (
