@@ -60,6 +60,8 @@ erDiagram
 
 A scan references zero or one guide version. A guide version can support multiple scans and cite multiple sources. Each guide point belongs to one ripeness stage (or `any`) and one topic and cites one source of the same guide version, so guidance can be filtered by the assessed stage. Nutrition facts are cached independently of assessments. The [nutrition API contract](API.md#nutrition-facts) defines Fruityvice lookup and cache states.
 
+`insert_guide()` ensures that each guide point references a source belonging to the same guide version. The SQL foreign keys ensure that the referenced guide and source exist.
+
 ## Tables and constraints
 
 All columns are required (`NOT NULL`) except the nullable scan fields listed below. JSON columns store valid JSON text; the backend validates their expected structure.
@@ -102,7 +104,7 @@ For `facts_cache`, `provider` is initially `fruityvice`. `payload_json` stores t
 - Refresh a cache entry only after a valid provider response. An outage leaves the previous timestamps unchanged; expired data may be displayed only with an explicit stale indication.
 - Use transactions when saving a guide with its sources or replacing a cache entry. Persist a scan before returning its successful API response.
 
-Index scan history on `(created_at DESC, id DESC)` for pagination, and add indexes on both foreign-key columns. The primary and unique keys cover guide identity and produce-cache lookups.
+Index scan history on `(created_at DESC, id DESC)`. Index the four foreign-key columns: `scans.guide_id`, `guide_sources.guide_id`, `guide_points.guide_id` and `guide_points.source_id`. The composite index on `guide_points (guide_id, stage)` covers `guide_points.guide_id`. The primary and unique keys cover guide identity and produce-cache lookups.
 
 ## Implementation locations
 
