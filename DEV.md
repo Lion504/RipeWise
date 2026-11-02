@@ -59,11 +59,11 @@ RipeWise/
 
 Bun manages `mobile/package.json`; uv manages the separate Python projects in `backend/` and `experiments/`. Both Python environments select Python 3.12. Dependencies use `>=` minimums with mobile compatibility bounds. React is pinned to the exact version required by the selected Expo SDK.
 
-| Project     | Included dependencies                                                                                                               |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Backend     | FastAPI, Uvicorn, HTTPX, Pillow, pydantic-settings, python-multipart, LangChain, langchain-openai; pytest and Ruff in the dev group |
-| Experiments | PyTorch, Transformers, Accelerate, Pillow, HTTPX, scikit-learn, ipykernel; PEFT in the optional `training` extra                    |
-| Mobile      | Expo, Expo Camera, React, React Native; TypeScript, React types and Prettier for development                                        |
+| Project     | Included dependencies                                                                                                                                               |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend     | FastAPI, Uvicorn, HTTPX, Pillow, pydantic-settings, python-multipart, LangChain, langchain-openai; pytest and Ruff in the dev group                                 |
+| Experiments | PyTorch, Transformers, Accelerate, Pillow, HTTPX, scikit-learn, ipykernel; PEFT in the optional `training` extra                                                    |
+| Mobile      | Expo, Expo Camera, React Native, React Navigation, safe areas, SVG and local settings/preview storage; React Native Web for browser review; TypeScript and Prettier |
 
 SQLite is built into Python. llama.cpp is a separate executable. MCP, RAG and native phone inference packages will be added with their features.
 
@@ -81,7 +81,9 @@ just setup-training     # Experiments plus optional PEFT
 
 The root `Justfile` coordinates commands; each project retains its own dependency manifest, environment and lockfile. Run only the setup commands needed for the current work. After `just setup-backend`, `just db-init` creates the local SQLite database (`--samples` adds mock demo history) and `just test-backend` runs the backend tests; see [database implementation](docs/DATABASE.md#implementation-locations).
 
-Setup commands use `uv sync --locked` and `bun install --frozen-lockfile`. Each project has a generated lockfile; commit it alongside its manifest. Lockfiles reproduce resolved package versions but do not guarantee application behavior or GPU compatibility. Application entry points are not implemented yet.
+Setup commands use `uv sync --locked` and `bun install --frozen-lockfile`. Each project has a generated lockfile; commit it alongside its manifest. Lockfiles reproduce resolved package versions but do not guarantee application behavior or GPU compatibility. The mobile entry point is `mobile/index.ts`; see [phone UI setup and modes](mobile/README.md). The backend HTTP entry point is not implemented yet.
+
+For the phone UI, `just mobile-web` starts the browser preview, `just mobile-android` builds the local development app and `just test-mobile` checks TypeScript and API/preview contracts. Just loads the root public environment settings before these commands.
 
 Check GPU/PyTorch compatibility in Colab before installing the experiment environment. After mobile dependency changes, run `bun --bun node_modules/expo/bin/cli install --check` inside `mobile/` to verify Expo compatibility. See the [uv project guide](https://docs.astral.sh/uv/guides/projects/) and [Expo CLI dependency checks](https://docs.expo.dev/more/expo-cli/).
 
@@ -104,7 +106,7 @@ uv lock --check --project backend
 uv lock --check --project experiments
 ```
 
-Ruff covers backend, experiments, scripts and notebooks; Prettier covers mobile. `just setup-mobile` verifies its frozen lockfile. The `Checks` workflow repeats formatting, lockfile and Expo compatibility checks on pushes and pull requests. Formatting runs through Bun locally and in CI; both mobile scripts load the root ignore file.
+Ruff covers backend, experiments, scripts and notebooks; Prettier covers mobile. `just setup-mobile` verifies its frozen lockfile. The `Checks` workflow repeats formatting, lockfile, mobile TypeScript/contract tests and Expo compatibility checks on pushes and pull requests. Formatting runs through Bun locally and in CI; both mobile formatting scripts load the root ignore file. Android builds and device checks run separately.
 
 ### Dependency changes
 

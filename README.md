@@ -2,7 +2,7 @@
 
 A banana-first Android school project helping buyers compare visible ripeness and condition and make their own produce-selection decisions.
 
-**Status:** scaffold with dependency manifests. The SQLite database and its two model tools are implemented in `backend/app/`; application entry points are not implemented yet.
+**Status:** the Expo phone UI supports camera capture, local sample previews, history, facts and settings. See the [mobile app instructions](mobile/README.md). The SQLite database and its two model tools are implemented in `backend/app/`; HTTP endpoints and real model integration remain unfinished.
 
 ## Planned stack
 
