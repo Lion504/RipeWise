@@ -45,6 +45,12 @@ jobs:
         working-directory: mobile
         run: bun run --bun format:check
 
+      - name: Check mobile types and contracts
+        working-directory: mobile
+        run: |
+          bun run typecheck
+          bun run test
+
       - name: Check Expo dependency compatibility
         working-directory: mobile
         env:

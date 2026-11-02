@@ -13,6 +13,22 @@ setup-backend:
 setup-mobile:
     cd mobile && bun install --frozen-lockfile
 
+# Run the phone UI; root public environment settings are loaded by Just.
+mobile-start *args:
+    cd mobile && bun run start {{args}}
+
+# Build and install the local Android development app.
+mobile-android *args:
+    cd mobile && bun run android {{args}}
+
+# Run the browser UI preview.
+mobile-web *args:
+    cd mobile && bun run web {{args}}
+
+# Check the mobile application and its API/preview contracts.
+test-mobile:
+    cd mobile && bun run typecheck && bun run test
+
 # Install model evaluation and notebook dependencies.
 setup-experiments:
     uv sync --locked --project experiments
