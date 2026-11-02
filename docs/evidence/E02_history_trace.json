@@ -1,0 +1,48 @@
+{
+  "model": "qwen/qwen3.8-27b",
+  "question": "Show my overripe scans from this week",
+  "image": null,
+  "tool_calls": [
+    {
+      "round": 1,
+      "tool": "get_scan_history",
+      "args": {
+        "days": 7,
+        "ripeness": "overripe"
+      },
+      "result": {
+        "filters": {
+          "ripeness": "overripe",
+          "visible_condition": null,
+          "status": null,
+          "days": 7,
+          "limit": 5
+        },
+        "count": 2,
+        "records": [
+          {
+            "id": "sample_02",
+            "created_at": "2026-11-01T02:12:10.278Z",
+            "status": "assessed",
+            "ripeness": "overripe",
+            "visible_condition": "minor_defects",
+            "selection_note": "Sample record: extensive spotting is consistent with advanced ripeness; the scratch looks superficial.",
+            "sample": true
+          },
+          {
+            "id": "sample_05",
+            "created_at": "2026-10-29T19:12:10.278Z",
+            "status": "assessed",
+            "ripeness": "overripe",
+            "visible_condition": "possible_decay",
+            "selection_note": "Sample record: the mold-like patch suggests possible decay.",
+            "sample": true
+          }
+        ]
+      }
+    }
+  ],
+  "answer": "I found 2 overripe scans from the last 7 days — both are sample/demo records, not real assessments:\n\n1. **Nov 1** — assessed, minor defects. Note: extensive spotting consistent with advanced ripeness; the scratch looks superficial.\n2. **Oct 29** — assessed, possible decay. Note: a mold-like patch suggests possible decay.\n\nNo real (non-sample) overripe scans were found for this week.",
+  "status": "answered",
+  "duration_ms": 1653
+}
