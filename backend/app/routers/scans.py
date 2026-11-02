@@ -56,10 +56,16 @@ async def create_scan(
 
     # Securely stream upload with early-abort bounds check, then validate image
     image_bytes = await read_image_stream(image)
-    validate_image(image_bytes)
+    image_format, _, _ = validate_image(image_bytes)
 
     # Run assessment via configured inference strategy (mock or local model)
-    scan_create = await run_inference(conn, image_bytes, expected_produce, settings)
+    scan_create = await run_inference(
+        conn,
+        image_bytes,
+        expected_produce,
+        settings,
+        image_mime_type="image/jpeg" if image_format == "JPEG" else "image/png",
+    )
 
     # Persist the assessment in SQLite and return the saved scan object
     return save_scan(conn, scan_create)

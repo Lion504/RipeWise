@@ -7,6 +7,7 @@ import sqlite3
 import time
 from typing import Any
 
+import anyio
 import httpx
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_openai import ChatOpenAI
@@ -41,8 +42,12 @@ Guidelines:
    - Visible Condition: 'no_obvious_defects', 'minor_defects', 'major_defects', 'possible_decay', or null
 
 3. Tool Usage:
-   - When you assess a banana's ripeness stage, you MUST invoke the `get_produce_guide` tool with the assessed stage (e.g. stage='ripe') to retrieve reviewed guidance points.
+   - When you assess a banana's ripeness stage, you MUST invoke the `get_produce_guide` tool with the assessed stage (e.g. stage='ripe') to retrieve stored guidance points.
    - You may also consult `get_scan_history` if context about previous scans is relevant.
+
+   Describe visible appearance only. Do not give a freshness percentage, food-safety
+   verdict, consumption-time recommendation, or automatic buy decision. Spotting
+   alone does not establish decay; a photo cannot establish internal quality.
 
 4. Output Format:
    Your final output MUST be a single valid JSON object adhering strictly to this schema:
@@ -70,17 +75,18 @@ def extract_json_from_text(text: str) -> dict[str, Any]:
             lines = lines[:-1]
         cleaned = "\n".join(lines).strip()
 
-    start = cleaned.find("{")
-    end = cleaned.rfind("}")
-    if start != -1 and end != -1 and end > start:
-        cleaned = cleaned[start : end + 1]
-
     try:
-        return json.loads(cleaned)
-    except json.JSONDecodeError as exc:
-        raise InvalidModelResponseError(
-            f"Failed to parse JSON from model output: {cleaned[:100]!r}"
-        ) from exc
+        parsed = json.loads(cleaned)
+    except json.JSONDecodeError:
+        start = cleaned.find("{")
+        end = cleaned.rfind("}")
+        try:
+            parsed = json.loads(cleaned[start : end + 1])
+        except json.JSONDecodeError as exc:
+            raise InvalidModelResponseError() from exc
+    if not isinstance(parsed, dict):
+        raise InvalidModelResponseError()
+    return parsed
 
 
 def generate_mock_scan(conn: sqlite3.Connection, duration_ms: int = 150) -> ScanCreate:
@@ -101,7 +107,7 @@ def generate_mock_scan(conn: sqlite3.Connection, duration_ms: int = 150) -> Scan
             "The peel is predominantly yellow with minimal green remaining at the stem.",
             "Minor superficial scratches and light surface marks are visible on the outer curve.",
         ],
-        selection_note="The visible peel indicates a ripe banana ready for immediate eating.",
+        selection_note="The visible yellow peel suggests a ripe banana with minor surface marks.",
         limitations=[
             "Firmness, internal quality, smell, and spoilage cannot be assessed from this photo.",
         ],
@@ -121,6 +127,7 @@ async def execute_langchain_inference(
     settings: Settings,
     *,
     llm: Any = None,
+    image_mime_type: str = "image/jpeg",
 ) -> ScanCreate:
     """Execute multimodal vision inference with tool calling via LangChain and llama.cpp."""
     start_time = time.perf_counter()
@@ -134,6 +141,7 @@ async def execute_langchain_inference(
             api_key=settings.model_api_key or "not-needed",
             model=settings.model_name,
             timeout=settings.model_timeout_seconds,
+            max_retries=0,
             temperature=0.2,
         )
 
@@ -141,7 +149,7 @@ async def execute_langchain_inference(
 
     # Encode image to base64 data URL
     b64_image = base64.b64encode(image_bytes).decode("utf-8")
-    image_data_url = f"data:image/jpeg;base64,{b64_image}"
+    image_data_url = f"data:{image_mime_type};base64,{b64_image}"
 
     prompt_text = "Assess this banana produce photo."
     if expected_produce:
@@ -157,6 +165,7 @@ async def execute_langchain_inference(
         ),
     ]
 
+    used_guide = None
     try:
         response: AIMessage = await model_with_tools.ainvoke(messages)
 
@@ -172,6 +181,12 @@ async def execute_langchain_inference(
                 if target_tool:
                     try:
                         tool_output = target_tool.invoke(tool_args)
+                        if (
+                            tool_name == "get_produce_guide"
+                            and isinstance(tool_output, dict)
+                            and tool_output.get("guide")
+                        ):
+                            used_guide = GuideRef.model_validate(tool_output["guide"])
                     except Exception as err:
                         tool_output = {"error": str(err)}
                 else:
@@ -206,39 +221,35 @@ async def execute_langchain_inference(
 
     elapsed_ms = max(1, int((time.perf_counter() - start_time) * 1000))
 
-    # Resolve latest guide for banana if assessed
-    latest_guide = get_latest_guide(conn, BANANA_GUIDE_KEY)
-    status_val = parsed_json.get("status", "assessed")
-
-    guide_ref = None
-    if (
-        status_val == "assessed"
-        and parsed_json.get("produce") == "banana"
-        and latest_guide
-    ):
-        guide_ref = GuideRef(id=latest_guide.id, version=latest_guide.version)
-
     try:
-        return ScanCreate(
-            status=status_val,
-            produce=parsed_json.get("produce"),
-            ripeness=parsed_json.get("ripeness"),
-            visible_condition=parsed_json.get("visible_condition"),
-            observations=parsed_json.get("observations") or [],
-            selection_note=parsed_json.get("selection_note") or "",
-            limitations=parsed_json.get("limitations") or [],
-            guide=guide_ref,
+        scan = ScanCreate(
+            status=parsed_json["status"],
+            produce=parsed_json["produce"],
+            ripeness=parsed_json["ripeness"],
+            visible_condition=parsed_json["visible_condition"],
+            observations=parsed_json["observations"],
+            selection_note=parsed_json["selection_note"],
+            limitations=parsed_json["limitations"],
+            guide=(
+                used_guide
+                if parsed_json["status"] != "unsupported"
+                and parsed_json["produce"] == "banana"
+                else None
+            ),
             inference=Inference(
                 mode="model",
                 model=settings.model_name,
                 duration_ms=elapsed_ms,
             ),
         )
-    except (ValidationError, ValueError) as exc:
+        if not scan.selection_note.strip() or any(
+            not text.strip() for text in scan.observations + scan.limitations
+        ):
+            raise ValueError("assessment text must not be blank")
+        return scan
+    except (ValidationError, ValueError, KeyError) as exc:
         logger.warning("Model output failed schema validation: %s", exc)
-        raise InvalidModelResponseError(
-            f"Model output violates assessment schema: {exc}"
-        ) from exc
+        raise InvalidModelResponseError() from exc
 
 
 async def run_inference(
@@ -248,6 +259,7 @@ async def run_inference(
     settings: Settings,
     *,
     llm: Any = None,
+    image_mime_type: str = "image/jpeg",
 ) -> ScanCreate:
     """Run assessment via local model or mock strategy depending on settings.model_mode."""
     start_time = time.perf_counter()
@@ -256,6 +268,15 @@ async def run_inference(
         elapsed_ms = max(1, int((time.perf_counter() - start_time) * 1000))
         return generate_mock_scan(conn, duration_ms=elapsed_ms)
 
-    return await execute_langchain_inference(
-        conn, image_bytes, expected_produce, settings, llm=llm
-    )
+    try:
+        with anyio.fail_after(settings.model_timeout_seconds):
+            return await execute_langchain_inference(
+                conn,
+                image_bytes,
+                expected_produce,
+                settings,
+                llm=llm,
+                image_mime_type=image_mime_type,
+            )
+    except TimeoutError as exc:
+        raise ModelTimeoutError() from exc

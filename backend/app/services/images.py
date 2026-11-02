@@ -58,25 +58,28 @@ def validate_image(image_bytes: bytes) -> tuple[str, int, int]:
         with Image.open(io.BytesIO(image_bytes)) as img:
             fmt = img.format
             width, height = img.size
-            # Verify basic image structure without allocating full raster
+            if fmt not in ALLOWED_IMAGE_FORMATS:
+                raise UnsupportedImageFormatError(
+                    f"Image format '{fmt}' is not supported; only JPEG and PNG are accepted."
+                )
+            total_pixels = width * height
+            if total_pixels > MAX_DECODED_PIXELS:
+                raise ImageTooLargeError(
+                    f"Decoded image dimensions ({width}x{height} = {total_pixels} pixels) "
+                    f"exceed the maximum limit of {MAX_DECODED_PIXELS} pixels."
+                )
             img.verify()
+        # verify() alone does not reject every truncated JPEG. Decode only after
+        # the dimensions have passed the pixel bound.
+        with Image.open(io.BytesIO(image_bytes)) as img:
+            img.load()
+    except (ImageTooLargeError, UnsupportedImageFormatError):
+        raise
     except Image.DecompressionBombError as exc:
         raise ImageTooLargeError(
             f"Image decoded pixel count exceeds {MAX_DECODED_PIXELS} pixels."
         ) from exc
     except Exception as exc:
         raise InvalidRequestError("Corrupt or invalid image file.") from exc
-
-    if fmt not in ALLOWED_IMAGE_FORMATS:
-        raise UnsupportedImageFormatError(
-            f"Image format '{fmt}' is not supported; only JPEG and PNG are accepted."
-        )
-
-    total_pixels = width * height
-    if total_pixels > MAX_DECODED_PIXELS:
-        raise ImageTooLargeError(
-            f"Decoded image dimensions ({width}x{height} = {total_pixels} pixels) "
-            f"exceed the maximum limit of {MAX_DECODED_PIXELS} pixels."
-        )
 
     return fmt, width, height

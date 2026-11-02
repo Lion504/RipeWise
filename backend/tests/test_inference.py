@@ -104,7 +104,7 @@ async def test_execute_langchain_inference_direct_response(db_conn: sqlite3.Conn
         "ripeness": "ripe",
         "visible_condition": "no_obvious_defects",
         "observations": ["Even yellow peel visible."],
-        "selection_note": "A ripe banana ready for consumption.",
+        "selection_note": "The visible peel is evenly yellow.",
         "limitations": ["Surface assessment only."],
     }
     fake_llm = MockLLM(responses=[AIMessage(content=json.dumps(expected_payload))])
@@ -189,19 +189,21 @@ async def test_execute_langchain_inference_timeout(db_conn: sqlite3.Connection):
         )
 
 
-def test_api_endpoint_model_mode_unavailable(db_conn: sqlite3.Connection):
+def test_api_endpoint_model_mode_unavailable(db_conn: sqlite3.Connection, monkeypatch):
     """Verify POST /api/v1/scans returns HTTP 503 when local model server is down."""
     app = create_app()
 
     def override_settings():
         return Settings(
             model_mode="model",
-            model_base_url="http://127.0.0.1:9999/v1",  # Unused port
+            model_base_url="http://unused-model.invalid/v1",
         )
 
     def override_db():
         yield db_conn
 
+    fake_llm = MockLLM(responses=[APIConnectionError(request=None)])
+    monkeypatch.setattr("app.services.inference.ChatOpenAI", lambda **kwargs: fake_llm)
     app.dependency_overrides[get_settings] = override_settings
     app.dependency_overrides[get_db] = override_db
     client = TestClient(app)
