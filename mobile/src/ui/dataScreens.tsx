@@ -502,7 +502,7 @@ export function HistoryScreen({
     }, []),
   );
   const more = async () => {
-    if (loadingMore) return;
+    if (loadingMore || moreError?.retryable === false) return;
     const controller = new AbortController();
     request.current = controller;
     setLoadingMore(true);
@@ -654,7 +654,7 @@ export function HistoryScreen({
               </View>
             </Pressable>
           ))}
-          {items.length < resource.data.total && (
+          {items.length < resource.data.total && !moreError && (
             <Button secondary busy={loadingMore} onPress={() => void more()}>
               Load more
             </Button>
