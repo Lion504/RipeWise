@@ -4,6 +4,8 @@ Expo / React Native Android interface with a browser preview. The light theme us
 
 ## Run locally
 
+Install the tools listed in [developer setup](../DEV.md#dependency-setup). Native Android builds were tested with JDK 21, Android SDK Platform 37, Build-Tools 37.0.0 and NDK 27.1.12297006. Set `JAVA_HOME` to JDK 21 and `ANDROID_HOME` to your SDK directory, then start an emulator or connect an authorised USB-debugging device. Browser preview does not require the Android toolchain.
+
 From the repository root:
 
 ```sh
@@ -14,6 +16,8 @@ just mobile-android
 
 `mobile-android` builds and installs a development app using the local Android SDK and JDK. `mobile-web` runs the same screen components in a browser; camera availability depends on browser permissions and a secure origin. Use the sample flow to review screens without taking a photo. No cloud build or account is required.
 
+**Known native-build limitation:** the tested APK required regenerating the Gradle 9.4.1 wrapper JAR in the ignored `android/` directory. That local repair is not included in this repository. A clean checkout and native generation/build without the repair have not yet been verified; see [test status](../docs/TEST_RESULTS.md). The command above is the development entry point, not a claim of clean native-build reproducibility.
+
 Just loads the root `.env`, including `EXPO_PUBLIC_API_URL`. Direct commands inside `mobile/` do not load the root environment: supply the public URL in your shell or enter it in Settings. Never put secrets in `EXPO_PUBLIC_` values. Settings saved on the device override the initial environment default.
 
 ## Preview and API modes
@@ -22,7 +26,7 @@ Just loads the root `.env`, including `EXPO_PUBLIC_API_URL`. Direct commands ins
 - **API mode:** requests the endpoints in [the API contract](../docs/API.md). It does not fall back to sample results when the server fails. Backend availability does not establish model readiness; a backend can return explicitly labelled mock assessments.
 - **Photos:** capture and review use temporary camera images. History stores assessment fields without image data or photo paths. Real API mode sends a photo to the configured server only when the user requests analysis.
 
-For Sprint 1, the API runs on the same local Wi-Fi network. The Android configuration allows HTTP to that user-configured server. Use HTTPS when connecting outside a trusted local network. API endpoints and model integration are separate backend work; a successful UI preview is not evidence of model inference.
+The planned Sprint 1 backend connection uses the same local Wi-Fi network. The Android plugin enables cleartext HTTP application-wide; it does not restrict HTTP to a particular host. App API requests use the address saved in Settings. Use HTTPS when connecting outside a trusted local network. The HTTP endpoints and model integration remain unfinished backend work; a successful UI preview is not evidence of model inference.
 
 ## Checks
 

@@ -7,18 +7,25 @@ Repository layout and development conventions. See [README](README.md) for proje
 ```text
 RipeWise/
 ├── .github/workflows/
-│   └── checks.yml        Formatting and dependency checks
+│   └── checks.yml        Formatting, dependencies and mobile type/contract checks
 ├── backend/
-│   ├── app/              Python API and model integration
+│   ├── app/              SQLite layer and model-facing database tools; HTTP API pending
 │   ├── tests/            backend tests
 │   ├── data/             local SQLite database
 │   ├── pyproject.toml    API and test dependencies
 │   ├── uv.lock           Resolved backend dependencies
 │   └── .python-version   Python version for uv
 ├── mobile/
-│   ├── src/              Android interface
+│   ├── index.ts          Expo entry point
+│   ├── App.tsx           App controller and navigation
+│   ├── app.json          Expo and Android configuration
+│   ├── assets/           App icon and illustration
+│   ├── plugins/          Local Android HTTP configuration
+│   ├── src/              Screens, API contracts/services and preview storage
+│   ├── tests/            Contract, service and persistence checks
 │   ├── package.json      Frontend dependencies
-│   └── bun.lock          Resolved frontend dependencies
+│   ├── bun.lock          Resolved frontend dependencies
+│   └── README.md         Phone UI setup, modes and build limitations
 ├── experiments/
 │   ├── outputs/          model experiment results
 │   ├── pyproject.toml    Evaluation and optional training dependencies
@@ -46,7 +53,7 @@ RipeWise/
 │   └── TEST_RESULTS.md
 ├── README.md
 ├── DEV.md
-├── Justfile              Root dependency setup commands
+├── Justfile              Setup, development and verification commands
 ├── .env.example         Shared configuration template
 ├── ruff.toml            Python formatting and lint rules
 ├── .prettierrc.json      Mobile formatting rules
@@ -83,7 +90,7 @@ The root `Justfile` coordinates commands; each project retains its own dependenc
 
 Setup commands use `uv sync --locked` and `bun install --frozen-lockfile`. Each project has a generated lockfile; commit it alongside its manifest. Lockfiles reproduce resolved package versions but do not guarantee application behavior or GPU compatibility. The mobile entry point is `mobile/index.ts`; see [phone UI setup and modes](mobile/README.md). The backend HTTP entry point is not implemented yet.
 
-For the phone UI, `just mobile-web` starts the browser preview, `just mobile-android` builds the local development app and `just test-mobile` checks TypeScript and API/preview contracts. Just loads the root public environment settings before these commands.
+For the phone UI, `just mobile-web` starts the browser preview, `just mobile-android` builds the local development app and `just test-mobile` checks TypeScript and API/preview contracts. Just loads the root public environment settings before these commands. Native builds need the [Android toolchain and build caveat](mobile/README.md#run-locally): the tested APK used a local Gradle wrapper repair, and clean native-build reproducibility is still pending.
 
 Check GPU/PyTorch compatibility in Colab before installing the experiment environment. After mobile dependency changes, run `bun --bun node_modules/expo/bin/cli install --check` inside `mobile/` to verify Expo compatibility. See the [uv project guide](https://docs.astral.sh/uv/guides/projects/) and [Expo CLI dependency checks](https://docs.expo.dev/more/expo-cli/).
 
@@ -101,6 +108,7 @@ After backend/mobile setup:
 
 ```sh
 just format-check  # Python formatting/lint and mobile JS/TS/JSON
+just test-mobile   # TypeScript and API/preview contract checks
 just format        # Apply formatting and Python import fixes
 uv lock --check --project backend
 uv lock --check --project experiments
