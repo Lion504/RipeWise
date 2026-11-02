@@ -25,6 +25,10 @@ setup-training:
 db-init *args:
     cd backend && uv run --locked python -m app.db {{args}}
 
+# Run the FastAPI development server.
+dev-backend:
+    cd backend && uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+
 # Run backend tests.
 test-backend:
     cd backend && uv run --locked pytest
