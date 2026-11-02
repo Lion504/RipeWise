@@ -9,7 +9,13 @@ from fastapi.testclient import TestClient
 
 from app.db import init_db
 from app.db.connection import utc_timestamp
-from app.db.facts import FactsCacheEntry, FactsSource, Nutrients, upsert_cached_facts
+from app.db.facts import (
+    FactsCacheEntry,
+    FactsSource,
+    Nutrients,
+    get_cached_facts,
+    upsert_cached_facts,
+)
 from app.dependencies import get_db
 from app.main import create_app
 from app.services.nutrition import FRUITYVICE_BANANA_URL
@@ -152,3 +158,60 @@ def test_get_facts_invalid_param_format(client: TestClient):
     response = client.get("/api/v1/facts/banana!123")
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "INVALID_REQUEST"
+
+
+@pytest.mark.parametrize("invalid_energy", [True, "96.0"])
+@pytest.mark.parametrize("has_cache", [False, True])
+def test_non_numeric_provider_values_never_replace_valid_cache(
+    client, db_conn, monkeypatch, invalid_energy, has_cache
+):
+    original = None
+    if has_cache:
+        now = datetime.now(UTC)
+        original = FactsCacheEntry(
+            produce="banana",
+            basis_g=100,
+            nutrients=Nutrients(
+                energy_kcal=89,
+                fat_g=0.3,
+                sugars_g=12.2,
+                carbohydrates_g=22.8,
+                protein_g=1.1,
+            ),
+            source=FactsSource(provider="fruityvice", url=FRUITYVICE_BANANA_URL),
+            fetched_at=utc_timestamp(now - timedelta(days=2)),
+            expires_at=utc_timestamp(now - timedelta(days=1)),
+        )
+        upsert_cached_facts(db_conn, original)
+    calls = 0
+
+    async def provider_get(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        raw = {
+            **SAMPLE_FRUITYVICE_RESPONSE,
+            "nutritions": {
+                **SAMPLE_FRUITYVICE_RESPONSE["nutritions"],
+                "calories": invalid_energy,
+            },
+        }
+        return httpx.Response(
+            200, json=raw, request=httpx.Request("GET", FRUITYVICE_BANANA_URL)
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", provider_get)
+    response = client.get("/api/v1/facts/banana")
+    assert response.status_code == 200
+    assert calls == 1
+    assert response.json()["status"] == ("stale" if has_cache else "unavailable")
+    saved = get_cached_facts(db_conn, "banana")
+    if original is not None:
+        assert saved == original
+        assert response.json()["nutrients"] == original.nutrients.model_dump()
+        assert response.json()["fetched_at"] == original.fetched_at
+        assert response.json()["expires_at"] == original.expires_at
+    else:
+        assert saved is None
+        assert response.json()["nutrients"] is None
+        assert response.json()["fetched_at"] is None
+        assert response.json()["expires_at"] is None

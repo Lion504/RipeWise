@@ -114,11 +114,11 @@ async def get_nutrition_facts(
 
         # Map provider fields strictly; missing required fields will raise ValueError
         nutrients = Nutrients(
-            energy_kcal=float(raw_nutritions["calories"]),
-            fat_g=float(raw_nutritions["fat"]),
-            sugars_g=float(raw_nutritions["sugar"]),
-            carbohydrates_g=float(raw_nutritions["carbohydrates"]),
-            protein_g=float(raw_nutritions["protein"]),
+            energy_kcal=raw_nutritions["calories"],
+            fat_g=raw_nutritions["fat"],
+            sugars_g=raw_nutritions["sugar"],
+            carbohydrates_g=raw_nutritions["carbohydrates"],
+            protein_g=raw_nutritions["protein"],
         )
 
         fetched_at = now_str
