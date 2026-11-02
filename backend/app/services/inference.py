@@ -133,7 +133,7 @@ async def execute_langchain_inference(
             base_url=settings.model_base_url,
             api_key=settings.model_api_key or "not-needed",
             model=settings.model_name,
-            timeout=30.0,
+            timeout=settings.model_timeout_seconds,
             temperature=0.2,
         )
 

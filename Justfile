@@ -44,3 +44,7 @@ format:
     uv run --locked --project backend ruff check --fix backend experiments scripts notebooks
     uv run --locked --project backend ruff format backend experiments scripts notebooks
     cd mobile && bun run --bun format
+
+# Run the MCP client demo: connects to the produce guide server and calls get_produce_guide.
+mcp-client:
+    uv run --locked --project backend python scripts/mcp_client_demo.py
