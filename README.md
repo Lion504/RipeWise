@@ -2,7 +2,7 @@
 
 A banana-first Android school project helping buyers compare visible ripeness and condition and make their own produce-selection decisions.
 
-**Status:** scaffold with dependency manifests. The SQLite database and its two model tools are implemented in `backend/app/`; application entry points are not implemented yet.
+**Status:** The FastAPI backend API, SQLite storage, LangChain tool calling, and MCP server are implemented and tested in `backend/`.The SQLite database and its two model tools are implemented in `backend/app/`
 
 ## Planned stack
 
@@ -15,6 +15,7 @@ A banana-first Android school project helping buyers compare visible ripeness an
 
 - [Project plan and architecture](docs/PLAN.md)
 - [Developer notes and repository map](DEV.md)
+- [Backend architecture and implementation](docs/BACKEND.md)
 - [API contract](docs/API.md)
 - [Database design](docs/DATABASE.md)
 - [Banana label definitions](docs/BANANA_LABELS.md)
