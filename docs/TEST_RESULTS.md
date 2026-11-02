@@ -1,48 +1,74 @@
 # Implementation and testing status
 
-The mobile UI and database layer have executable checks. The backend HTTP endpoints and real model integration remain unfinished; there are no model-accuracy claims.
+The mobile UI and database layer have executable checks. Automated native UI suites passed on the emulator and phone; remaining verification is listed below. The backend HTTP endpoints and real model integration remain unfinished; there are no model-accuracy claims.
 
-## Local UI validation — 2 November 2026
+## Current Android candidate — 2 November 2026
 
-| Check                                                                             | Observed result                                                                                                                                                    |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Mobile TypeScript                                                                 | Passed                                                                                                                                                             |
-| Mobile contract tests                                                             | 75 passed, 0 failed, 212 assertions: response validation, requests, multipart compatibility, timeouts, cancellation, preview persistence and API/preview isolation |
-| Existing backend tests                                                            | 40 passed; backend implementation unchanged in this UI phase                                                                                                       |
-| Formatting, frozen mobile install, Python locks and Expo dependency compatibility | Passed                                                                                                                                                             |
-| Web and Android JavaScript exports                                                | Passed                                                                                                                                                             |
-| Local Android build                                                               | Arm64 release-variant preview APK built and signed with the local debug key; minimum API 24, target API 36                                                         |
-| Browser UI                                                                        | Sample assessment, history detail/deletion/empty/reset, guide, facts, settings validation and preview persistence exercised                                        |
-| Local HTTP fixture                                                                | Health, 121-record pagination, manual retry, stale/unavailable facts and navigation away from pending requests exercised                                           |
-| Layout                                                                            | Browser views at 320×568, 375×812, 812×375 and 768×1024 checked; no page-width overflow, scroll actions remain reachable                                           |
+Package `fi.ripewise.mobile`, version 0.1.0, arm64-v8a, minimum API 24 / target API 36. The release variant is signed with the local debug key for local review, not store distribution.
 
-## Native emulator validation — 2 November 2026
+- APK SHA256: `dd9ea5b21121e56a08cb581adb5c58ab3fe9587dff4d378d2c902748fad34e87`
+- Size: **35,042,316 bytes**
+- Incremental native build: **successful in 8 seconds**; recorded source inputs remained unchanged during the build.
+- Includes the apple-and-carrot icon, history-pagination retry correction and Android reset-dialog tap correction.
 
-The last tested APK has SHA256 `0d66515ddf76103b72a5aea37cb0b3ac3ac7dbb57c66fceb6ef2cf19778328e2`. The following checks ran on Android 16 / API 36 against a synthetic, disposable local HTTP fixture.
+Native results belong to this exact APK and frozen test inputs. Earlier builds are recorded separately below.
 
-| Check                   | Observed result                                                                                                                                                                                                                                       |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Native API discovery    | Both flows passed: accepted JPEG upload, partial assessment, saved history/deletion, unclear/unsupported responses, manual retry, stale/unavailable nutrition, 121-record pagination, navigation away from pending requests and API/preview isolation |
-| Native multipart upload | Expo File/Blob reached the fixture with a valid JPEG signature, multipart boundary and banana hint; no image body retained in the evidence                                                                                                            |
-| Recovery qualifications | Three cases passed: keyboard editing/validation, leaving a held health request and returning without stale state, and an actual ten-second health timeout followed by manual retry                                                                    |
-| Large system text       | Font scale 2.0 portrait sweep passed; text wraps and actions remain reachable by scrolling                                                                                                                                                            |
-| Disabled system motion  | Navigation, dialogs and settings sweep passed with all three Android animation scales set to zero; this is not a frame-by-frame motion audit                                                                                                          |
-| Landscape               | Actual 2400×1080 screenshots and navigation/dialog/input sweep passed; Android's standard full-screen keyboard editor was exercised                                                                                                                   |
+| Target                                      | Current verified result                                                                                                                                           |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Android 16 / API 36 emulator                | **3/3 consecutive complete runs** of frozen suite V6; one JUnit master with twelve nested flows per run                                                           |
+| MI 8 Explorer Edition / Android 10 / API 29 | **3/3 consecutive complete fresh runs** on the unchanged APK and frozen phone inputs; twelve nested flows per master. Focused physical qualifications also passed |
 
-Native testing reproduced and fixed three client bugs:
+Both bounded native UI gates passed, with qualifications and unresolved limits below. Fresh phone master durations were 1352.492, 1246.587 and 1321.925 seconds (65m21.004s total; 66m13.102s runner wall time). Phone setup uses an explicit MIUI entry adapter; the target-specific suite is not claimed byte-identical to the emulator suite.
 
-1. A camera-permission denial warning remained after permission was granted while the app stayed alive. Only that stale warning is now cleared on the granted transition.
-2. The Settings keyboard covered the backend-address field. Settings now uses Android keyboard avoidance; native screenshots verify the field remains accessible.
-3. Expo fetch rejected the legacy URI-object multipart part before sending a request. Native upload now uses the supported Expo File/Blob path, with missing-file, size and cancellation checks. The filesystem package was already installed transitively and is now an explicit dependency.
+The earlier phone invocation passed once in 1329.515 seconds, then failed the core05 “Scan deleted” assertion. It remains separate and is not counted in the fresh streak. An unchanged targeted repeat later passed three iterations/nine deletions in 273.465 seconds. The intermittent tap's root cause is unproven and no corrective source change is claimed. Fresh successful runs do not erase this earlier failure.
 
-The emulator repeated gate passed **3/3 consecutive runs** of the corrected frozen v2 suite on the same candidate APK and inputs. Each run completed one master suite with ten nested flows; the master durations were 854.580, 865.981 and 853.288 seconds (42 minutes 53.849 seconds total; 43 minutes 50.615 seconds wall time). Earlier v1 harness failures are separate discovery evidence and are not counted.
+## Verified native behavior
 
-Overall native acceptance remains **incomplete**. The physical-phone gate remains **0/3** full runs. The later icon build is now installed and its launcher icon is verified, as recorded below.
+The complete emulator suite uses an explicitly synthetic, disposable local HTTP fixture. It covers Preview/API isolation, sample assessment and guide navigation, history/deletion/empty-state persistence, Settings validation, Facts, camera capture/review/retake, denied-permission recovery, background permission grant, multipart upload, partial/unclear/unsupported assessments, cancellation, manual recovery and pagination. V6 adds the focused-address reset-dialog regression to the existing pagination coverage. No automatic retries are credited as new passing runs.
 
-These fixture checks establish native UI/client behavior, not real FastAPI/SQLite integration through HTTP, model inference, nutrition-provider integration or banana-assessment accuracy. The emulator preview displayed an injected banana, while the captured still displayed a synthetic timestamp frame; its cause remains unproven and physical preview/capture comparison is pending. Real backend/model tests, physical-photo quality cases, screen-reader checks, production/store signing and clean native-wrapper build reproducibility remain pending.
+Current-build physical qualifications passed:
 
-Use `evaluation/test-cases.csv` and `data/evaluation.csv` to record results when device and model evaluation begins. Keep software checks, physical-phone tests and model accuracy measurements separate.
+- Settings address editing and validation with the software keyboard; the input remains visible and usable.
+- Leaving a held health request and returning without a stale result or permanently busy control; an explicit new check recovers.
+- A real ten-second health-client timeout followed by manual retry. This is not a ninety-second scan/model deadline test.
+- Permission denial followed by a background grant and resume in the same process, with no stale denial warning.
+- System font scale 2.0 portrait, actual landscape and disabled system-animation sweeps. Representative screenshots show usable inputs, dialog content and actions; the focused-input reset dialog dismisses successfully. Landscape uses Android's standard full-screen input editor where applicable.
 
-## Subsequent icon update
+These qualifications do not establish comprehensive accessibility or frame-by-frame motion compliance. Camera actions and accepted image transport do not establish scene fidelity or assessment quality.
 
-The selected larger apple-and-carrot icon was rebuilt into APK 2f855c880d814c1cde368a048200641aded47c94e8fd5c05c2c863001e4a7f12 and installed on the connected MI 8 Explorer Edition. The installed APK hash matches exactly, and the new icon is visibly present in the phone launcher. Installation used adb install -r; no app data was cleared. Only the icon asset changed from the earlier verified source. The earlier emulator 3/3 result belongs to APK 0d66515d; full acceptance has not been rerun for this icon build.
+## Bugs reproduced and corrected
+
+1. A camera-permission denial warning remained after permission was granted while the app stayed alive. Only that stale warning is cleared on the granted transition.
+2. The Settings keyboard covered the backend-address field. Settings now uses Android keyboard avoidance.
+3. Expo fetch rejected a legacy URI-object multipart part before sending the request. Native upload now uses the supported Expo File/Blob path, with missing-file, size and cancellation checks. A synthetic fixture accepted the JPEG multipart upload; no image body is retained in the receipt evidence.
+4. After a nonretryable history-page error, a separate **Load more** action still repeated the request. The action is hidden while any page error is present, and nonretryable calls are guarded. The error panel alone offers **Try again** when permitted. Loaded records remain visible; deliberate navigation away and back restores a normal load. Both nonretryable HTTP 500 and retryable HTTP 503 recovery paths were exercised.
+5. On the physical Android 10 phone, focusing the backend address, hiding the keyboard and opening Reset sample history caused the first **Cancel** tap to be consumed. Opening the dialog without first focusing the input dismissed on one tap. The reset modal's ScrollView now sets `keyboardShouldPersistTaps="handled"`; the current candidate passed the regression and physical layout qualifications.
+
+## Software checks and earlier evidence
+
+| Check                                        | Scope and observed result                                                                                                                                            |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mobile contract tests                        | **75 passed, 0 failed, 212 assertions** on the final source, rerun after the dialog correction                                                                       |
+| Backend tests                                | **40 passed** in prior checks; backend implementation unchanged during this UI phase                                                                                 |
+| Latest TypeScript and mobile formatting      | Passed on the final source after the dialog correction; diff whitespace check passed                                                                                 |
+| Earlier repository/tooling checks            | Formatting, frozen Bun install, Python locks, Expo dependency compatibility and web/Android JavaScript exports passed before the dialog correction                   |
+| Browser UI and focused pagination regression | Prior verified sample/history/settings/facts/guide flows and 121-record fixture retry/cancellation checks; corrected web export built before the final dialog change |
+
+Historical APK scopes are retained without transferring their acceptance to the current build:
+
+- `01f401d9`: pagination correction included; emulator **3/3** passed under V5 with eleven nested flows. Physical testing then exposed the reset-dialog defect. This is historical evidence, not current phone acceptance.
+- `0d66515d`: earlier UI/banana-icon build; emulator **3/3** and earlier recovery/layout qualifications passed.
+- `2f855c88`: apple-and-carrot icon update; installed hash and phone launcher icon verified. Full suites were not rerun for that icon-only build.
+
+Both targets were returned to Preview mode for local review; the phone was verified with three sample records and Scan home. Final installed APK hashes were rechecked; original phone display/animation settings and the emulator handwriting setting were restored.
+
+## Remaining verification
+
+- Retain and investigate the earlier unexplained intermittent deletion tap. The successful fresh gates establish bounded UI acceptance, not general stability or a causal fix for that failure.
+- Verify real scene fidelity by comparing phone camera preview and captured images. The current candidate’s phone preview and captured still are both almost black; the physical scene/lens position is not confirmed, and the cause remains unresolved. A well-lit stationary subject is needed for a recognizable comparison. The earlier emulator preview/captured-still mismatch is also not a quality pass.
+- Exercise physical-photo quality cases and TalkBack/screen-reader use.
+- Integrate and test the real HTTP backend, SQLite persistence through the API, model inference and nutrition provider. Synthetic fixture transport does not establish any of these or banana-assessment accuracy. Measure accuracy separately.
+- Establish clean native-build reproducibility. The successful incremental build uses a regenerated Gradle 9.4.1 wrapper JAR in the ignored native directory; see [Android setup](../mobile/README.md#run-locally).
+- Configure production/store signing and release distribution. Local APKs use the debug key.
+
+Follow the [evaluation evidence guidance](../evaluation/README.md) and use [data/evaluation.csv](../data/evaluation.csv) for model results. Keep software checks, native UI acceptance and model accuracy measurements separate.
