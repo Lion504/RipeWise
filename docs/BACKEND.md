@@ -1,6 +1,6 @@
 # Backend documentation — Sprint 1
 
-This document describes the implemented architecture, endpoints, inference runtime, external integrations, and testing procedures for the RipeWise FastAPI backend completed in **Sprint 1 (Weeks 1–3)**.
+This document describes the implemented RipeWise FastAPI backend and local verification commands.
 
 ---
 
@@ -21,10 +21,10 @@ flowchart LR
 ### The 4-Step Scan Process
 
 1. **Upload**: You take a photo of a banana in the mobile app. The app uploads it to `POST /api/v1/scans`.
-2. **Validation**: The backend verifies the image format (JPEG/PNG) and size (under 10 MB).
+2. **Validation**: The backend checks JPEG/PNG format, a 10 MiB byte limit and a 20-million-pixel bound, then verifies that the raster fully decodes. The decoded format determines the MIME sent to the model.
 3. **Assessment & Tool Calling**:
-   - In **Model Mode** (`MODEL_MODE=model`): The local vision model inspects the peel color and markings. It triggers the LangChain `get_produce_guide` tool to fetch reviewed USDA selection advice from SQLite, using those points to construct the final advice.
-   - In **Mock Mode** (`MODEL_MODE=mock`): The backend responds instantly with realistic assessment data for quick mobile and UI testing.
+   - In **Model Mode** (`MODEL_MODE=model`): The LangChain adapter supports one tool-call batch and one final model turn. The prompt asks for `get_produce_guide`; a scan references only the guide actually returned by a successful lookup. No lookup means a null guide reference. Inference has one aggregate deadline, default 75 seconds, with automatic client retries disabled. This does not include upload time or guarantee total HTTP duration below the phone's 90-second deadline.
+   - In **Mock Mode** (`MODEL_MODE=mock`): The backend returns sample visible-appearance data marked `inference.mode=mock`, without model analysis.
 4. **History & Result**: The assessment is saved into SQLite history and returned as structured JSON to the phone.
 
 5. **Nutrition Facts** (`GET /api/v1/facts/banana`): Queries Fruityvice for nutrition facts and caches results in SQLite so repeated lookups are instant and offline-friendly.
@@ -36,15 +36,15 @@ flowchart LR
 
 All endpoints conform to the contract defined in [API.md](API.md) and use the shared vocabulary defined in [BANANA_LABELS.md](BANANA_LABELS.md).
 
-| Method | Path | Description | Response status |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/health` | Backend liveness and active inference mode (`mock` or `model`). | `200 OK` |
-| `POST` | `/api/v1/scans` | Multipart image upload for ripeness and condition assessment. | `200 OK` |
-| `GET` | `/api/v1/scans` | Paginated scan history (`limit`, `cursor`). Ordered newest first. | `200 OK` |
-| `GET` | `/api/v1/scans/{id}` | Retrieve a specific scan record by ID. | `200 OK` / `404 Not Found` |
-| `DELETE` | `/api/v1/scans/{id}` | Delete a scan record by ID. | `204 No Content` / `404 Not Found` |
-| `GET` | `/api/v1/guides/{produce}` | Retrieve reviewed selection guidance (supports `banana`). | `200 OK` / `404 Not Found` |
-| `GET` | `/api/v1/facts/{produce}` | Retrieve nutrition data with source provenance (`cached`, `live`, or `unavailable`). | `200 OK` |
+| Method   | Path                       | Description                                                                                   | Response status                    |
+| :------- | :------------------------- | :-------------------------------------------------------------------------------------------- | :--------------------------------- |
+| `GET`    | `/health`                  | Backend liveness and active inference mode (`mock` or `model`).                               | `200 OK`                           |
+| `POST`   | `/api/v1/scans`            | Multipart image upload for ripeness and condition assessment.                                 | `200 OK`                           |
+| `GET`    | `/api/v1/scans`            | Paginated scan history (`limit`, `offset`). Ordered newest first.                             | `200 OK`                           |
+| `GET`    | `/api/v1/scans/{id}`       | Retrieve a specific scan record by ID.                                                        | `200 OK` / `404 Not Found`         |
+| `DELETE` | `/api/v1/scans/{id}`       | Delete a scan record by ID.                                                                   | `204 No Content` / `404 Not Found` |
+| `GET`    | `/api/v1/guides/{produce}` | Retrieve reviewed selection guidance (supports `banana`).                                     | `200 OK` / `404 Not Found`         |
+| `GET`    | `/api/v1/facts/{produce}`  | Retrieve nutrition data with source provenance (`cached`, `live`, `stale`, or `unavailable`). | `200 OK`                           |
 
 ---
 
@@ -52,27 +52,31 @@ All endpoints conform to the contract defined in [API.md](API.md) and use the sh
 
 Implemented in `backend/app/db/` using Python's standard `sqlite3` module:
 
-- `schema.sql`: Strict schema definitions with foreign keys enabled.
+- `migrations/`: Numbered schema migrations with foreign keys enabled.
 - `produce_guides`: Stores reviewed guide metadata and versioning (`banana-selection`, version 2).
 - `guide_points`: Stores individual guidance points mapped to ripeness stages (`unripe`, `turning`, `ripe`, `overripe`, `any`) and topics (`appearance`, `storage`, `uses`, `defects`).
 - `guide_sources`: Authoritative source citations (e.g., USDA Visual Aid, USDA Shipping Point & Market Inspection Instructions).
-- `scans`: Stores scan metadata, observations, limitations, and inference timing (images are processed in-memory and not persisted to disk).
-- `nutrition_cache`: Stores serialized Fruityvice responses and fetch timestamps.
+- `scans`: Stores scan metadata, observations, limitations, and inference timing. Uploaded photos are not retained in history or application storage; multipart handling may use temporary spooled files.
+- `facts_cache`: Stores validated 100 g nutrition, source attribution and fetch/expiry timestamps.
+
+API and MCP access resolve `DATABASE_PATH` from shared settings, relative to the repository root. Initialize/migrate and seed the database explicitly before use; the read-only MCP guide server opens the configured existing file only when a tool is called, without import-time database creation or migration. Stored guide v2 remains pending teammate review as described in [DATABASE.md](DATABASE.md).
 
 ---
 
 ## 4. Development & Verification Commands
 
-All routine workflows are automated in the root `Justfile`:
+Routine commands are defined in the root `Justfile`.
+
+Automated tests use isolated storage and controlled model/provider responses; real phone-to-model integration and assessment accuracy require separate verification.
 
 ```bash
 # Start backend server with auto-reload on http://127.0.0.1:8000
 just dev-backend
 
-# Initialize SQLite database with reviewed USDA banana guidance and sample data
+# Initialize SQLite with stored guidance and optional sample records
 just db-init --samples
 
-# Run the backend test suite (82 automated pytest tests)
+# Run the backend test suite
 just test-backend
 
 # Run the MCP client demo
@@ -89,22 +93,27 @@ just format
 
 ## 5. Configuration Reference (`.env`)
 
-```dotenv
-# Backend environment and port
-APP_ENV=development
-PORT=8000
+Copy the root `.env.example` to `.env`. Its values override the defaults in backend [Settings](../backend/app/config.py); exported environment variables take precedence. Restart the backend after changes because settings are cached. `MODEL_*` settings are backend-only. Supply `EXPO_PUBLIC_API_URL` to the mobile build through Just or an explicitly exported environment; direct Expo commands must receive or load it explicitly. Phone Settings can override that initial address at runtime.
 
+```dotenv
 # Inference mode: 'mock' (instant) or 'model' (calls local LLM)
 MODEL_MODE=mock
-MODEL_BASE_URL=http://127.0.0.1:11434/v1
-MODEL_NAME=qwen3-vl:2b
+MODEL_BASE_URL=http://127.0.0.1:8080/v1
+MODEL_NAME=qwen3.5-0.8b
 MODEL_API_KEY=
-MODEL_TIMEOUT_SECONDS=120
+# Aggregate model/tool-turn budget: finite, greater than 0, below 90 seconds
+MODEL_TIMEOUT_SECONDS=75
 
 # SQLite database file path
 DATABASE_PATH=backend/data/ripewise.db
 
 # Mobile API URL for Expo dev client
-EXPO_PUBLIC_API_URL=http://127.0.0.1:8000
+EXPO_PUBLIC_API_URL=http://192.168.1.100:8000
+
+# Backend/browser CORS origins, expressed as a JSON list
 CORS_ORIGINS=["*"]
 ```
+
+The model URL is laptop loopback for llama.cpp; the model name must match its served alias. Replace the mobile URL with the laptop's LAN address; phone loopback reaches the phone itself unless an explicit ADB reverse tunnel is configured. The launch command controls the backend's listening host and port: `just dev-backend` currently uses `0.0.0.0:8000`.
+
+Image formats/limits remain named API-contract constants in [images.py](../backend/app/services/images.py). The provider URL, cache lifetime and request timeout remain named constants in [nutrition.py](../backend/app/services/nutrition.py).
