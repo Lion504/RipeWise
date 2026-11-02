@@ -27,10 +27,8 @@ flowchart LR
    - In **Mock Mode** (`MODEL_MODE=mock`): The backend responds instantly with realistic assessment data for quick mobile and UI testing.
 4. **History & Result**: The assessment is saved into SQLite history and returned as structured JSON to the phone.
 
-### Additional Backend Modules
-
-- **Nutrition Facts** (`GET /api/v1/facts/banana`): Queries Fruityvice for nutrition facts and caches results in SQLite so repeated lookups are instant and offline-friendly.
-- **MCP Tool** (`just mcp-client`): Exposes the produce guide as an open **Model Context Protocol** tool so other AI assistants (Claude, Cursor, Antigravity) can query it directly.
+5. **Nutrition Facts** (`GET /api/v1/facts/banana`): Queries Fruityvice for nutrition facts and caches results in SQLite so repeated lookups are instant and offline-friendly.
+6. **MCP Tool** (`just mcp-client`): Exposes the produce guide as an open **Model Context Protocol** tool so other AI assistants (Claude, Cursor, Antigravity) can query it directly.
 
 ---
 
