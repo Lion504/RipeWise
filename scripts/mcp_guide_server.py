@@ -5,7 +5,9 @@ Run directly for testing:
     uv run --locked python scripts/mcp_guide_server.py
 """
 
+import sqlite3
 import sys
+from contextlib import closing
 from pathlib import Path
 
 # Allow imports from backend/ when launched as a subprocess
@@ -14,9 +16,8 @@ sys.path.insert(0, str(REPO_ROOT / "backend"))
 
 from mcp.server.fastmcp import FastMCP  # noqa: E402
 
-from app.db import find_guide_points, init_db  # noqa: E402
-
-DATABASE_PATH = REPO_ROOT / "backend" / "data" / "ripewise.db"
+from app.config import get_settings  # noqa: E402
+from app.db import find_guide_points  # noqa: E402
 
 mcp = FastMCP(
     name="ripewise-guide",
@@ -26,9 +27,6 @@ mcp = FastMCP(
         "ripeness stage."
     ),
 )
-
-# Open one connection for the lifetime of this server process
-_conn = init_db(str(DATABASE_PATH))
 
 
 @mcp.tool()
@@ -57,7 +55,10 @@ def get_produce_guide(
         }
 
     guide_id = f"{produce}-selection"
-    points = find_guide_points(_conn, guide_id, stage=stage, topic=topic)
+    path = Path(get_settings().resolved_database_path())
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as conn:
+        conn.row_factory = sqlite3.Row
+        points = find_guide_points(conn, guide_id, stage=stage, topic=topic)
 
     return {
         "produce": produce,

@@ -25,6 +25,13 @@ class Settings(BaseSettings):
     expo_public_api_url: str = "http://192.168.1.100:8000"
     cors_origins: list[str] = ["*"]
 
+    def resolved_database_path(self) -> str | Path:
+        """Resolve the configured path consistently for API and MCP access."""
+        if self.database_path == ":memory:":
+            return self.database_path
+        path = Path(self.database_path)
+        return path if path.is_absolute() else REPO_ROOT / path
+
 
 @lru_cache
 def get_settings() -> Settings:
