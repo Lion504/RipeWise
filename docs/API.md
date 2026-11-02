@@ -1,8 +1,8 @@
 # API contract
 
-Version 1 design for the Android-to-FastAPI interface; endpoints are not implemented yet. Responses use JSON except the photo-upload request. Field names and labels are shared with [BANANA_LABELS](BANANA_LABELS.md).
+Version 1 specification for the Android-to-FastAPI interface. All endpoints are implemented in `backend/app/` and validated by automated tests. Responses use JSON except the photo-upload request. Field names and labels are shared with [BANANA_LABELS](BANANA_LABELS.md).
 
-Persistence and guide-version mappings are defined in [DATABASE](DATABASE.md).
+Persistence and guide-version mappings are defined in [DATABASE](DATABASE.md); backend architectural details are documented in [BACKEND](BACKEND.md).
 
 ## Endpoints
 
