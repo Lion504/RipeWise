@@ -1,0 +1,881 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Image,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAppController } from "../controller";
+import type { Condition, Facts, Photo, Ripeness, Scan } from "../types";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorPanel,
+  Header,
+  Loading,
+  RowAction,
+  Screen,
+  SourceLink,
+  displayError,
+  readableDate,
+  useResource,
+  useReducedMotion,
+  type DisplayError,
+} from "./components";
+import { Icon } from "./icons";
+import { ModeNotice } from "./mode";
+import {
+  navigationRef,
+  showHelp,
+  showScan,
+  showSettings,
+  type HistoryRoutes,
+  type ScanRoutes,
+} from "./routes";
+import { colors, styles } from "./theme";
+
+const ripenessLabels: Record<Ripeness, string> = {
+  unripe: "Unripe",
+  turning: "Turning ripe",
+  ripe: "Ripe",
+  overripe: "Overripe",
+};
+const conditionLabels: Record<Condition, string> = {
+  no_obvious_defects: "No obvious visible defects",
+  minor_defects: "Minor visible defects",
+  major_defects: "Major visible defects",
+  possible_decay: "Possible decay",
+};
+
+function ResultContent({
+  scan,
+  photo,
+  sample,
+}: {
+  scan: Scan;
+  photo?: Photo;
+  sample?: boolean;
+}) {
+  const [details, setDetails] = useState(false);
+  return (
+    <>
+      {scan.inference.mode === "mock" && (
+        <View style={{ gap: 8 }}>
+          <Badge>Demo result</Badge>
+          <Text style={styles.secondary}>
+            Sample assessment. No model analysis was performed.
+          </Text>
+        </View>
+      )}
+      <Text style={styles.secondary}>{readableDate(scan.created_at)}</Text>
+      {scan.status === "unsupported" ? (
+        <Card soft>
+          <Icon name="info" size={32} />
+          <Text style={styles.heading}>No supported banana found</Text>
+          <Text style={styles.body}>
+            RipeWise currently assesses bananas. Try a photo with one banana
+            clearly in view.
+          </Text>
+        </Card>
+      ) : (
+        <>
+          {scan.status === "unclear" && (
+            <Text style={styles.heading}>We need a clearer photo</Text>
+          )}
+          <Card soft style={{ padding: 24 }}>
+            <Text style={styles.label}>VISIBLE RIPENESS</Text>
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 16 }}
+            >
+              <Text
+                style={[
+                  styles.title,
+                  { fontSize: 40, lineHeight: 48, flex: 1 },
+                ]}
+              >
+                {scan.ripeness
+                  ? ripenessLabels[scan.ripeness]
+                  : "Could not assess"}
+              </Text>
+              {photo ? (
+                <View style={{ width: 104, gap: 4 }}>
+                  <Image
+                    source={
+                      sample
+                        ? require("../../assets/banana-editorial.png")
+                        : { uri: photo.uri }
+                    }
+                    resizeMode="contain"
+                    style={{ width: 104, height: 104, borderRadius: 16 }}
+                    accessibilityLabel={
+                      sample
+                        ? "Generic banana illustration"
+                        : "Current photo, shown only for this assessment"
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.secondary,
+                      { fontSize: 12, textAlign: "center" },
+                    ]}
+                  >
+                    {sample ? "Illustration" : "Current photo"}
+                  </Text>
+                </View>
+              ) : (
+                <Icon name="leaf" size={40} />
+              )}
+            </View>
+            {scan.ripeness && (
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                {(Object.keys(ripenessLabels) as Ripeness[]).map((label) => (
+                  <View
+                    key={label}
+                    style={{
+                      flexGrow: 1,
+                      flexBasis: 52,
+                      borderTopWidth: label === scan.ripeness ? 5 : 3,
+                      borderColor:
+                        label === scan.ripeness ? colors.accent : colors.border,
+                      paddingTop: 6,
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.secondary,
+                        {
+                          fontSize: 12,
+                          fontWeight: label === scan.ripeness ? "700" : "400",
+                          color: colors.ink,
+                        },
+                      ]}
+                    >
+                      {ripenessLabels[label]}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
+          </Card>
+          <Card>
+            <View
+              style={{ flexDirection: "row", gap: 16, alignItems: "center" }}
+            >
+              <View style={local.conditionIcon}>
+                <Icon name="eye" color={colors.ink} />
+              </View>
+              <View style={{ flex: 1, gap: 6 }}>
+                <Text style={styles.label}>VISIBLE CONDITION</Text>
+                <Text style={[styles.body, { fontWeight: "700" }]}>
+                  {scan.visible_condition
+                    ? conditionLabels[scan.visible_condition]
+                    : "Could not assess"}
+                </Text>
+              </View>
+            </View>
+          </Card>
+        </>
+      )}
+      <View style={{ gap: 10 }}>
+        <Text style={styles.heading}>What’s visible</Text>
+        {scan.observations.length ? (
+          scan.observations.map((value, i) => (
+            <Text key={i} style={styles.body}>
+              • {value}
+            </Text>
+          ))
+        ) : (
+          <Text style={styles.body}>
+            No visible observations were returned.
+          </Text>
+        )}
+      </View>
+      <View style={{ gap: 8 }}>
+        <Text style={styles.heading}>What this suggests</Text>
+        <Text style={styles.body}>{scan.selection_note}</Text>
+      </View>
+      <Card soft>
+        <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
+          <Icon name="eye" size={20} />
+          <Text style={[styles.body, { flex: 1, fontWeight: "700" }]}>
+            What the photo can’t show
+          </Text>
+        </View>
+        {scan.limitations.length ? (
+          scan.limitations.map((value, i) => (
+            <Text key={i} style={styles.body}>
+              {value}
+            </Text>
+          ))
+        ) : (
+          <Text style={styles.body}>
+            A photo cannot establish firmness, internal condition or food
+            safety.
+          </Text>
+        )}
+      </Card>
+      {scan.guide && (
+        <RowAction
+          title="Current banana guide"
+          subtitle={`This scan references guide ${scan.guide.id} · v${scan.guide.version}`}
+          icon="leaf"
+          onPress={() =>
+            navigationRef.navigate("Guide", { reference: scan.guide! })
+          }
+        />
+      )}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: details }}
+        onPress={() => setDetails(!details)}
+        style={local.detailsButton}
+      >
+        <Text style={[styles.secondary, { color: colors.accent }]}>
+          Assessment details
+        </Text>
+        <Icon name="chevron" size={18} />
+      </Pressable>
+      {details && (
+        <Card>
+          <Text style={styles.secondary}>
+            {scan.inference.mode === "mock"
+              ? "Demo result — no served model."
+              : `Served model: ${scan.inference.model ?? "Not provided"}`}
+          </Text>
+          <Text style={styles.secondary}>
+            Assessment processing: {scan.inference.duration_ms} ms. This is not
+            total phone-to-result time.
+          </Text>
+        </Card>
+      )}
+    </>
+  );
+}
+
+export function ResultScreen({
+  navigation,
+  route,
+}: NativeStackScreenProps<ScanRoutes, "Result">) {
+  return (
+    <Screen
+      header={
+        <Header
+          title="Your assessment"
+          back={() => navigation.goBack()}
+          help={showHelp}
+        />
+      }
+    >
+      <ResultContent
+        scan={route.params.scan}
+        photo={route.params.photo}
+        sample={route.params.sample}
+      />
+      <Button onPress={() => navigation.popToTop()}>Take another photo</Button>
+    </Screen>
+  );
+}
+
+function Sheet({
+  children,
+  close,
+}: {
+  children: React.ReactNode;
+  close: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const reduced = useReducedMotion();
+  return (
+    <Modal
+      transparent
+      animationType={reduced ? "none" : "fade"}
+      onRequestClose={close}
+      visible
+    >
+      <View style={local.scrim}>
+        <ScrollView
+          style={{ width: "100%" }}
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: "center",
+            alignItems: "center",
+            paddingVertical: insets.top + 16,
+          }}
+        >
+          <View
+            accessibilityViewIsModal
+            style={[
+              local.sheet,
+              { paddingBottom: Math.max(24, insets.bottom + 16) },
+            ]}
+          >
+            {children}
+          </View>
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+export function SavedResultScreen({
+  navigation,
+  route,
+}: NativeStackScreenProps<HistoryRoutes, "SavedResult">) {
+  const { service } = useAppController();
+  const load = useCallback(
+    (signal: AbortSignal) => service.getScan(route.params.id, signal),
+    [service, route.params.id],
+  );
+  const resource = useResource(load);
+  const [menu, setMenu] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string>();
+  const request = useRef<AbortController | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      setDeleting(false);
+      return () => {
+        request.current?.abort();
+      };
+    }, []),
+  );
+  useEffect(() => {
+    request.current?.abort();
+    setConfirm(false);
+    setMenu(false);
+    setDeleting(false);
+    setDeleteError(undefined);
+  }, [service]);
+  const remove = async () => {
+    if (deleting) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setDeleting(true);
+    setDeleteError(undefined);
+    try {
+      await service.deleteScan(route.params.id, controller.signal);
+      if (!controller.signal.aborted) {
+        setConfirm(false);
+        navigation.popTo("HistoryHome", { deleted: true });
+      }
+    } catch {
+      if (!controller.signal.aborted)
+        setDeleteError(
+          "Couldn’t confirm deletion. Return to history to check the current records.",
+        );
+    } finally {
+      if (!controller.signal.aborted) setDeleting(false);
+    }
+  };
+  const closeDelete = () => {
+    request.current?.abort();
+    setConfirm(false);
+    if (deleting) navigation.goBack();
+  };
+  return (
+    <>
+      <Screen
+        header={
+          <Header
+            title="Saved assessment"
+            back={() => navigation.goBack()}
+            more={resource.data ? () => setMenu(true) : undefined}
+            help={resource.data ? undefined : showHelp}
+          />
+        }
+      >
+        {resource.loading && <Loading label="Loading assessment…" />}
+        {resource.error && (
+          <>
+            <ErrorPanel error={resource.error} retry={resource.refresh} />
+            <Button secondary onPress={() => navigation.goBack()}>
+              Back to history
+            </Button>
+          </>
+        )}
+        {resource.data && (
+          <>
+            <ResultContent scan={resource.data} />
+            <Button onPress={showScan}>Take another photo</Button>
+          </>
+        )}
+      </Screen>
+      {menu && (
+        <Sheet close={() => setMenu(false)}>
+          <Text style={styles.heading}>Assessment actions</Text>
+          <RowAction
+            icon="trash"
+            title="Delete this scan"
+            onPress={() => {
+              setMenu(false);
+              setConfirm(true);
+            }}
+          />
+          <RowAction
+            icon="help"
+            title="Help & FAQ"
+            onPress={() => {
+              setMenu(false);
+              showHelp();
+            }}
+          />
+          <Button secondary onPress={() => setMenu(false)}>
+            Cancel
+          </Button>
+        </Sheet>
+      )}
+      {confirm && (
+        <Sheet close={closeDelete}>
+          <Text style={styles.heading}>Delete this scan?</Text>
+          <Text style={styles.body}>
+            This removes the saved assessment from history. It cannot be
+            restored here.
+          </Text>
+          {deleteError && (
+            <Text
+              accessibilityRole="alert"
+              style={[styles.body, { color: colors.error }]}
+            >
+              {deleteError}
+            </Text>
+          )}
+          {deleteError ? (
+            <Button
+              onPress={() => {
+                setConfirm(false);
+                navigation.goBack();
+              }}
+            >
+              Return to history
+            </Button>
+          ) : (
+            <Button destructive busy={deleting} onPress={() => void remove()}>
+              Delete scan
+            </Button>
+          )}
+          <Button secondary onPress={closeDelete}>
+            {deleting ? "Return to history" : "Cancel"}
+          </Button>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+export function HistoryScreen({
+  navigation,
+  route,
+}: NativeStackScreenProps<HistoryRoutes, "HistoryHome">) {
+  const { service, mode } = useAppController();
+  const load = useCallback(
+    (signal: AbortSignal) => service.getHistory(100, 0, signal),
+    [service],
+  );
+  const resource = useResource(load);
+  const [items, setItems] = useState<Scan[]>([]);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState<DisplayError>();
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => {
+    setItems(resource.data?.items ?? []);
+    setMoreError(undefined);
+  }, [resource.data]);
+  useEffect(() => {
+    navigation.setParams({ deleted: false });
+  }, [service, navigation]);
+  useFocusEffect(
+    useCallback(() => {
+      setLoadingMore(false);
+      return () => {
+        request.current?.abort();
+      };
+    }, []),
+  );
+  const more = async () => {
+    if (loadingMore) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setLoadingMore(true);
+    setMoreError(undefined);
+    try {
+      const page = await service.getHistory(
+        100,
+        items.length,
+        controller.signal,
+      );
+      if (!controller.signal.aborted)
+        setItems((previous) => [
+          ...previous,
+          ...page.items.filter(
+            (next) => !previous.some((item) => item.id === next.id),
+          ),
+        ]);
+    } catch (reason) {
+      if (!controller.signal.aborted) setMoreError(displayError(reason));
+    } finally {
+      if (!controller.signal.aborted) setLoadingMore(false);
+    }
+  };
+  return (
+    <Screen
+      header={
+        <Header title="History" settings={showSettings} help={showHelp} />
+      }
+    >
+      <ModeNotice />
+      {route.params?.deleted && (
+        <Card soft>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <Icon name="check" />
+            <Text
+              accessibilityLiveRegion="polite"
+              style={[styles.body, { flex: 1, fontWeight: "700" }]}
+            >
+              Scan deleted
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss deletion message"
+              onPress={() => navigation.setParams({ deleted: false })}
+              style={{
+                minWidth: 48,
+                minHeight: 48,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Icon name="close" />
+            </Pressable>
+          </View>
+        </Card>
+      )}
+      <View style={{ gap: 8 }}>
+        <Text style={[styles.title, { fontSize: 28, lineHeight: 36 }]}>
+          Your observations.
+        </Text>
+        <Text style={[styles.body, { color: colors.muted }]}>
+          A little context, kept for later.
+        </Text>
+      </View>
+      {resource.loading && <Loading label="Loading your history…" />}
+      {resource.error && (
+        <ErrorPanel
+          error={resource.error}
+          retry={resource.refresh}
+          connection={showSettings}
+        />
+      )}
+      {resource.data && (
+        <>
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: 8,
+            }}
+          >
+            <Text style={styles.label}>
+              {mode === "preview" ? "SAMPLE HISTORY" : "SAVED HISTORY"}
+            </Text>
+            <Text style={styles.secondary}>{resource.data.total} records</Text>
+          </View>
+          {!items.length && (
+            <EmptyState
+              title="No scans yet"
+              label="Take a photo"
+              action={showScan}
+            >
+              Take a banana photo to start your history.
+            </EmptyState>
+          )}
+          {items.map((scan) => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${scan.status === "unsupported" ? "No supported banana" : scan.ripeness ? ripenessLabels[scan.ripeness] : "Could not assess"}, ${readableDate(scan.created_at)}${scan.inference.mode === "mock" ? ", Demo result" : ""}`}
+              key={scan.id}
+              onPress={() =>
+                navigation.navigate("SavedResult", { id: scan.id })
+              }
+              style={({ pressed }) => [
+                local.historyCard,
+                pressed && { opacity: 0.65 },
+              ]}
+            >
+              <View
+                style={{ flexDirection: "row", gap: 14, alignItems: "center" }}
+              >
+                <View style={local.historyIcon}>
+                  <Icon
+                    name={
+                      scan.status === "unclear"
+                        ? "help"
+                        : scan.status === "unsupported"
+                          ? "info"
+                          : "check"
+                    }
+                  />
+                </View>
+                <View style={{ flex: 1, gap: 6 }}>
+                  <Text style={[styles.body, { fontWeight: "700" }]}>
+                    {scan.status === "unsupported"
+                      ? "No supported banana"
+                      : scan.ripeness
+                        ? ripenessLabels[scan.ripeness]
+                        : "Could not assess"}
+                  </Text>
+                  <Text style={styles.secondary}>
+                    {scan.status === "unclear"
+                      ? "Clearer photo needed"
+                      : scan.status === "unsupported"
+                        ? "Try a banana photo"
+                        : scan.visible_condition
+                          ? conditionLabels[scan.visible_condition]
+                          : "Condition could not be assessed"}
+                  </Text>
+                </View>
+                <Icon name="chevron" size={20} />
+              </View>
+              <View style={local.recordMeta}>
+                <Text style={[styles.secondary, { flexShrink: 1 }]}>
+                  {readableDate(scan.created_at)}
+                </Text>
+                {scan.inference.mode === "mock" && <Badge>Demo result</Badge>}
+              </View>
+            </Pressable>
+          ))}
+          {items.length < resource.data.total && (
+            <Button secondary busy={loadingMore} onPress={() => void more()}>
+              Load more
+            </Button>
+          )}
+          {moreError && (
+            <ErrorPanel error={moreError} retry={() => void more()} />
+          )}
+        </>
+      )}
+      <Card soft>
+        <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
+          <Icon name="history" />
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={[styles.body, { fontWeight: "700" }]}>
+              Keep the observations.
+            </Text>
+            <Text style={styles.secondary}>
+              Photos aren’t stored in history.
+            </Text>
+          </View>
+        </View>
+      </Card>
+    </Screen>
+  );
+}
+
+function NutritionContent({ facts }: { facts: Facts }) {
+  const { mode } = useAppController();
+  const rows = facts.nutrients
+    ? [
+        ["Carbohydrates", `${facts.nutrients.carbohydrates_g} g`],
+        ["Sugars", `${facts.nutrients.sugars_g} g`],
+        ["Fat", `${facts.nutrients.fat_g} g`],
+        ["Protein", `${facts.nutrients.protein_g} g`],
+      ]
+    : [];
+  return (
+    <Card style={{ padding: 24 }}>
+      <Text style={styles.label}>BANANA NUTRITION / PER 100 G</Text>
+      {mode === "preview" && <Badge>Sample values</Badge>}
+      {facts.status === "stale" && (
+        <Card soft>
+          <Text style={[styles.body, { fontWeight: "700" }]}>
+            Saved values may be out of date.
+          </Text>
+          <Text style={styles.body}>
+            We couldn’t refresh nutrition. Last updated{" "}
+            {readableDate(facts.fetched_at)}.
+          </Text>
+        </Card>
+      )}
+      {facts.nutrients && facts.status !== "unavailable" ? (
+        <>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "baseline",
+              gap: 8,
+              flexWrap: "wrap",
+            }}
+          >
+            <Text style={[styles.title, { fontSize: 40, lineHeight: 48 }]}>
+              {facts.nutrients.energy_kcal}
+            </Text>
+            <Text style={styles.body}>kcal</Text>
+          </View>
+          {rows.map(([label, value]) => (
+            <View key={label} style={local.nutrientRow}>
+              <Text style={[styles.body, { color: colors.muted, flex: 1 }]}>
+                {label}
+              </Text>
+              <Text style={[styles.body, { fontWeight: "700" }]}>{value}</Text>
+            </View>
+          ))}
+        </>
+      ) : (
+        <Text style={styles.body}>
+          Nutrition is unavailable right now. You can still return to scanning.
+        </Text>
+      )}
+      {facts.status !== "unavailable" && (
+        <Text style={styles.secondary}>
+          {facts.status === "live"
+            ? "Fetched from Fruityvice"
+            : facts.status === "cached"
+              ? "Saved reference"
+              : "Saved reference · stale"}
+          {facts.fetched_at ? ` · ${readableDate(facts.fetched_at)}` : ""}
+        </Text>
+      )}
+      <SourceLink
+        title={`Source: ${facts.source.provider}`}
+        url={facts.source.url}
+      />
+      {mode === "preview" && (
+        <Text style={styles.secondary}>
+          Illustrative values. This is not a live nutrition lookup.
+        </Text>
+      )}
+    </Card>
+  );
+}
+
+export function FactsScreen() {
+  const { service, mode } = useAppController();
+  const load = useCallback(
+    (signal: AbortSignal) => service.getFacts(signal),
+    [service],
+  );
+  const resource = useResource(load);
+  return (
+    <Screen
+      header={
+        <Header title="Banana facts" help={showHelp} settings={showSettings} />
+      }
+    >
+      <ModeNotice />
+      <View style={{ gap: 8 }}>
+        <Text style={[styles.title, { fontSize: 28, lineHeight: 36 }]}>
+          Know a little more.
+        </Text>
+        <Text style={styles.body}>
+          Reference values, apart from your photo.
+        </Text>
+      </View>
+      {resource.loading && <Loading label="Loading banana nutrition…" />}
+      {resource.error && (
+        <ErrorPanel error={resource.error} retry={resource.refresh} />
+      )}
+      {resource.data && (
+        <>
+          <NutritionContent facts={resource.data} />
+          {["stale", "unavailable"].includes(resource.data.status) && (
+            <Button secondary onPress={resource.refresh}>
+              Refresh nutrition
+            </Button>
+          )}
+        </>
+      )}
+      <RowAction
+        title="Banana appearance guide"
+        subtitle={
+          mode === "preview"
+            ? "Ripeness and condition are different. View the current draft."
+            : "Ripeness and condition are different. View the current guide."
+        }
+        icon="leaf"
+        onPress={() => navigationRef.navigate("Guide")}
+      />
+      <Text style={styles.secondary}>
+        Reference nutrition per 100 g does not describe your photographed banana
+        or indicate freshness.
+      </Text>
+    </Screen>
+  );
+}
+
+const local = StyleSheet.create({
+  conditionIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 16,
+    backgroundColor: colors.warning,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  detailsButton: {
+    minHeight: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 16,
+  },
+  historyCard: {
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 24,
+    padding: 20,
+    gap: 18,
+  },
+  historyIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    backgroundColor: colors.soft,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  recordMeta: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 10,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  nutrientRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    paddingVertical: 12,
+  },
+  scrim: {
+    flex: 1,
+    backgroundColor: "rgba(20,40,26,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+  },
+  sheet: {
+    backgroundColor: colors.canvas,
+    borderRadius: 28,
+    padding: 24,
+    gap: 20,
+    maxWidth: 480,
+    width: "100%",
+  },
+});
