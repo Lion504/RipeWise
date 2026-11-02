@@ -2,7 +2,7 @@
 
 A banana-first Android school project helping buyers compare visible ripeness and condition and make their own produce-selection decisions.
 
-**Status:** The FastAPI backend API, SQLite storage, LangChain tool calling, and MCP server are implemented and tested in `backend/`.
+**Status:** The FastAPI backend API, SQLite storage, LangChain tool calling, and MCP server are implemented and tested in `backend/`.The SQLite database and its two model tools are implemented in `backend/app/`
 
 ## Planned stack
 
