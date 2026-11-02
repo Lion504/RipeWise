@@ -1,8 +1,8 @@
 # API contract
 
-Version 1 design for the Android-to-FastAPI interface; endpoints are not implemented yet. Responses use JSON except the photo-upload request. Field names and labels are shared with [BANANA_LABELS](BANANA_LABELS.md).
+Version 1 specification for the Android-to-FastAPI interface, implemented in `backend/app/`. Responses use JSON except the photo-upload request. Field names and labels are shared with [BANANA_LABELS](BANANA_LABELS.md).
 
-Persistence and guide-version mappings are defined in [DATABASE](DATABASE.md).
+Persistence and guide-version mappings are defined in [DATABASE](DATABASE.md); backend architectural details are documented in [BACKEND](BACKEND.md).
 
 ## Endpoints
 
@@ -17,6 +17,8 @@ Persistence and guide-version mappings are defined in [DATABASE](DATABASE.md).
 | `GET /api/v1/facts/{produce}` | Initially supports `banana`                                        | `200`: nutrition reference and availability state                                             |
 
 History items use the same scan shape as the create response. The first version stores assessment records without retaining uploaded photos. Technical failures do not create scan records; `unclear` and `unsupported` assessments do.
+
+Model inference has one aggregate deadline across its existing model/tool turns, defaulting to 75 seconds (`MODEL_TIMEOUT_SECONDS`, finite and greater than zero but below 90). Automatic model-client retries are disabled. This budget is below the phone's 90-second scan deadline; it does not include upload time or guarantee the complete HTTP request finishes within 90 seconds.
 
 ## Photo request
 
@@ -58,7 +60,7 @@ Illustrative example, not a measured model result:
 }
 ```
 
-All keys are required. IDs are opaque strings; timestamps are UTC RFC 3339 strings. Observations and limitations are arrays of strings; `selection_note` is a string describing evidence or explaining why another photo is needed.
+All keys are required. IDs are opaque strings; timestamps are UTC RFC 3339 strings. Observations and limitations are arrays of nonblank strings; `selection_note` is a nonblank string describing evidence or explaining why another photo is needed. Missing or invalid model-owned fields return `502 INVALID_MODEL_RESPONSE` before storage, without exposing raw model output.
 
 | Field                           | Allowed values and rules                                                              |
 | ------------------------------- | ------------------------------------------------------------------------------------- |
@@ -109,7 +111,7 @@ Observed provider response:
 }
 ```
 
-This verifies the provider endpoint only. Validated cache storage is implemented; provider requests and backend availability-state handling remain unimplemented. We preserve attribution and show these values as reference nutrition.
+This earlier request verifies the provider endpoint only. The backend now implements provider requests and the four availability states below using validated cache storage. We preserve attribution and show these values as reference nutrition.
 
 ### RipeWise response contract
 

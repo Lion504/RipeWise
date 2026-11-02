@@ -2,7 +2,7 @@
 
 A banana-first Android school project helping buyers compare visible ripeness and condition and make their own produce-selection decisions.
 
-**Status:** the Expo phone UI supports camera capture, local sample previews, history, facts and settings. See the [mobile app instructions](mobile/README.md). The SQLite database and its two model tools are implemented in `backend/app/`; HTTP endpoints and real model integration remain unfinished.
+**Status:** the Expo phone UI supports camera capture, local sample previews, history, facts and settings. See the [mobile app instructions](mobile/README.md). The FastAPI endpoints, SQLite storage, LangChain tool adapter and MCP server are implemented in `backend/`. Live phone-to-local-model integration remains to be verified.
 
 ## Planned stack
 
@@ -15,6 +15,7 @@ A banana-first Android school project helping buyers compare visible ripeness an
 
 - [Project plan and architecture](docs/PLAN.md)
 - [Developer notes and repository map](DEV.md)
+- [Backend architecture and implementation](docs/BACKEND.md)
 - [API contract](docs/API.md)
 - [Database design](docs/DATABASE.md)
 - [Banana label definitions](docs/BANANA_LABELS.md)

@@ -41,6 +41,10 @@ setup-training:
 db-init *args:
     cd backend && uv run --locked python -m app.db {{args}}
 
+# Run the FastAPI development server.
+dev-backend:
+    cd backend && uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+
 # Run backend tests.
 test-backend:
     cd backend && uv run --locked pytest
@@ -56,3 +60,7 @@ format:
     uv run --locked --project backend ruff check --fix backend experiments scripts notebooks
     uv run --locked --project backend ruff format backend experiments scripts notebooks
     cd mobile && bun run --bun format
+
+# Run the MCP client demo: connects to the produce guide server and calls get_produce_guide.
+mcp-client:
+    uv run --locked --project backend python scripts/mcp_client_demo.py
