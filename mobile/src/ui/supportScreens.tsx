@@ -341,6 +341,7 @@ export function SettingsScreen({
         >
           <View style={local.scrim}>
             <ScrollView
+              keyboardShouldPersistTaps="handled"
               style={{ width: "100%" }}
               contentContainerStyle={{
                 flexGrow: 1,
