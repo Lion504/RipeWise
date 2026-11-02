@@ -37,6 +37,14 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    # HTTP security headers
+    @app.middleware("http")
+    async def security_headers_middleware(request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        return response
+
     # Error handling envelope compliance with docs/API.md
     register_exception_handlers(app)
 

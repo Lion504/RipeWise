@@ -2,14 +2,67 @@
 
 import sqlite3
 
-from fastapi import APIRouter, Depends, Path, Query, Response, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    Path,
+    Query,
+    Response,
+    UploadFile,
+    status,
+)
 
-from app.db import delete_scan, get_scan, list_scans
+from app.config import Settings, get_settings
+from app.db import delete_scan, get_scan, list_scans, save_scan
 from app.dependencies import get_db
-from app.errors import NotFoundError
+from app.errors import InvalidRequestError, NotFoundError
 from app.schemas import Scan, ScanHistoryResponse
+from app.services.images import read_image_stream, validate_image
+from app.services.inference import run_inference
 
 router = APIRouter(prefix="/api/v1/scans", tags=["Scans"])
+
+
+@router.post(
+    "",
+    response_model=Scan,
+    status_code=status.HTTP_200_OK,
+    summary="Upload banana photo for assessment",
+    responses={
+        200: {"description": "Saved scan assessment object."},
+        413: {"description": "Image exceeds 10 MiB or 20M pixels."},
+        415: {"description": "Unsupported format; only JPEG and PNG are accepted."},
+        422: {"description": "Corrupt image or invalid form parameters."},
+        503: {"description": "Model service is unavailable."},
+    },
+)
+async def create_scan(
+    image: UploadFile = File(
+        ...,
+        description="Required JPEG or PNG image file (max 10 MiB, max 20M pixels).",
+    ),
+    expected_produce: str | None = Form(
+        default=None,
+        description="Optional produce hint; initially accepts only 'banana'.",
+    ),
+    settings: Settings = Depends(get_settings),
+    conn: sqlite3.Connection = Depends(get_db),
+) -> Scan:
+    """Analyze an uploaded produce photo and persist the resulting scan record."""
+    if expected_produce is not None and expected_produce != "banana":
+        raise InvalidRequestError("expected_produce currently only accepts 'banana'.")
+
+    # Securely stream upload with early-abort bounds check, then validate image
+    image_bytes = await read_image_stream(image)
+    validate_image(image_bytes)
+
+    # Run assessment via configured inference strategy (mock or local model)
+    scan_create = run_inference(conn, image_bytes, expected_produce, settings)
+
+    # Persist the assessment in SQLite and return the saved scan object
+    return save_scan(conn, scan_create)
 
 
 @router.get(
