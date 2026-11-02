@@ -59,7 +59,7 @@ async def create_scan(
     validate_image(image_bytes)
 
     # Run assessment via configured inference strategy (mock or local model)
-    scan_create = run_inference(conn, image_bytes, expected_produce, settings)
+    scan_create = await run_inference(conn, image_bytes, expected_produce, settings)
 
     # Persist the assessment in SQLite and return the saved scan object
     return save_scan(conn, scan_create)
