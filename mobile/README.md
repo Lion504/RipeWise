@@ -26,7 +26,7 @@ Just loads the root `.env`, including `EXPO_PUBLIC_API_URL`. Direct commands ins
 - **API mode:** requests the endpoints in [the API contract](../docs/API.md). It does not fall back to sample results when the server fails. Backend availability does not establish model readiness; a backend can return explicitly labelled mock assessments.
 - **Photos:** capture and review use temporary camera images. History stores assessment fields without image data or photo paths. Real API mode sends a photo to the configured server only when the user requests analysis.
 
-The planned Sprint 1 backend connection uses the same local Wi-Fi network. The Android plugin enables cleartext HTTP application-wide; it does not restrict HTTP to a particular host. App API requests use the address saved in Settings. Use HTTPS when connecting outside a trusted local network. The HTTP endpoints and model integration remain unfinished backend work; a successful UI preview is not evidence of model inference.
+The tested backend connection uses the same local Wi-Fi network. The Android plugin enables cleartext HTTP application-wide; it does not restrict HTTP to a particular host. App API requests use the address saved in Settings. Use HTTPS when connecting outside a trusted local network. Physical phone checks passed against the actual HTTP backend in explicitly labelled mock mode, with SQLite persistence and nutrition-provider recovery. Local model assessment remains unready; see [verified results and limitations](../docs/TEST_RESULTS.md).
 
 ## Checks
 

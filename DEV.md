@@ -9,7 +9,7 @@ RipeWise/
 ├── .github/workflows/
 │   └── checks.yml        Formatting, dependencies and mobile type/contract checks
 ├── backend/
-│   ├── app/              SQLite layer and model-facing database tools; HTTP API pending
+│   ├── app/              HTTP API, SQLite layer and model-facing database tools
 │   ├── tests/            backend tests
 │   ├── data/             local SQLite database
 │   ├── pyproject.toml    API and test dependencies
@@ -88,7 +88,7 @@ just setup-training     # Experiments plus optional PEFT
 
 The root `Justfile` coordinates commands; each project retains its own dependency manifest, environment and lockfile. Run only the setup commands needed for the current work. After `just setup-backend`, `just db-init` creates the local SQLite database (`--samples` adds mock demo history) and `just test-backend` runs the backend tests; see [database implementation](docs/DATABASE.md#implementation-locations).
 
-Setup commands use `uv sync --locked` and `bun install --frozen-lockfile`. Each project has a generated lockfile; commit it alongside its manifest. Lockfiles reproduce resolved package versions but do not guarantee application behavior or GPU compatibility. The mobile entry point is `mobile/index.ts`; see [phone UI setup and modes](mobile/README.md). The backend HTTP entry point is not implemented yet.
+Setup commands use `uv sync --locked` and `bun install --frozen-lockfile`. Each project has a generated lockfile; commit it alongside its manifest. Lockfiles reproduce resolved package versions but do not guarantee application behavior or GPU compatibility. The mobile entry point is `mobile/index.ts`; see [phone UI setup and modes](mobile/README.md). The backend HTTP entry point is `app.main:app`; `just dev-backend` serves the API. See [verified integration results and limitations](docs/TEST_RESULTS.md).
 
 For the phone UI, `just mobile-web` starts the browser preview, `just mobile-android` builds the local development app and `just test-mobile` checks TypeScript and API/preview contracts. Just loads the root public environment settings before these commands. Native builds need the [Android toolchain and build caveat](mobile/README.md#run-locally): the tested APK used a local Gradle wrapper repair, and clean native-build reproducibility is still pending.
 

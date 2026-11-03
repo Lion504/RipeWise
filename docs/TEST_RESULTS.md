@@ -1,6 +1,23 @@
 # Implementation and testing status
 
-The mobile UI and database layer have executable checks. Automated native UI suites passed on the emulator and phone; remaining verification is listed below. The backend HTTP endpoints and real model integration remain unfinished; there are no model-accuracy claims.
+The mobile UI, HTTP API and SQLite storage have executable checks and physical phone integration evidence. Local model assessment is not ready: real phone requests returned invalid model output, and direct banana tests exposed visible recognition errors. Software, native UI and assessment-quality results are separate below.
+
+## Physical phone and real backend integration — 3 November 2026
+
+The mobile branch was merged with the backend implementation. Mobile build inputs remained unchanged, so this phase used the same installed APK identified below. The Android phone connected over local Wi-Fi to the actual FastAPI backend and a dedicated SQLite database; these checks did not use the synthetic HTTP fixture.
+
+- Two consecutive mock-mode rounds passed camera capture/upload, explicitly labelled mock results, actual stored guide navigation, history, relaunch/persistence, cancellation of deletion, and deletion followed by a missing-record response. An actual backend restart preserved stored history.
+- Fruityvice live nutrition and subsequent SQLite cache reads passed. Controlled provider failure exposed stale cached nutrition and unavailable nutrition when no cached row remained; restoring the cache and provider environment allowed explicit manual recovery. These are nutrition-provider results, not model results.
+- An actual held backend health request was cancelled by leaving the screen before the ten-second client deadline; explicit manual checking recovered after the same backend process resumed. This qualifies health cancellation, not cancellation of a scan POST. The nutrition source link opened Fruityvice JSON in Chrome. Stopping the actual backend also produced a visible connection error; after restart, one explicit **Try again** recovered to a healthy backend labelled Mock.
+- Backend tests: **117 passed**. Fresh merged mobile checks: **75 passed, 212 assertions**, with TypeScript, dependency-lock and formatting checks passing.
+
+Local Qwen model serving was tested separately from mock mode. Real phone model requests returned **502**, with no scan saved. Final-turn tool schemas previously kept the model template in tool-call mode; the final call now omits tool definitions and explicitly sets `tool_choice="none"`. This removes that template conflict but does not establish valid model output: the subsequent phone attempt emitted repetitive malformed JSON and exhausted its 2,048-token output limit. Its 3,412-token prompt plus output fit within the 8,192-token context, with no input truncation reported.
+
+Four original banana images were also sent directly through the actual API before and after that structural change. Valid stored responses increased from two to three of four; the remaining response omitted required limitations and was rejected without saving. Successful HTTP responses did not establish recognition quality: green peel was described as yellow/ripe, and black/brown overripe peel was described as green/unripe. This small diagnostic set is not an accuracy measurement. One separate plain-vision probe of the same green image identified a banana and dominant green peel but also named purple/yellow and called it ripe. That probe did not use the assessment tools/schema or create a stored scan; it establishes neither assessment acceptance nor a root cause.
+
+The final review state uses API mode with the actual backend explicitly in **mock** mode and one intentionally retained Mock/Demo history record. The original three Preview records remain unchanged. This is a functional mock demonstration, not a ready real-assessment demo.
+
+No physical banana was available. The current phone camera preview and captured still show a recognizable Mac mini scene; this resolves the earlier almost-black scene observation below without establishing banana assessment quality. Model weights and machine-specific serving configuration are local testing assets and are not part of the repository.
 
 ## Current Android candidate — 2 November 2026
 
@@ -60,14 +77,14 @@ Historical APK scopes are retained without transferring their acceptance to the 
 - `0d66515d`: earlier UI/banana-icon build; emulator **3/3** and earlier recovery/layout qualifications passed.
 - `2f855c88`: apple-and-carrot icon update; installed hash and phone launcher icon verified. Full suites were not rerun for that icon-only build.
 
-Both targets were returned to Preview mode for local review; the phone was verified with three sample records and Scan home. Final installed APK hashes were rechecked; original phone display/animation settings and the emulator handwriting setting were restored.
+At the end of the earlier native-only phase, both targets were returned to Preview mode for local review; the phone was verified with three sample records and Scan home. The later integration handoff state is described above. Final installed APK hashes were rechecked; original phone display/animation settings and the emulator handwriting setting were restored.
 
 ## Remaining verification
 
 - Retain and investigate the earlier unexplained intermittent deletion tap. The successful fresh gates establish bounded UI acceptance, not general stability or a causal fix for that failure.
-- Verify real scene fidelity by comparing phone camera preview and captured images. The current candidate’s phone preview and captured still are both almost black; the physical scene/lens position is not confirmed, and the cause remains unresolved. A well-lit stationary subject is needed for a recognizable comparison. The earlier emulator preview/captured-still mismatch is also not a quality pass.
+- Assess banana-photo quality with physical banana subjects. The earlier almost-black phone observation was superseded by the recognizable Mac mini preview/capture described above; the emulator preview/captured-still mismatch is not a quality pass.
 - Exercise physical-photo quality cases and TalkBack/screen-reader use.
-- Integrate and test the real HTTP backend, SQLite persistence through the API, model inference and nutrition provider. Synthetic fixture transport does not establish any of these or banana-assessment accuracy. Measure accuracy separately.
+- Establish valid and visually correct local model assessments, then measure accuracy separately. The real HTTP/SQLite and nutrition-provider checks above do not establish banana-assessment accuracy.
 - Establish clean native-build reproducibility. The successful incremental build uses a regenerated Gradle 9.4.1 wrapper JAR in the ignored native directory; see [Android setup](../mobile/README.md#run-locally).
 - Configure production/store signing and release distribution. Local APKs use the debug key.
 

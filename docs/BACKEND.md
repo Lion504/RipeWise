@@ -23,7 +23,7 @@ flowchart LR
 1. **Upload**: You take a photo of a banana in the mobile app. The app uploads it to `POST /api/v1/scans`.
 2. **Validation**: The backend checks JPEG/PNG format, a 10 MiB byte limit and a 20-million-pixel bound, then verifies that the raster fully decodes. The decoded format determines the MIME sent to the model.
 3. **Assessment & Tool Calling**:
-   - In **Model Mode** (`MODEL_MODE=model`): The LangChain adapter supports one tool-call batch and one final model turn. The prompt asks for `get_produce_guide`; a scan references only the guide actually returned by a successful lookup. No lookup means a null guide reference. Inference has one aggregate deadline, default 75 seconds, with automatic client retries disabled. This does not include upload time or guarantee total HTTP duration below the phone's 90-second deadline.
+   - In **Model Mode** (`MODEL_MODE=model`): The LangChain adapter supports one tool-call batch and one final model turn. The final turn omits tool definitions and explicitly sets `tool_choice="none"`; returned content must still pass strict JSON/schema validation. The prompt asks for `get_produce_guide`; a scan references only the guide actually returned by a successful lookup. No lookup means a null guide reference. Inference has one aggregate deadline, default 75 seconds, with automatic client retries disabled. This does not include upload time or guarantee total HTTP duration below the phone's 90-second deadline.
    - In **Mock Mode** (`MODEL_MODE=mock`): The backend returns sample visible-appearance data marked `inference.mode=mock`, without model analysis.
 4. **History & Result**: The assessment is saved into SQLite history and returned as structured JSON to the phone.
 
@@ -67,7 +67,7 @@ API and MCP access resolve `DATABASE_PATH` from shared settings, relative to the
 
 Routine commands are defined in the root `Justfile`.
 
-Automated tests use isolated storage and controlled model/provider responses; real phone-to-model integration and assessment accuracy require separate verification.
+Automated tests use isolated storage and controlled model/provider responses. Physical phone/API/SQLite and nutrition-provider checks passed, while local model output and recognition remain unready; see [verified results and limitations](TEST_RESULTS.md).
 
 ```bash
 # Start backend server with auto-reload on http://127.0.0.1:8000
