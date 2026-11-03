@@ -1,4 +1,7 @@
-"""Qwen on Groq connected to the RipeWise database tools.
+"""Qwen connected to the RipeWise database tools.
+
+Uses the same MODEL_BASE_URL, MODEL_NAME and MODEL_API_KEY settings as the
+backend, so by default it talks to the local llama.cpp server.
 
 Run from the backend folder:
     uv run python -m app.model "I have a ripe banana, how should I store it?"
@@ -25,8 +28,9 @@ from app.tools import make_database_tools
 REPO_ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(REPO_ROOT / ".env")
 
-GROQ_BASE_URL = "https://api.groq.com/openai/v1"
-DEFAULT_MODEL = "qwen/qwen3.8-27b"
+# Defaults match .env.example: local llama.cpp server on the laptop.
+DEFAULT_BASE_URL = "http://127.0.0.1:8080/v1"
+DEFAULT_MODEL = "qwen3.5-0.8b"
 MAX_ROUNDS = 5
 
 SYSTEM_PROMPT = (
@@ -41,20 +45,17 @@ SYSTEM_PROMPT = (
 
 
 def get_model_name() -> str:
-    return os.environ.get("GROQ_MODEL", DEFAULT_MODEL)
+    return os.environ.get("MODEL_NAME") or DEFAULT_MODEL
 
 
 def get_chat_model() -> ChatOpenAI:
-    """Qwen hosted on Groq, reached through its OpenAI-compatible API."""
-    api_key = os.environ.get("GROQ_API_KEY")
-    if not api_key:
-        raise RuntimeError("GROQ_API_KEY is not set. Add it to the .env file.")
+    """Qwen behind an OpenAI-compatible endpoint (local llama.cpp by default)."""
     return ChatOpenAI(
-        base_url=GROQ_BASE_URL,
-        api_key=api_key,
+        base_url=os.environ.get("MODEL_BASE_URL") or DEFAULT_BASE_URL,
+        api_key=os.environ.get("MODEL_API_KEY") or "not-needed",
         model=get_model_name(),
         temperature=0,
-        timeout=60,
+        timeout=120,
     )
 
 

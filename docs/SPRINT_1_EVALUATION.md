@@ -4,7 +4,7 @@ Tested on 2 November 2026 by Aroush.
 
 ## Setup
 
-We used the Qwen model `qwen/qwen3.8-27b` through Groq. The code connects to it with LangChain `ChatOpenAI`, using Groq's OpenAI-compatible URL. The model can use two tools from our SQLite database: `get_produce_guide` and `get_scan_history`. The database has banana guide version 1 and 10 sample scans. The sample scans are fake demo records and are marked as mock.
+Our plan is to run a local Qwen model (`qwen3.5-0.8b`) through llama.cpp on the laptop. The local model was not working well yet when we tested, so these tests used `qwen/qwen3.8-27b` hosted on Groq instead. The code connects with LangChain `ChatOpenAI` using the `MODEL_BASE_URL`, `MODEL_NAME` and `MODEL_API_KEY` settings, so the same code works with the local server or with Groq. The results below are for the Groq model and need to be repeated with the local model. The model can use two tools from our SQLite database: `get_produce_guide` and `get_scan_history`. The database has banana guide version 1 and 10 sample scans. The sample scans are fake demo records and are marked as mock.
 
 The text questions were run with `backend/app/model.py`. The photo tests were run on the FastAPI backend with `MODEL_MODE=model`, and the photos were sent with `curl`. The saved traces for E-01 to E-03 are in `docs/evidence/`.
 
@@ -25,8 +25,8 @@ The text questions were run with `backend/app/model.py`. The photo tests were ru
 - **Scenarios completed:** 7; **passed:** 6; **partial/failed:** 1 partial.
 - **What worked reliably:** The model picked the right tool with the right arguments every time, and the answers matched what was in the database. It also handled the out-of-scope question and the apple photo honestly.
 - **Most important failure or limitation:** On the banana photo it counted normal ripeness spots as a defect and added eating advice. We think the prompt doesn't explain our label rules clearly enough. Also, the backend doesn't save which tools were called during a photo scan, so we can't show tool use for photos. We could only show it with the text questions in E-01 and E-02.
-- **What we would change or test next:** Add our label rules (spots are not a defect, no eating advice) to the prompt, save tool calls in the backend, and then test with a set of labelled banana photos from BananaImageBD instead of just one photo.
+- **What we would change or test next:** Run the same tests on the local llama.cpp model. Add our label rules (spots are not a defect, no eating advice) to the prompt, save tool calls in the backend, and then test with a set of labelled banana photos from BananaImageBD instead of just one photo.
 
 ## Notes
 
-We only ran each test once or twice, so this shows that it works, not how reliable it is. The answers can change between runs. Fruityvice is called by the backend and not by the model as a tool, so making it a tool could be something for Sprint 2.
+These results come from the larger Groq-hosted model, so the local 0.8B model may behave differently. We only ran each test once or twice, so this shows that it works, not how reliable it is. The answers can change between runs. Fruityvice is called by the backend and not by the model as a tool, so making it a tool could be something for Sprint 2.
