@@ -20,12 +20,36 @@ The text questions were run with `backend/app/model.py`. The photo tests were ru
 | E-06 | A photo of apples, sent 3 times | It should say unsupported and not give any banana labels. | All 3 runs failed with 502 `INVALID_MODEL_RESPONSE`, so the user gets an error instead of an answer. We checked the database and no scan was saved. | Fail |
 | E-07 | A WEBP image that was renamed to .jpg | The backend should reject it before it reaches the model. | It was rejected with "Image format 'WEBP' is not supported". The backend checks the actual file, not just the name. We checked the scan history afterwards and no scan was saved for this image. This check happens before the model is called, so we ran it once on 2 November. | Pass |
 
+## Ripeness metrics (BananaImageBD smoke set)
+
+We picked 20 original photos from BananaImageBD version 2 (CC BY 4.0), 5 from each ripeness folder (Green, Semi-ripe, Ripe, Overripe), with a fixed random seed of 42. The folder names give the expected labels, mapped as Green to unripe, Semi-ripe to turning, Ripe to ripe and Overripe to overripe (`docs/BANANA_LABELS.md`). The photos were sent through the same inference code as the backend with `backend/app/eval_ripeness.py`, and nothing was saved in the scan history. Every run is logged in `data/evaluation.csv`.
+
+| Measure | Result |
+|---|---|
+| Valid responses | 3 of 20 (15%) |
+| Invalid response format (`INVALID_MODEL_RESPONSE`) | 9 of 20 |
+| Took longer than the 75 second limit (`MODEL_TIMEOUT`) | 8 of 20 |
+| Correct ripeness out of all 20 photos | 2 of 20 (10%) |
+| Correct ripeness out of the 3 valid answers | 2 of 3 |
+| Median time per photo | about 40 seconds |
+
+Confusion matrix (rows are the true label, columns are what the model said):
+
+| True \ predicted | unripe | turning | ripe | overripe | no label |
+|---|---|---|---|---|---|
+| unripe | 1 | 0 | 0 | 0 | 4 |
+| turning | 0 | 0 | 0 | 0 | 5 |
+| ripe | 0 | 0 | 0 | 0 | 5 |
+| overripe | 0 | 0 | 1 | 1 | 3 |
+
+With so few valid answers we cannot say how accurate the model is for each label. The main result is that the local 0.8B model gave a usable answer for only 3 of 20 dataset photos. The invalid answers included putting a ripeness word in the status field and writing limitations as text instead of a list. Visible condition was not checked here, because the dataset has no condition labels.
+
 ## Summary
 
-- **Scenarios completed:** 7; **passed:** 3; **partial/failed:** 2 partial, 2 failed.
+- **Scenarios completed:** 7; **passed:** 3; **partial/failed:** 2 partial, 2 failed. On the 20 BananaImageBD photos, only 3 answers were valid and 2 had the correct ripeness.
 - **What worked reliably:** The model called the guide tool correctly for a normal question and answered from the guide (E-01). The Fruityvice integration and the image checks worked as documented (E-04, E-07). When a photo answer was valid, the ripeness was sensible.
 - **Most important failure or limitation:** The small local model does not follow instructions reliably. It added filters nobody asked for (E-02), gave a food safety verdict and quoted the wrong guide line (E-03), and often returned answers in the wrong format, so the backend rejected them (E-05, E-06). The same banana photo gave different answers in different runs. On the laptop CPU each answer took 16–37 seconds.
-- **What we would change or test next:** Make llama.cpp return JSON that must match our scan schema, so format errors cannot happen. Make the scan history tool description clearer so the model only uses filters the user asked for. Add our label rules (spots are not a defect, no eating advice) to the prompt. Try a larger local model such as Qwen3.5-2B or 4B, which the course suggests. Then repeat these tests and add a small set of labelled BananaImageBD photos.
+- **What we would change or test next:** Make llama.cpp return JSON that must match our scan schema, so format errors cannot happen. Make the scan history tool description clearer so the model only uses filters the user asked for. Add our label rules (spots are not a defect, no eating advice) to the prompt. Try a larger local model such as Qwen3.5-2B or 4B, which the course suggests. Then repeat these tests and the BananaImageBD smoke set, and raise the timeout or use a GPU so slow photos are not cut off.
 
 ## Notes
 
