@@ -1,5 +1,5 @@
 {
-  "model": "qwen/qwen3.8-27b",
+  "model": "qwen3.5-0.8b",
   "question": "I have a ripe banana, how should I store it?",
   "image": null,
   "tool_calls": [
@@ -18,13 +18,13 @@
         "count": 1,
         "guide": {
           "id": "banana-selection",
-          "version": "1"
+          "version": "2"
         },
         "points": [
           {
             "stage": "any",
             "topic": "storage",
-            "text": "Keep bananas in dry storage between 60Â°F and 70Â°F (15Â°Câ€“21Â°C) rather than in cold refrigeration to protect peel quality and permit proper ripening.",
+            "text": "Store bananas in a dry place at 60Â°Fâ€“70Â°F (about 16Â°Câ€“21Â°C).",
             "source_title": "USDA Food and Nutrition Administration: Storing Fresh Produce",
             "source_url": "https://www.fna.usda.gov/fs/produce-safety/storage"
           }
@@ -32,7 +32,7 @@
       }
     }
   ],
-  "answer": "For a ripe banana, keep it in dry storage at 60–70°F (15–21°C) rather than in the fridge, to protect the peel and allow proper ripening. (Source: USDA Food and Nutrition Administration, Storing Fresh Produce.)",
+  "answer": "Store your ripe bananas in a dry place between 60°F and 70°F (about 16°C and 21°C).",
   "status": "answered",
-  "duration_ms": 1516
+  "duration_ms": 20736
 }
