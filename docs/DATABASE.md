@@ -1,6 +1,6 @@
 # Database design
 
-Version 1 schema for SQLite at `backend/data/ripewise.db`, configured by the root `.env.example`. The schema, query functions and seed loading are implemented in `backend/app/db/`; banana guide v1 (`backend/app/db/seed/guides/banana-selection-v1.json`) awaits teammate review. The root `data/` folder is for datasets, not application storage.
+Version 2 schema for SQLite at `backend/data/ripewise.db`, configured by the root `.env.example`. The schema, query functions, nutrition cache storage and seed loading are implemented in `backend/app/db/`. Banana guide v2 supersedes draft v1 with corrected appearance guidance and storage wording; both versions remain available so existing scan references are preserved. Guide content awaits teammate review. The root `data/` folder is for datasets, not application storage.
 
 ## Relationships
 
@@ -60,6 +60,8 @@ erDiagram
 
 A scan references zero or one guide version. A guide version can support multiple scans and cite multiple sources. Each guide point belongs to one ripeness stage (or `any`) and one topic and cites one source of the same guide version, so guidance can be filtered by the assessed stage. Nutrition facts are cached independently of assessments. The [nutrition API contract](API.md#nutrition-facts) defines Fruityvice lookup and cache states.
 
+`insert_guide()` ensures that each guide point references a source belonging to the same guide version. The SQL foreign keys ensure that the referenced guide and source exist.
+
 ## Tables and constraints
 
 All columns are required (`NOT NULL`) except the nullable scan fields listed below. JSON columns store valid JSON text; the backend validates their expected structure.
@@ -91,6 +93,8 @@ The API guide ID, such as `banana-selection`, is a stable key; the integer guide
 
 For `facts_cache`, `provider` is initially `fruityvice`. `payload_json` stores the validated normalized `basis_g`, `nutrients` and `source` fields defined in the nutrition contract. Availability status is derived at request time; `fetched_at` and `expires_at` are stored in their dedicated columns. An unavailable response creates no cache row.
 
+`get_cached_facts(conn, produce)` returns a validated `FactsCacheEntry` or `None`. `upsert_cached_facts(conn, entry)` validates before replacing an entry transactionally. Entries require a 100 g basis, five finite nonnegative nutrient values, Fruityvice attribution and canonical UTC timestamps with expiry after fetch. Provider requests, expiry policy and availability states remain backend integration work.
+
 ## Persistence rules
 
 - Enable `PRAGMA foreign_keys = ON` on every connection.
@@ -102,7 +106,7 @@ For `facts_cache`, `provider` is initially `fruityvice`. `payload_json` stores t
 - Refresh a cache entry only after a valid provider response. An outage leaves the previous timestamps unchanged; expired data may be displayed only with an explicit stale indication.
 - Use transactions when saving a guide with its sources or replacing a cache entry. Persist a scan before returning its successful API response.
 
-Index scan history on `(created_at DESC, id DESC)` for pagination, and add indexes on both foreign-key columns. The primary and unique keys cover guide identity and produce-cache lookups.
+Index scan history on `(created_at DESC, id DESC)`. Index the four foreign-key columns: `scans.guide_id`, `guide_sources.guide_id`, `guide_points.guide_id` and `guide_points.source_id`. The composite index on `guide_points (guide_id, stage)` covers `guide_points.guide_id`. The primary and unique keys cover guide identity and produce-cache lookups.
 
 ## Implementation locations
 
@@ -114,6 +118,7 @@ backend/
 │       ├── connection.py    Connections, migrations, UTC timestamps
 │       ├── scans.py         Save, list, filter and delete scans
 │       ├── guides.py        Insert guide versions; latest guide; filter points
+│       ├── facts.py         Validate, read and replace nutrition cache entries
 │       ├── seed.py          Load guide files and sample scans
 │       ├── migrations/      Versioned SQL changes (0001_initial.sql, ...)
 │       └── seed/
@@ -124,6 +129,8 @@ backend/
 ```
 
 Commit schema migrations and reviewed guide seed data, not the SQLite file. Apply migrations in order and track the current schema version with SQLite `user_version`; schema versions are separate from guide content versions.
+
+Migration 0002 adds explicit non-null text identities while preserving existing scans, guides and cached facts. Invalid legacy null identities abort the migration without deleting records; inspect and correct the data before retrying.
 
 Run `just db-init` to create or update the database at `DATABASE_PATH` and load any new guide versions; `just db-init --samples` also loads the sample history. Both are safe to repeat. Sample scans are dated relative to the time they are loaded, so date filters keep working in demos, and they are always stored with `inference_mode = 'mock'`.
 

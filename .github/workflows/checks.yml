@@ -30,12 +30,15 @@ jobs:
           uv lock --check --project experiments
 
       - name: Install locked Python check tools
-        run: uv sync --locked --project backend --only-group dev
+        run: uv sync --locked --project backend
 
       - name: Check Python formatting and lint
         run: |
           uv run --no-sync --project backend ruff format --check backend experiments scripts notebooks
           uv run --no-sync --project backend ruff check backend experiments scripts notebooks
+
+      - name: Run backend tests
+        run: uv run --no-sync --project backend pytest backend/tests
 
       - name: Install locked mobile dependencies
         working-directory: mobile

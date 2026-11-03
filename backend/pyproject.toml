@@ -12,6 +12,8 @@ dependencies = [
     "python-multipart>=0.0.33",
     "langchain>=1.4.7",
     "langchain-openai>=1.7.3",
+    "mcp>=1.2.0,<2",
+    "cryptography<=42.0.8",
 ]
 
 [dependency-groups]
