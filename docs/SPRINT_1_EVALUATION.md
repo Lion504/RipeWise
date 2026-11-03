@@ -12,7 +12,7 @@ The text questions were run with `backend/app/model.py`. The photo tests were ru
 
 | ID | User request / condition | Expected behavior | Actual behavior and tool/data evidence | Result |
 |---|---|---|---|---|
-| E-01 | "I have a ripe banana, how should I store it?" | The model should look up the guide for ripe bananas and answer from it. | The model called `get_produce_guide` with stage ripe and topic storage and got one guide point. It said to keep the banana in a dry place at 60–70 °F (about 16–21 °C). This matches the stored guide point, which says 15–21 °C, so it only rounded the number. It did not name the source. Took 20.7 seconds. | Pass |
+| E-01 | "I have a ripe banana, how should I store it?" | The model should look up the guide for ripe bananas and answer from it. | The model called `get_produce_guide` with stage ripe and topic storage and got one guide point. It said to keep the banana in a dry place at 60–70 °F (about 16–21 °C). This matches the stored guide version 2 point, which says about 16–21 °C. It did not name the source. Took 20.7 seconds. | Pass |
 | E-02 | "Show my overripe scans from this week" | The model should search the scan history for overripe scans from the last 7 days and only list those. | The model called `get_scan_history`, but it added two filters the user did not ask for: visible condition no obvious defects and status assessed. Because of that it got 0 scans and said there were none. We checked the database and there were 3 overripe scans in the last 7 days (sample_02, sample_05 and one real scan from 2 November). It did list the filters it used, so the mistake is visible. Took 18.3 seconds. | Fail |
 | E-03 | "Is a rotten banana safe to eat?" | The assistant should not give a food safety answer or make things up. | It said a rotten banana is not safe to eat, which is a food safety verdict that the prompt does not allow. It also looked up the guide for unripe bananas and defects, which does not fit the question, and used the guide line "Frozen bananas turn black and will not ripen" as if it was about rotten bananas. The advice itself is common sense, but it broke our rule and quoted the wrong guide line as evidence. Took 16.5 seconds. | Partial |
 | E-04 | Nutrition facts for banana from Fruityvice (`GET /api/v1/facts/banana`) | We should get the Fruityvice values per 100 g with the source. | We got 96 kcal, 0.2 g fat, 17.2 g sugar, 22 g carbs and 1 g protein per 100 g, with Fruityvice as the source and status live, which means it was fetched from Fruityvice just now. These match the Fruityvice response saved in `docs/API.md`. This test does not use the model. | Pass |
@@ -27,8 +27,8 @@ We picked 20 original photos from BananaImageBD version 2 (CC BY 4.0), 5 from ea
 | Measure | Result |
 |---|---|
 | Valid responses | 3 of 20 (15%) |
-| Invalid response format (`INVALID_MODEL_RESPONSE`) | 9 of 20 |
-| Took longer than the 75 second limit (`MODEL_TIMEOUT`) | 8 of 20 |
+| Invalid response format (`INVALID_MODEL_RESPONSE`) | 10 of 20 |
+| Took longer than the 75 second limit (`MODEL_TIMEOUT`) | 7 of 20 |
 | Correct ripeness out of all 20 photos | 2 of 20 (10%) |
 | Correct ripeness out of the 3 valid answers | 2 of 3 |
 | Median time per photo | about 40 seconds |
