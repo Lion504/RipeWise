@@ -49,9 +49,11 @@ class MockLLM:
         self.responses = list(responses)
         self.invocations: list[Any] = []
 
-    def bind_tools(self, tools: list[Any]):
-        self.tools = tools
-        return self
+    def bind_tools(self, tools: list[Any], *, tool_choice=None):
+        return MockBinding(self, tools, tool_choice or "auto")
+
+    def bind(self, *, tool_choice):
+        return MockBinding(self, [], tool_choice)
 
     async def ainvoke(self, messages: list[Any]) -> AIMessage:
         self.invocations.append(messages)
@@ -61,6 +63,16 @@ class MockLLM:
         if isinstance(res, Exception):
             raise res
         return res
+
+
+class MockBinding:
+    def __init__(self, model, tools, tool_choice):
+        self.model = model
+        self.tools = tuple(tools)
+        self.tool_choice = tool_choice
+
+    async def ainvoke(self, messages):
+        return await self.model.ainvoke(messages)
 
 
 def test_extract_json_from_text_plain():

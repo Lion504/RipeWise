@@ -40,18 +40,35 @@ class Model:
     def __init__(self, responses):
         self.responses = list(responses)
         self.messages = []
+        self.tool_choices = []
+        self.tool_sets = []
 
-    def bind_tools(self, tools):
-        return self
+    def bind_tools(self, tools, *, tool_choice=None):
+        return BoundModel(self, tools, tool_choice or "auto")
 
-    async def ainvoke(self, messages):
+    def bind(self, *, tool_choice):
+        return BoundModel(self, [], tool_choice)
+
+    async def invoke(self, messages, tools, tool_choice):
         self.messages.append(list(messages))
+        self.tool_choices.append(tool_choice)
+        self.tool_sets.append(tuple(tool.name for tool in tools))
         response = self.responses.pop(0)
         if isinstance(response, Exception):
             raise response
         if callable(response):
             return await response(messages)
         return response
+
+
+class BoundModel:
+    def __init__(self, model, tools, tool_choice):
+        self.model = model
+        self.tools = tuple(tools)
+        self.tool_choice = tool_choice
+
+    async def ainvoke(self, messages):
+        return await self.model.invoke(messages, self.tools, self.tool_choice)
 
 
 @pytest.fixture
@@ -166,6 +183,59 @@ def tool_request(stage="ripe"):
             {"name": "get_produce_guide", "args": {"stage": stage}, "id": "guide1"}
         ],
     )
+
+
+@pytest.mark.parametrize(
+    "final_content,expected_status",
+    [
+        (json.dumps(MODEL_FIELDS), 200),
+        (PRIVATE + " is not JSON", 502),
+        (
+            json.dumps({k: v for k, v in MODEL_FIELDS.items() if k != "limitations"}),
+            502,
+        ),
+    ],
+    ids=["valid_final", "malformed_final", "missing_final_limitations"],
+)
+def test_tool_batch_requires_final_assessment_before_persistence(
+    api, final_content, expected_status
+):
+    client, conn, _, models, _ = api
+    guide = get_latest_guide(conn, "banana-selection")
+
+    async def final(messages):
+        if model.tool_choices[-1] != "none" or model.tool_sets[-1]:
+            # The local template can emit tool syntax as ordinary text when
+            # schemas remain, even when the request says tool_choice="none".
+            return AIMessage(
+                content="<tool_call><function=get_scan_history></function></tool_call>"
+            )
+        evidence = [m for m in messages if isinstance(m, ToolMessage)]
+        assert len(evidence) == 1
+        assert json.loads(evidence[0].content)["guide"] == {
+            "id": guide.id,
+            "version": guide.version,
+        }
+        return AIMessage(content=final_content)
+
+    model = Model([tool_request(), final])
+    models.append(model)
+    response = upload(client)
+    assert response.status_code == expected_status
+    assert len(model.messages) == 2
+    assert model.tool_choices == ["auto", "none"]
+    assert set(model.tool_sets[0]) == {"get_produce_guide", "get_scan_history"}
+    assert model.tool_sets[1] == ()
+    if expected_status == 200:
+        scan = response.json()
+        assert scan["guide"] == {"id": guide.id, "version": guide.version}
+        assert client.get(f"/api/v1/scans/{scan['id']}").json() == scan
+        assert client.get("/api/v1/scans").json()["total"] == 1
+    else:
+        assert response.json()["error"]["code"] == "INVALID_MODEL_RESPONSE"
+        assert response.json()["error"]["retryable"] is True
+        assert PRIVATE not in response.text
+        assert_no_scan(client)
 
 
 def test_scan_retains_actual_tool_guide_when_latest_changes_before_final_reply(api):
