@@ -84,9 +84,10 @@ def main() -> None:
     )
     parser.add_argument(
         "--model-revision",
-        default="unsloth/Qwen3.5-0.8B-GGUF Q4_K_M + mmproj-BF16 (snapshot 6ab4614)",
+        default="unknown",
     )
-    parser.add_argument("--hardware", default="Windows laptop CPU, llama.cpp b12078")
+    parser.add_argument("--hardware", default="unknown")
+    parser.add_argument("--reviewer", default="unknown")
     parser.add_argument(
         "--allow-mock", action="store_true", help="only for testing the script"
     )
@@ -166,7 +167,7 @@ def main() -> None:
                 "structured_response_valid": "true" if scan else "false",
                 "latency_ms": str(latency),
                 "error": error,
-                "reviewer": "Aroush",
+                "reviewer": args.reviewer,
                 "notes": f"BananaImageBD source folder: {photo.parent.name}",
             }
         )
