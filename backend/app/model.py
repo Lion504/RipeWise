@@ -156,7 +156,9 @@ def main() -> None:
     print(f"[status] {trace['status']} in {trace['duration_ms']} ms")
     print(trace.get("answer") or trace.get("error"))
     if args.trace:
-        Path(args.trace).write_text(json.dumps(trace, indent=2, ensure_ascii=False))
+        Path(args.trace).write_text(
+            json.dumps(trace, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
         print(f"[saved] {args.trace}")
 
 
