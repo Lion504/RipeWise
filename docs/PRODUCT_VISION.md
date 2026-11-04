@@ -10,7 +10,7 @@ Shoppers frequently misjudge the ripeness stage or visible condition of produce 
 
 ## Value
 
-RipeWise explains the visible evidence in plain language so the buyer can make their own selection decision. It is honest about what a camera cannot assess — internal quality, contamination, smell, firmness, or remaining shelf life — and always says "unclear" rather than inventing an answer. Every observation is sourced from a reviewed produce guide, so the user can trace where the guidance comes from.
+RipeWise explains the visible evidence in plain language so the buyer can make their own selection decision. It is honest about what a camera cannot assess — internal quality, contamination, smell, firmness, or remaining shelf life — and aims to say "unclear" when visual evidence is insufficient. Visual observations are model-generated; reviewed guidance is source-cited when a guide lookup succeeds. Current model reliability remains a limitation, not a completed product guarantee.
 
 The core interaction is:
 
@@ -18,7 +18,7 @@ The core interaction is:
 
 ## First-version scope
 
-The first version (end of Sprint 1) covers a single end-to-end workflow:
+The first-version goal (end of Sprint 1) is a single end-to-end workflow; reliable real-model acceptance is still incomplete:
 
 - A user photographs one banana.
 - The backend sends the photo to a local Qwen 3.5 vision model via LangChain.
@@ -45,5 +45,5 @@ Reliable banana workflow plus **up to two additional produce types** (proposed: 
 
 ## If the idea changed
 
-The original brainstorming idea and this first-version scope align. The main refinement made during Sprint 1 planning was to narrow the visible-only boundary more explicitly: RipeWise does not give food-safety verdicts, consumption-time recommendations, or buying decisions. These boundaries are enforced in the system prompt, the API schema, and the label rules in [`docs/BANANA_LABELS.md`](BANANA_LABELS.md).
+The original brainstorming idea and this first-version scope align. The main refinement made during Sprint 1 planning was to narrow the visible-only boundary more explicitly: RipeWise does not give food-safety verdicts, consumption-time recommendations, or buying decisions. These boundaries are specified in the system prompt and label rules; the API schema validates structure but cannot guarantee that generated advice follows them. See the rules in [`docs/BANANA_LABELS.md`](BANANA_LABELS.md).
 

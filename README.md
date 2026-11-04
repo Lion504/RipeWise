@@ -2,7 +2,7 @@
 
 > **Helping inexperienced buyers understand visible ripeness and condition so they can make their own produce-selection decisions.**
 
-A banana-first Android school project that lets a shopper photograph a piece of produce and instantly read structured ripeness observations, a visible-condition assessment, selection guidance, and an honest list of what a camera cannot tell them.
+A banana-first Android school project that lets a shopper photograph a piece of produce and request structured ripeness observations, a visible-condition assessment, selection guidance, and an honest list of what a camera cannot tell them.
 
 ---
 
@@ -10,7 +10,7 @@ A banana-first Android school project that lets a shopper photograph a piece of 
 
 **The core interaction is simple:** open camera → photograph one banana → read the visible observations, ripeness assessment, and limitations → optionally browse history or look up nutrition facts.
 
-RipeWise explains what the eye can see — peel colour, spotting, and surface damage — and is explicit about what it cannot: internal quality, contamination, smell, firmness, or a precise shelf life. The app can always say "unclear" and ask for another photo.
+RipeWise explains what the eye can see — peel colour, spotting, and surface damage — and is explicit about what it cannot: internal quality, contamination, smell, firmness, or a precise shelf life. The intended response can be "unclear" when evidence is insufficient; current model output is not yet reliable.
 
 The end-of-course scope is a **reliable banana workflow plus up to two additional produce types** (proposed: apple and tomato), each with its own reviewed guide and evaluation set. General fruit and vegetable coverage is the longer-term direction, not an eight-week promise.
 
@@ -20,9 +20,9 @@ The end-of-course scope is a **reliable banana workflow plus up to two additiona
 |---|---|
 | **Visible-only** | Every observation is based solely on the photograph. No internal-quality or food-safety verdicts. |
 | **Honest limitations** | Every scan response includes a list of what the camera cannot assess. |
-| **Reviewed guidance** | Ripeness descriptions come from curated, source-cited guides — not invented model text. |
+| **Reviewed guidance** | Reviewed guidance comes from source-cited guides; visual observations are model-generated and can be wrong. |
 | **User decides** | The app gives observations and notes; the buyer makes the selection. |
-| **Auditable history** | Every scan is stored locally so the buyer can compare results over time. |
+| **Auditable history** | Validated API results are stored in laptop SQLite; Preview history stays on the device. |
 
 ---
 
@@ -82,7 +82,7 @@ flowchart LR
 
 ```sh
 # Copy environment template (keep .env out of Git)
-cp .env.example .env
+if [ ! -e .env ]; then cp .env.example .env; fi
 
 # Install backend and mobile dependencies
 just setup-backend
@@ -92,7 +92,7 @@ just setup-mobile
 just db-init --samples
 
 # Start the backend (mock mode — no model required)
-just dev-backend
+MODEL_MODE=mock just dev-backend
 
 # Run backend tests
 just test-backend
