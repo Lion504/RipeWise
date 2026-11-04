@@ -18,7 +18,7 @@ def seed_guides(conn: sqlite3.Connection, guides_dir: Path = GUIDES_DIR) -> int:
     """Insert guide versions from `guides_dir/*.json` that are not stored yet."""
     added = 0
     for path in sorted(guides_dir.glob("*.json")):
-        guide = GuideIn.model_validate_json(path.read_text())
+        guide = GuideIn.model_validate_json(path.read_text(encoding="utf-8"))
         if not guide_exists(conn, guide.guide_key, guide.version):
             insert_guide(conn, guide)
             added += 1
@@ -33,7 +33,7 @@ def seed_sample_scans(conn: sqlite3.Connection, now: datetime | None = None) -> 
     """
     now = now or datetime.now(UTC)
     added = 0
-    for sample in json.loads(SAMPLE_SCANS_PATH.read_text()):
+    for sample in json.loads(SAMPLE_SCANS_PATH.read_text(encoding="utf-8")):
         if get_scan(conn, sample["id"]) is not None:
             continue
         scan = ScanCreate(

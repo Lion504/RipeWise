@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from app.config import Settings, get_settings
 from app.db import init_db, save_scan, seed_guides, seed_sample_scans
 from app.dependencies import get_db
 from app.main import create_app
@@ -35,13 +36,16 @@ def db_conn():
 
 @pytest.fixture
 def client(db_conn: sqlite3.Connection):
-    """FastAPI TestClient with overridden database dependency."""
+    """Isolated mock-mode client, independent of the developer's inference setting."""
     app = create_app()
 
     def override_get_db():
         yield db_conn
 
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        _env_file=None, model_mode="mock"
+    )
     return TestClient(app)
 
 
