@@ -37,7 +37,7 @@ def migrate(conn: sqlite3.Connection) -> int:
             continue
         try:
             conn.executescript(
-                f"BEGIN;\n{migration.read_text()}\nPRAGMA user_version = {version};\n"
+                f"BEGIN;\n{migration.read_text(encoding='utf-8')}\nPRAGMA user_version = {version};\n"
                 "COMMIT;"
             )
         except sqlite3.Error:
