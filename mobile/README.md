@@ -16,7 +16,7 @@ just mobile-android
 
 `mobile-android` builds and installs a development app using the local Android SDK and JDK. `mobile-web` runs the same screen components in a browser; camera availability depends on browser permissions and a secure origin. Use the sample flow to review screens without taking a photo. No cloud build or account is required.
 
-**Known native-build limitation:** the tested APK required regenerating the Gradle 9.4.1 wrapper JAR in the ignored `android/` directory. That local repair is not included in this repository. A clean checkout and native generation/build without the repair have not yet been verified; see [test status](../docs/TEST_RESULTS.md). The command above is the development entry point, not a claim of clean native-build reproducibility.
+**Clean-build evidence:** a fresh locked installation, clean Expo prebuild under Node 24 and arm64 Android release build passed on macOS without replacing the Gradle wrapper or copying prior native output. A separate attempt forcing Expo prebuild through Bun produced a wrapper that Java could not launch; use the Expo CLI through its normal Node runtime. Earlier locally repaired builds remain historical evidence; see [test status](../docs/TEST_RESULTS.md). Native Windows builds and production signing remain unverified.
 
 Just loads the root `.env`, including `EXPO_PUBLIC_API_URL`. Direct commands inside `mobile/` do not load the root environment: supply the public URL in your shell or enter it in Settings. Never put secrets in `EXPO_PUBLIC_` values. Settings saved on the device override the initial environment default.
 

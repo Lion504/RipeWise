@@ -15,7 +15,7 @@ Local Qwen model serving was tested separately from mock mode. Real phone model 
 
 Four original banana images were also sent directly through the actual API before and after that structural change. Valid stored responses increased from two to three of four; the remaining response omitted required limitations and was rejected without saving. Successful HTTP responses did not establish recognition quality: green peel was described as yellow/ripe, and black/brown overripe peel was described as green/unripe. This small diagnostic set is not an accuracy measurement. One separate plain-vision probe of the same green image identified a banana and dominant green peel but also named purple/yellow and called it ripe. That probe did not use the assessment tools/schema or create a stored scan; it establishes neither assessment acceptance nor a root cause.
 
-The final review state uses API mode with the actual backend explicitly in **mock** mode and one intentionally retained Mock/Demo history record. The original three Preview records remain unchanged. This is a functional mock demonstration, not a ready real-assessment demo.
+The 3 November review state used API mode with the actual backend explicitly in **mock** mode and one intentionally retained Mock/Demo history record. The original three Preview records remained unchanged. This was a functional mock demonstration, not a ready real-assessment demo.
 
 No physical banana was available. The current phone camera preview and captured still show a recognizable Mac mini scene; this resolves the earlier almost-black scene observation below without establishing banana assessment quality. Model weights and machine-specific serving configuration are local testing assets and are not part of the repository.
 
@@ -25,7 +25,7 @@ The separate assistant and photo evaluation used local Qwen3.5-0.8B Q4_K_M with 
 
 That branch's earlier automated backend suite reported 114 passing tests. The later phone integration source, including final-turn regressions, reported 117 as recorded above. These historical results do not establish acceptance of a new combined build or Windows native Android tooling.
 
-## Current Android candidate — 2 November 2026
+## Historical Android candidate — 2 November 2026
 
 Package `fi.ripewise.mobile`, version 0.1.0, arm64-v8a, minimum API 24 / target API 36. The release variant is signed with the local debug key for local review, not store distribution.
 
@@ -91,7 +91,18 @@ At the end of the earlier native-only phase, both targets were returned to Previ
 - Assess banana-photo quality with physical banana subjects. The earlier almost-black phone observation was superseded by the recognizable Mac mini preview/capture described above; the emulator preview/captured-still mismatch is not a quality pass.
 - Exercise physical-photo quality cases and TalkBack/screen-reader use.
 - Establish valid and visually correct local model assessments, then measure accuracy separately. The real HTTP/SQLite and nutrition-provider checks above do not establish banana-assessment accuracy.
-- Establish clean native-build reproducibility. The successful incremental build uses a regenerated Gradle 9.4.1 wrapper JAR in the ignored native directory; see [Android setup](../mobile/README.md#run-locally).
+- Qualify native Windows builds and additional architectures separately. The fresh macOS arm64 build described below passed without a wrapper repair; see [Android setup](../mobile/README.md#run-locally).
 - Configure production/store signing and release distribution. Local APKs use the debug key.
 
 Follow the [evaluation evidence guidance](../evaluation/README.md) and use [data/evaluation.csv](../data/evaluation.csv) for model results. Keep software checks, native UI acceptance and model accuracy measurements separate.
+
+## Fresh macOS clean-build verification — 4 November 2026
+
+A fresh locked dependency installation and clean Expo prebuild under Node 24 produced an arm64 release APK without copying prior native output or repairing the Gradle wrapper. The wrapper matched the original Expo template bytes. The build completed in 2 minutes 27 seconds (430 tasks). A separate forced-Bun prebuild attempt produced a Java-unlaunchable wrapper; that failure remains separate from the successful canonical Node run.
+
+- APK SHA256: `32910470f71e3d992610602ea5abfb2deb52d38f300011df6da715e8ba2233c8`
+- Size: **35,042,348 bytes**; package `fi.ripewise.mobile`, version 0.1.0 / code 1, target API 36, local debug signature.
+
+The installed APK hash was confirmed on an Android API 36 emulator and a physical MI 8 running Android 10 / API 29. Focused camera/upload, history, guide and deletion flows passed against the actual LAN backend in explicitly labelled Mock/Demo mode. On the physical phone, the created record remained readable in History after the app was relaunched; its deletion returned 204, a subsequent lookup returned 404, and the dedicated test database contained no remaining scan rows. This establishes the tested mock integration, not model inference or banana-assessment accuracy. Earlier forced-Bun build and viewport-assertion failures remain distinct from these successful stages.
+
+The earlier three-run physical-phone and emulator acceptance above belongs to the historical `dd9ea5b2…` APK and is not transferred to this artifact. Native Windows execution was not tested, and no Windows CI job was added. Additional architectures and production signing are not established by these checks. Real model assessment remains unready as described above.
