@@ -65,7 +65,7 @@ Bun manages `mobile/package.json`; uv manages the separate Python projects in `b
 | Experiments | PyTorch, Transformers, Accelerate, Pillow, HTTPX, scikit-learn, ipykernel; PEFT in the optional `training` extra                    |
 | Mobile      | Expo, Expo Camera, React, React Native; TypeScript, React types and Prettier for development                                        |
 
-SQLite is built into Python. llama.cpp is a separate executable. MCP, RAG and native phone inference packages will be added with their features.
+SQLite is built into Python. llama.cpp is a separate executable; the backend already includes an MCP guide interface. Experiments/training and native phone inference are separate from ordinary backend/mobile setup.
 
 ## Dependency setup
 
@@ -79,9 +79,27 @@ just setup-experiments  # Model evaluation and notebooks
 just setup-training     # Experiments plus optional PEFT
 ```
 
+### Shared macOS and Windows setup
+
+Use Python 3.12, Bun 1.4.4 and uv 0.10.4 to match the current CI tool versions. The mobile project separately requires Node.js 24.x (at least 24.3.0 and below 25); CI does not pin a Node version. Install Just on each machine. On macOS use the normal terminal; on Windows use Git Bash with `sh` available for the existing Just recipes. Just defaults to `sh` on Windows as well, and the recipes contain `&&`; these instructions do not assume Windows PowerShell 5 can execute them. See the [Just shell documentation](https://just.systems/man/en/shell.html).
+
+From the repository root, copy the shared template once, keeping each machine's values private:
+
+```sh
+if [ ! -e .env ]; then cp .env.example .env; fi
+just setup-backend
+just setup-mobile
+```
+
+Do not overwrite an existing `.env`. Set `DATABASE_PATH` to a local database and `EXPO_PUBLIC_API_URL` to the backend laptop's current LAN address. Start with `MODEL_MODE=mock`; enable model mode only after separately verifying that machine's model endpoint, alias, matching vision component and runtime. The model endpoint normally stays on laptop loopback; the phone API URL uses the laptop LAN address. Permit the backend port only on the intended trusted network using that OS's firewall settings, then verify health from the phone. Never disable the firewall as a setup shortcut or place secrets in `EXPO_PUBLIC_` settings.
+
+Share source and the committed lockfiles. Recreate `.venv`, `node_modules`, native Android output and caches locally; do not copy them between operating systems. Keep `.env`, SQLite history, model weights/binaries and Android `local.properties` machine-local and outside Git. Only install experiments or training dependencies when working on those features. Record actual hardware and model/runtime revisions when evaluating; a shared model alias does not imply identical performance or outputs.
+
+Native Android setup and build acceptance must be qualified separately on each host. Configure local JDK/Android SDK paths rather than copying another machine’s shell profile or generated native output. Windows native execution has not been verified.
+
 The root `Justfile` coordinates commands; each project retains its own dependency manifest, environment and lockfile. Run only the setup commands needed for the current work. After `just setup-backend`, `just db-init` creates the local SQLite database (`--samples` adds mock demo history) and `just test-backend` runs the backend tests; see [database implementation](docs/DATABASE.md#implementation-locations).
 
-Setup commands use `uv sync --locked` and `bun install --frozen-lockfile`. Each project has a generated lockfile; commit it alongside its manifest. Lockfiles reproduce resolved package versions but do not guarantee application behavior or GPU compatibility. Application entry points are not implemented yet.
+Setup commands use `uv sync --locked` and `bun install --frozen-lockfile`. Each project has a generated lockfile; commit it alongside its manifest. Lockfiles reproduce resolved package versions but do not guarantee application behavior or GPU compatibility. The backend HTTP entry point is `app.main:app`; `just dev-backend` serves the API. The model assistant is available through `uv run python -m app.model` from `backend/`.
 
 Check GPU/PyTorch compatibility in Colab before installing the experiment environment. After mobile dependency changes, run `bun --bun node_modules/expo/bin/cli install --check` inside `mobile/` to verify Expo compatibility. See the [uv project guide](https://docs.astral.sh/uv/guides/projects/) and [Expo CLI dependency checks](https://docs.expo.dev/more/expo-cli/).
 
