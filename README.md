@@ -70,8 +70,11 @@ flowchart LR
 | [Banana label definitions](docs/BANANA_LABELS.md) | Ripeness and condition vocabulary |
 | [Dataset sources and evaluation method](docs/DATASETS.md) | BananaImageBD and evaluation protocol |
 | [Implementation and testing status](docs/TEST_RESULTS.md) | Passing tests and known issues |
+| [Product vision](docs/PRODUCT_VISION.md) | Target users, problem, value, and first-version scope |
+| [Product backlog](docs/PRODUCT_BACKLOG.md) | All 28 backlog items across Sprint 1, 2, and 3 |
+| [Sprint 1 backlog](docs/SPRINT_1_BACKLOG.md) | Sprint goal, tasks, owners, status, and blockers |
 | [Sprint 1 evaluation](docs/SPRINT_1_EVALUATION.md) | Scenario tests and ripeness metrics |
-| [Sprint 1 deliverables](docs/sprint_deliverables/sprint1_deliverables.md) | Scope, deliverables, and evidence |
+| [Sprint 1 deliverables](docs/sprint_deliverables/sprint1_deliverables.md) | Submission checklist and evidence |
 
 ---
 

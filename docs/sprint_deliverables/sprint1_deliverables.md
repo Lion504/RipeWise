@@ -13,7 +13,7 @@ This file tracks all required Sprint 1 submission deliverables against the cours
 | 1 | Working code and data | `backend/`, `data/`, `notebooks/` | ✅ Done |
 | 2 | README and setup | [`README.md`](../../README.md) | ✅ Done |
 | 3 | Product Vision | [`docs/PRODUCT_VISION.md`](../PRODUCT_VISION.md) | ✅ Done |
-| 4 | Product Backlog | [`docs/PRODUCT_BACKLOG.md`](../PRODUCT_BACKLOG.md) | 🔲 To add |
+| 4 | Product Backlog | [`docs/PRODUCT_BACKLOG.md`](../PRODUCT_BACKLOG.md) | ✅ Done |
 | 5 | Sprint 1 Backlog | [`docs/SPRINT_1_BACKLOG.md`](../SPRINT_1_BACKLOG.md) | ✅ Done |
 | 6 | Assistant Evaluation | [`docs/SPRINT_1_EVALUATION.md`](../SPRINT_1_EVALUATION.md) | ✅ Done |
 | 7 | Sprint Review & Reflection | [`docs/SPRINT_1_REVIEW.md`](../SPRINT_1_REVIEW.md) | 🔲 To add |
@@ -64,7 +64,12 @@ This file tracks all required Sprint 1 submission deliverables against the cours
 
 ## 4 — Product Backlog
 
-[`docs/PRODUCT_BACKLOG.md`](../PRODUCT_BACKLOG.md) — to be added.
+[`docs/PRODUCT_BACKLOG.md`](../PRODUCT_BACKLOG.md) is complete and contains:
+
+- All 28 backlog items across Sprint 1, Sprint 2, and Sprint 3.
+- Each item listed with SCRUM ID, description, label, owner, and current status.
+- Full backlog summary table (28 total: 11 Done, 2 In Progress, 15 To Do).
+- Label legend mapping each category to its scope.
 
 ---
 
