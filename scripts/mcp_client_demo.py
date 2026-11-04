@@ -9,6 +9,7 @@ Usage:
 
 import asyncio
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -26,10 +27,11 @@ if not PYTHON.exists():
 
 
 async def main() -> None:
+    database_path = os.environ.get("DATABASE_PATH")
     server_params = StdioServerParameters(
         command=str(PYTHON),
         args=[str(SERVER_SCRIPT)],
-        env=None,
+        env={"DATABASE_PATH": database_path} if database_path is not None else None,
     )
 
     print("Connecting to ripewise-guide MCP server …")

@@ -1,0 +1,597 @@
+import type {
+  Facts,
+  Guide,
+  Health,
+  Photo,
+  RipeWiseService,
+  Scan,
+  ScanPage,
+  Settings,
+  StorageAdapter,
+} from "./types";
+import {
+  sampleFacts,
+  sampleGuide,
+  sampleScans,
+  newSampleScan,
+} from "./sampleData";
+
+export class AppError extends Error {
+  constructor(
+    public code: string,
+    message: string,
+    public retryable = false,
+  ) {
+    super(message);
+    this.name = "AppError";
+  }
+}
+const invalid = (): never => {
+  throw new AppError(
+    "INVALID_RESPONSE",
+    "The server returned an unreadable response. Please try again.",
+    true,
+  );
+};
+const record = (value: unknown): Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : invalid();
+const text = (value: unknown): string =>
+  typeof value === "string" && value.trim().length > 0 ? value : invalid();
+const strings = (value: unknown): string[] =>
+  Array.isArray(value) ? value.map(text) : invalid();
+const number = (value: unknown): number =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0
+    ? value
+    : invalid();
+const integer = (value: unknown): number =>
+  Number.isInteger(number(value)) ? (value as number) : invalid();
+function member<T extends string>(value: unknown, choices: readonly T[]): T {
+  return typeof value === "string" && choices.includes(value as T)
+    ? (value as T)
+    : invalid();
+}
+function date(value: unknown): string {
+  const s = text(value);
+  const match =
+    /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d+)?(?:Z|\+00:00)$/.exec(s);
+  const timestamp = Date.parse(s);
+  return match &&
+    Number.isFinite(timestamp) &&
+    new Date(timestamp).toISOString().slice(0, 19) === match[1]
+    ? s
+    : invalid();
+}
+function sourceUrl(value: unknown): string {
+  const s = text(value);
+  try {
+    const url = new URL(s);
+    if (url.protocol === "https:" && !url.username && !url.password) return s;
+  } catch {}
+  return invalid();
+}
+
+export function normalizeBackendUrl(value: string): string {
+  try {
+    const url = new URL(value.trim());
+    if (
+      !["http:", "https:"].includes(url.protocol) ||
+      !url.hostname ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash ||
+      !["", "/"].includes(url.pathname)
+    )
+      throw new Error();
+    return url.origin;
+  } catch {
+    throw new AppError(
+      "INVALID_ADDRESS",
+      "Enter an HTTP or HTTPS address such as http://192.168.1.100:8000. Leave out paths, passwords and query parameters.",
+    );
+  }
+}
+export function parseScan(value: unknown): Scan {
+  const r = record(value),
+    inference = record(r.inference);
+  const status = member(r.status, ["assessed", "unclear", "unsupported"]);
+  const produce = r.produce === null ? null : member(r.produce, ["banana"]);
+  const ripeness =
+    r.ripeness === null
+      ? null
+      : member(r.ripeness, ["unripe", "turning", "ripe", "overripe"]);
+  const visible_condition =
+    r.visible_condition === null
+      ? null
+      : member(r.visible_condition, [
+          "no_obvious_defects",
+          "minor_defects",
+          "major_defects",
+          "possible_decay",
+        ]);
+  const g = r.guide === null ? null : record(r.guide);
+  const guide =
+    g === null ? null : { id: text(g.id), version: text(g.version) };
+  const mode = member(inference.mode, ["model", "mock"]);
+  const model = inference.model === null ? null : text(inference.model);
+  if (
+    (mode === "mock" && model !== null) ||
+    (mode === "model" && model === null)
+  )
+    invalid();
+  if (
+    status === "assessed" &&
+    (produce !== "banana" || (ripeness === null && visible_condition === null))
+  )
+    invalid();
+  if (
+    status !== "assessed" &&
+    (ripeness !== null || visible_condition !== null)
+  )
+    invalid();
+  if (status === "unsupported" && (produce !== null || guide !== null))
+    invalid();
+  const limitations = strings(r.limitations);
+  if (
+    status === "assessed" &&
+    (ripeness === null || visible_condition === null) &&
+    limitations.length === 0
+  )
+    invalid();
+  return {
+    id: text(r.id),
+    created_at: date(r.created_at),
+    status,
+    produce,
+    ripeness,
+    visible_condition,
+    observations: strings(r.observations),
+    selection_note: text(r.selection_note),
+    limitations,
+    guide,
+    inference: { mode, model, duration_ms: integer(inference.duration_ms) },
+  };
+}
+export function parseHistory(value: unknown): ScanPage {
+  const r = record(value);
+  if (!Array.isArray(r.items)) invalid();
+  const limit = integer(r.limit),
+    offset = integer(r.offset),
+    total = integer(r.total);
+  const items = (r.items as unknown[]).map(parseScan);
+  if (
+    limit < 1 ||
+    limit > 100 ||
+    items.length > limit ||
+    items.length > Math.max(0, total - offset)
+  )
+    invalid();
+  return { items, limit, offset, total };
+}
+export function parseFacts(value: unknown): Facts {
+  const r = record(value),
+    source = record(r.source);
+  const status = member(r.status, ["live", "cached", "stale", "unavailable"]);
+  if (r.produce !== "banana" || r.basis_g !== 100) invalid();
+  let nutrients: Facts["nutrients"] = null,
+    fetched_at: string | null = null,
+    expires_at: string | null = null;
+  if (status === "unavailable") {
+    if (r.nutrients !== null || r.fetched_at !== null || r.expires_at !== null)
+      invalid();
+  } else {
+    const n = record(r.nutrients);
+    nutrients = {
+      energy_kcal: number(n.energy_kcal),
+      fat_g: number(n.fat_g),
+      sugars_g: number(n.sugars_g),
+      carbohydrates_g: number(n.carbohydrates_g),
+      protein_g: number(n.protein_g),
+    };
+    fetched_at = date(r.fetched_at);
+    expires_at = date(r.expires_at);
+    if (Date.parse(expires_at) <= Date.parse(fetched_at)) invalid();
+  }
+  return {
+    produce: "banana",
+    basis_g: 100,
+    status,
+    nutrients,
+    fetched_at,
+    expires_at,
+    source: { provider: text(source.provider), url: sourceUrl(source.url) },
+  };
+}
+export function parseGuide(value: unknown): Guide {
+  const r = record(value);
+  if (r.produce !== "banana" || !Array.isArray(r.sources)) invalid();
+  return {
+    id: text(r.id),
+    version: text(r.version),
+    produce: "banana",
+    title: text(r.title),
+    points: strings(r.points),
+    sources: (r.sources as unknown[]).map((value) => {
+      const s = record(value),
+        accessed_at = text(s.accessed_at);
+      if (
+        !/^\d{4}-\d{2}-\d{2}$/.test(accessed_at) ||
+        !Number.isFinite(Date.parse(accessed_at)) ||
+        new Date(accessed_at).toISOString().slice(0, 10) !== accessed_at
+      )
+        invalid();
+      return { title: text(s.title), url: sourceUrl(s.url), accessed_at };
+    }),
+  };
+}
+export function parseHealth(value: unknown): Health {
+  const r = record(value);
+  return {
+    status: member(r.status, ["ok"]),
+    model_mode: member(r.model_mode, ["mock", "model"]),
+  };
+}
+
+export type ApiOptions = {
+  fetch?: typeof fetch;
+  timeoutMs?: number;
+  scanTimeoutMs?: number;
+  platform?: "native" | "web";
+  nativeFile?: (uri: string) => Blob | Promise<Blob>;
+};
+async function nativePhotoFile(uri: string): Promise<Blob> {
+  const { File } = await import("expo-file-system");
+  const file = new File(uri);
+  if (!file.exists)
+    throw new AppError(
+      "INVALID_REQUEST",
+      "This photo is no longer available. Take a new photo.",
+    );
+  return file;
+}
+const friendlyErrors: Record<string, string> = {
+  IMAGE_TOO_LARGE:
+    "This photo is too large. Take a smaller photo (up to 10 MiB and 20 million pixels).",
+  UNSUPPORTED_IMAGE_FORMAT: "Please use a JPEG or PNG photo.",
+  INVALID_REQUEST: "The photo or request could not be read. Try another photo.",
+  NOT_FOUND: "This item is no longer available.",
+  INVALID_MODEL_RESPONSE:
+    "The assessment could not be read. No result was saved.",
+  MODEL_UNAVAILABLE:
+    "The assessment model is unavailable. Try again when it is running.",
+  MODEL_TIMEOUT: "The assessment took too long. Please try again.",
+  INTERNAL_ERROR:
+    "The server could not finish this request. Please try again later.",
+};
+export function createApiService(
+  address: string,
+  options: ApiOptions = {},
+): RipeWiseService {
+  const base = normalizeBackendUrl(address),
+    fetcher = options.fetch ?? fetch;
+  async function request(
+    path: string,
+    init: RequestInit = {},
+    signal?: AbortSignal,
+    scan = false,
+  ): Promise<unknown> {
+    if (signal?.aborted) throw new AppError("CANCELLED", "Request cancelled.");
+    const controller = new AbortController();
+    let timedOut = false;
+    const cancel = () => controller.abort();
+    signal?.addEventListener("abort", cancel);
+    const timer = setTimeout(
+      () => {
+        timedOut = true;
+        controller.abort();
+      },
+      scan ? (options.scanTimeoutMs ?? 90000) : (options.timeoutMs ?? 10000),
+    );
+    try {
+      const response = await fetcher(base + path, {
+        ...init,
+        signal: controller.signal,
+        headers: { Accept: "application/json", ...init.headers },
+      });
+      if (!response.ok) {
+        let code = "HTTP_ERROR",
+          retryable = response.status >= 500;
+        try {
+          const r = record(await response.json()),
+            e = record(r.error);
+          code = text(e.code);
+          if (typeof e.retryable === "boolean") retryable = e.retryable;
+        } catch {}
+        throw new AppError(
+          code,
+          friendlyErrors[code] ??
+            "The server could not complete this request. Check the connection and try again.",
+          retryable,
+        );
+      }
+      if (response.status === 204) return undefined;
+      try {
+        return await response.json();
+      } catch {
+        return invalid();
+      }
+    } catch (error) {
+      if (timedOut)
+        throw new AppError(
+          "TIMEOUT",
+          scan
+            ? "The request timed out. It may still finish on the server. Check History before sending the photo again."
+            : "The server did not respond in time. Check its address and your Wi-Fi.",
+          true,
+        );
+      if (signal?.aborted)
+        throw new AppError("CANCELLED", "Request cancelled.");
+      if (error instanceof AppError) throw error;
+      throw new AppError(
+        "CONNECTION_ERROR",
+        "Could not reach the server. Check the address and use the same Wi-Fi network.",
+        true,
+      );
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", cancel);
+    }
+  }
+  return {
+    health: async (signal) => parseHealth(await request("/health", {}, signal)),
+    getHistory: async (limit = 20, offset = 0, signal) => {
+      if (
+        !Number.isInteger(limit) ||
+        limit < 1 ||
+        limit > 100 ||
+        !Number.isInteger(offset) ||
+        offset < 0
+      )
+        throw new AppError("INVALID_REQUEST", "Invalid history page.");
+      return parseHistory(
+        await request(
+          `/api/v1/scans?limit=${limit}&offset=${offset}`,
+          {},
+          signal,
+        ),
+      );
+    },
+    getScan: async (id, signal) =>
+      parseScan(
+        await request(`/api/v1/scans/${encodeURIComponent(id)}`, {}, signal),
+      ),
+    deleteScan: async (id, signal) => {
+      await request(
+        `/api/v1/scans/${encodeURIComponent(id)}`,
+        { method: "DELETE" },
+        signal,
+      );
+    },
+    getFacts: async (signal) =>
+      parseFacts(await request("/api/v1/facts/banana", {}, signal)),
+    getGuide: async (signal) =>
+      parseGuide(await request("/api/v1/guides/banana", {}, signal)),
+    analysePhoto: async (photo, signal) => {
+      if (
+        !photo.uri ||
+        !Number.isInteger(photo.width) ||
+        !Number.isInteger(photo.height) ||
+        photo.width <= 0 ||
+        photo.height <= 0
+      )
+        throw new AppError(
+          "INVALID_REQUEST",
+          "Take a clear photo before continuing.",
+        );
+      if (photo.width * photo.height > 20000000)
+        throw new AppError("IMAGE_TOO_LARGE", friendlyErrors.IMAGE_TOO_LARGE!);
+      const mime = photo.mimeType ?? "image/jpeg";
+      if (!["image/jpeg", "image/png"].includes(mime))
+        throw new AppError(
+          "UNSUPPORTED_IMAGE_FORMAT",
+          friendlyErrors.UNSUPPORTED_IMAGE_FORMAT!,
+        );
+      const body = new FormData();
+      if (options.platform === "web") {
+        const image = await fetcher(photo.uri, { signal });
+        const blob = await image.blob();
+        if (blob.size > 10485760)
+          throw new AppError(
+            "IMAGE_TOO_LARGE",
+            friendlyErrors.IMAGE_TOO_LARGE!,
+          );
+        body.append(
+          "image",
+          blob,
+          mime === "image/png" ? "banana.png" : "banana.jpg",
+        );
+      } else {
+        if (signal?.aborted)
+          throw new AppError("CANCELLED", "Request cancelled.");
+        let file: Blob;
+        try {
+          file = await (options.nativeFile ?? nativePhotoFile)(photo.uri);
+        } catch (error) {
+          if (error instanceof AppError) throw error;
+          throw new AppError(
+            "INVALID_REQUEST",
+            "This photo could not be read. Take a new photo.",
+          );
+        }
+        if (signal?.aborted)
+          throw new AppError("CANCELLED", "Request cancelled.");
+        if (!Number.isFinite(file.size) || file.size <= 0)
+          throw new AppError(
+            "INVALID_REQUEST",
+            "This photo could not be read. Take a new photo.",
+          );
+        if (file.size > 10485760)
+          throw new AppError(
+            "IMAGE_TOO_LARGE",
+            friendlyErrors.IMAGE_TOO_LARGE!,
+          );
+        body.append(
+          "image",
+          file,
+          mime === "image/png" ? "banana.png" : "banana.jpg",
+        );
+      }
+      body.append("expected_produce", "banana");
+      return parseScan(
+        await request("/api/v1/scans", { method: "POST", body }, signal, true),
+      );
+    },
+  };
+}
+
+export const SETTINGS_KEY = "ripewise.settings.v1";
+export const PREVIEW_HISTORY_KEY = "ripewise.preview-history.v1";
+export function defaultSettings(address?: string): Settings {
+  let backendUrl = "http://192.168.1.100:8000";
+  if (address) {
+    try {
+      backendUrl = normalizeBackendUrl(address);
+    } catch {}
+  }
+  return { mode: "preview", backendUrl };
+}
+export async function readSettings(
+  storage: StorageAdapter,
+  defaults: Settings,
+): Promise<Settings> {
+  const raw = await storage.getItem(SETTINGS_KEY);
+  if (!raw) return defaults;
+  try {
+    const data = record(JSON.parse(raw));
+    return {
+      mode: member(data.mode, ["preview", "api"]),
+      backendUrl: normalizeBackendUrl(text(data.backendUrl)),
+    };
+  } catch {
+    return defaults;
+  }
+}
+export async function saveSettings(
+  storage: StorageAdapter,
+  settings: Settings,
+): Promise<void> {
+  const clean = {
+    mode: member(settings.mode, ["preview", "api"]),
+    backendUrl: normalizeBackendUrl(settings.backendUrl),
+  };
+  await storage.setItem(SETTINGS_KEY, JSON.stringify(clean));
+}
+export function createPreviewService(
+  storage: StorageAdapter,
+): RipeWiseService & { reset(): Promise<void> } {
+  let queue = Promise.resolve();
+  async function read(): Promise<Scan[]> {
+    const raw = await storage.getItem(PREVIEW_HISTORY_KEY);
+    if (raw === null) {
+      await storage.setItem(PREVIEW_HISTORY_KEY, JSON.stringify(sampleScans));
+      return sampleScans.map(parseScan);
+    }
+    try {
+      const values: unknown = JSON.parse(raw);
+      if (!Array.isArray(values)) throw new Error();
+      const scans = values.map(parseScan);
+      if (scans.some((scan) => scan.inference.mode !== "mock"))
+        throw new Error();
+      return scans;
+    } catch {
+      throw new AppError(
+        "PREVIEW_STORAGE",
+        "Saved preview records could not be read. Reset sample history in Settings.",
+      );
+    }
+  }
+  async function mutate<T>(operation: () => Promise<T>): Promise<T> {
+    const run = queue.then(operation);
+    queue = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+  function active(signal?: AbortSignal) {
+    if (signal?.aborted) throw new AppError("CANCELLED", "Request cancelled.");
+  }
+  return {
+    health: async (signal) => {
+      active(signal);
+      throw new AppError(
+        "PREVIEW_MODE",
+        "Switch to API mode to check a real server connection.",
+      );
+    },
+    getHistory: async (limit = 20, offset = 0, signal) => {
+      active(signal);
+      if (
+        !Number.isInteger(limit) ||
+        limit < 1 ||
+        limit > 100 ||
+        !Number.isInteger(offset) ||
+        offset < 0
+      )
+        throw new AppError("INVALID_REQUEST", "Invalid history page.");
+      await queue;
+      const scans = await read();
+      return {
+        items: scans.slice(offset, offset + limit),
+        total: scans.length,
+        limit,
+        offset,
+      };
+    },
+    getScan: async (id, signal) => {
+      active(signal);
+      await queue;
+      const scan = (await read()).find((item) => item.id === id);
+      if (!scan)
+        throw new AppError(
+          "NOT_FOUND",
+          "This preview record has been deleted.",
+        );
+      return scan;
+    },
+    deleteScan: async (id, signal) =>
+      mutate(async () => {
+        active(signal);
+        const scans = await read();
+        if (!scans.some((scan) => scan.id === id))
+          throw new AppError(
+            "NOT_FOUND",
+            "This preview record has been deleted.",
+          );
+        await storage.setItem(
+          PREVIEW_HISTORY_KEY,
+          JSON.stringify(scans.filter((scan) => scan.id !== id)),
+        );
+      }),
+    analysePhoto: async (_photo, signal) =>
+      mutate(async () => {
+        active(signal);
+        const scan = newSampleScan();
+        const scans = await read();
+        await storage.setItem(
+          PREVIEW_HISTORY_KEY,
+          JSON.stringify([scan, ...scans].slice(0, 200)),
+        );
+        return scan;
+      }),
+    getFacts: async (signal) => {
+      active(signal);
+      return parseFacts(sampleFacts);
+    },
+    getGuide: async (signal) => {
+      active(signal);
+      return parseGuide(sampleGuide);
+    },
+    reset: async () =>
+      mutate(() =>
+        storage.setItem(PREVIEW_HISTORY_KEY, JSON.stringify(sampleScans)),
+      ),
+  };
+}

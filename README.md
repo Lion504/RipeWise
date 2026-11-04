@@ -2,7 +2,7 @@
 
 A banana-first Android school project helping buyers compare visible ripeness and condition and make their own produce-selection decisions.
 
-**Status:** The FastAPI backend API, SQLite storage, LangChain tool calling, and MCP server are implemented and tested in `backend/`.The SQLite database and its two model tools are implemented in `backend/app/`
+**Status:** the Expo phone UI supports camera capture, local sample previews, history, facts and settings. See the [mobile app instructions](mobile/README.md). The FastAPI endpoints, SQLite storage, LangChain tool adapter and MCP server are implemented in `backend/`. Physical phone-to-backend mock-mode, SQLite and nutrition-provider flows passed. Local model assessment remains unready after invalid output and visible recognition errors; see [verified results and limitations](docs/TEST_RESULTS.md).
 
 ## Planned stack
 

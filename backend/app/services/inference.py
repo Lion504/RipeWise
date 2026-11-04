@@ -200,7 +200,7 @@ async def execute_langchain_inference(
                 )
 
             # Get final response with tool outputs provided
-            response = await model_with_tools.ainvoke(messages)
+            response = await llm.bind(tool_choice="none").ainvoke(messages)
 
     except (APITimeoutError, httpx.TimeoutException) as exc:
         logger.warning("Model service timed out: %s", exc)
