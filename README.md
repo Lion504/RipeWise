@@ -75,6 +75,8 @@ flowchart LR
 | [Sprint 1 backlog](docs/SPRINT_1_BACKLOG.md) | Sprint goal, tasks, owners, status, and blockers |
 | [Sprint 1 evaluation](docs/SPRINT_1_EVALUATION.md) | Scenario tests and ripeness metrics |
 | [Sprint 1 deliverables](docs/sprint_deliverables/sprint1_deliverables.md) | Submission checklist and evidence |
+| [Sprint 1 review](docs/SPRINT_1_REVIEW.md) | Feedback from Sprint Review |
+
 
 ---
 

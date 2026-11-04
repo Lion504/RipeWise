@@ -19,7 +19,7 @@ This is the full ordered Product Backlog for RipeWise. Items are grouped by spri
 
 ---
 
-## Sprint 1 — 22 October – 5 November 2026
+## Sprint 1 — 22 October – 4 November 2026
 
 | ID | Item | Label | Owner | Status |
 |---|---|---|---|---|
@@ -34,11 +34,11 @@ This is the full ordered Product Backlog for RipeWise. Items are grouped by spri
 | SCRUM-34 | Write a basic banana guide | Fruit image classification | TA | ✅ Done |
 | SCRUM-35 | Give AI tools to read the database | Backend | TA | ✅ Done |
 | SCRUM-39 | Evaluate the model metrics | Model integration and LLM | AI | ✅ Done |
-| SCRUM-17 | Basic upload and analyze a fruit image | Evaluation, safety, and testing | TL | 🔲 To Do |
-| SCRUM-36 | Build the first version of phone app | Course integration and documentation | TL | 🔄 In Progress |
-| SCRUM-38 | Sprint 1 update the GitHub documentation, presentation, backlog | Course integration and documentation | — | 🔄 In Progress |
+| SCRUM-17 | Basic upload and analyze a fruit image | Evaluation, safety, and testing | TL | ✅ Done |
+| SCRUM-36 | Build the first version of phone app | Course integration and documentation | TL | ✅ Done |
+| SCRUM-38 | Sprint 1 update the GitHub documentation, presentation, backlog | Course integration and documentation | — | ✅ Done |
 
-**Sprint 1 summary:** 11 Done · 2 In Progress · 1 To Do (14 total)
+**Sprint 1 summary:** 14 Done
 
 ---
 

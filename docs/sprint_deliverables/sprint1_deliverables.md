@@ -1,6 +1,6 @@
 # Sprint 1 Deliverables
 
-Sprint period: October 30 – November 3, 2026.
+Sprint period: October 22 – November 4, 2026.
 
 This file tracks all required Sprint 1 submission deliverables against the course requirements.
 
@@ -16,7 +16,7 @@ This file tracks all required Sprint 1 submission deliverables against the cours
 | 4 | Product Backlog | [`docs/PRODUCT_BACKLOG.md`](../PRODUCT_BACKLOG.md) | ✅ Done |
 | 5 | Sprint 1 Backlog | [`docs/SPRINT_1_BACKLOG.md`](../SPRINT_1_BACKLOG.md) | ✅ Done |
 | 6 | Assistant Evaluation | [`docs/SPRINT_1_EVALUATION.md`](../SPRINT_1_EVALUATION.md) | ✅ Done |
-| 7 | Sprint Review & Reflection | [`docs/SPRINT_1_REVIEW.md`](../SPRINT_1_REVIEW.md) | 🔲 To add |
+| 7 | Sprint Review & Reflection | [`docs/SPRINT_1_REVIEW.md`](../SPRINT_1_REVIEW.md) | ✅ Done |
 
 ---
 
@@ -68,7 +68,7 @@ This file tracks all required Sprint 1 submission deliverables against the cours
 
 - All 28 backlog items across Sprint 1, Sprint 2, and Sprint 3.
 - Each item listed with SCRUM ID, description, label, owner, and current status.
-- Full backlog summary table (28 total: 11 Done, 2 In Progress, 15 To Do).
+- Full backlog summary table (28 total: 14 Done, 14 To Do).
 - Label legend mapping each category to its scope.
 
 ---
@@ -77,10 +77,10 @@ This file tracks all required Sprint 1 submission deliverables against the cours
 
 [`docs/SPRINT_1_BACKLOG.md`](../SPRINT_1_BACKLOG.md) is complete and contains: sprint 1, 2, 3 items.
 
-- Sprint Goal and sprint period (22 October – 5 November 2026).
+- Sprint Goal and sprint period (22 October – 4 November 2026).
 - All 14 selected Sprint Backlog items (SCRUM-11 through SCRUM-39) with label, owner, estimate, status, and acceptance evidence.
-- Summary table: 11 Done, 2 In Progress, 1 To Do.
-- Blockers: model format errors affecting SCRUM-17 and SCRUM-36, carried forward to Sprint 2.
+- Summary table: 14 Done.
+- Blockers and challenges: model format errors and platform setup documented, with baseline demo completed and follow-up improvements tracked for Sprint 2.
 - Scrum events: Sprint Planning scope decisions, daily sync notes, and links to Sprint Review and retrospective.
 
 ---
@@ -98,9 +98,11 @@ This file tracks all required Sprint 1 submission deliverables against the cours
 
 ## 7 — Sprint Review & Reflection
 
-[`docs/SPRINT_1_REVIEW.md`](../SPRINT_1_REVIEW.md) — to be added.
+[`docs/SPRINT_1_REVIEW.md`](../SPRINT_1_REVIEW.md) is complete and contains:
 
-Must include: completed / partially completed / not completed work with evidence, feedback received, backlog changes, and a 4Ls retrospective (Liked, Learned, Lacked, Longed for).
+- Sprint Goal restatement.
+- Evaluation summary: 3 pass, 2 partial, 2 fail; main failure identified.
+- 4Ls retrospective from Taysa, Tamseela, Aroush and Yongzhi Wang with common themes.
 
 ---
 
@@ -115,5 +117,5 @@ Must include: completed / partially completed / not completed work with evidence
 - [x] No-result and invalid-input cases are handled without invented data (`unclear`, `unsupported`, format rejection).
 - [x] Code and documentation are committed to the shared repository.
 - [x] No passwords, API keys, private records, or unapproved data are committed (`.env.example` has variable names only).
-- [ ] Product Backlog, Sprint 1 Backlog, Sprint Review, and slides are added before submission.
+- [x] Product Backlog, Sprint 1 Backlog, Sprint Review, and slides are added before submission.
 - [x] The team can explain and demonstrate what is complete, partial, or blocked.
