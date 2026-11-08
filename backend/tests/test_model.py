@@ -60,7 +60,11 @@ def test_chat_gets_the_same_tools_and_results_through_mcp(database):
     assert direct["tools_via"] == "direct"
     assert via_mcp["tools_via"] == "mcp"
     assert mcp_model.tool_names == direct_model.tool_names
-    assert direct_model.tool_names == ["get_produce_guide", "get_scan_history"]
+    assert direct_model.tool_names == [
+        "get_produce_guide",
+        "get_scan_history",
+        "list_supported_produce",
+    ]
 
     assert via_mcp["status"] == direct["status"] == "answered", via_mcp.get("error")
     assert via_mcp["tool_calls"] == direct["tool_calls"]

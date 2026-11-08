@@ -234,7 +234,7 @@ def test_tool_batch_requires_final_assessment_before_persistence(
     assert response.status_code == expected_status
     assert len(model.messages) == 2
     assert model.tool_choices == ["auto", "none"]
-    assert set(model.tool_sets[0]) == {"get_produce_guide", "get_scan_history"}
+    assert set(model.tool_sets[0]) == {"get_produce_guide", "list_supported_produce"}
     assert model.tool_sets[1] == ()
     assert model.response_formats == [None, ASSESSMENT_RESPONSE_FORMAT]
     if expected_status == 200:

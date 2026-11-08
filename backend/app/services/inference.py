@@ -31,7 +31,7 @@ from app.schemas import (
     Status,
     VisibleCondition,
 )
-from app.tools import make_database_tools
+from app.tools import SCAN_TOOL_NAMES, make_database_tools
 
 logger = logging.getLogger("ripewise.inference")
 
@@ -81,7 +81,8 @@ Guidelines:
 
 3. Tool Usage:
    - When you assess a banana's ripeness stage, you MUST invoke the `get_produce_guide` tool with the assessed stage (e.g. stage='ripe') to retrieve stored guidance points.
-   - You may also consult `get_scan_history` if context about previous scans is relevant.
+   - If you are not sure the photo shows supported produce, you may call
+     `list_supported_produce`; anything it does not list is 'unsupported'.
 
    Describe visible appearance only. Do not give a freshness percentage, food-safety
    verdict, consumption-time recommendation, or automatic buy decision. Spotting
@@ -170,7 +171,7 @@ async def execute_langchain_inference(
     """Execute multimodal vision inference with tool calling via LangChain and llama.cpp."""
     start_time = time.perf_counter()
 
-    tools = make_database_tools(conn)
+    tools = [t for t in make_database_tools(conn) if t.name in SCAN_TOOL_NAMES]
     tool_map = {t.name: t for t in tools}
 
     if llm is None:

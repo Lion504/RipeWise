@@ -3,9 +3,9 @@ from datetime import UTC, datetime
 import pytest
 from langchain_core.utils.function_calling import convert_to_openai_tool
 
-from app.db import init_db, insert_guide, seed_sample_scans
+from app.db import init_db, insert_guide, seed_guides, seed_sample_scans
 from app.db.guides import GuideIn
-from app.tools import make_database_tools
+from app.tools import SCAN_TOOL_NAMES, make_database_tools
 
 NOW = datetime(2026, 11, 1, 12, 0, tzinfo=UTC)
 
@@ -46,8 +46,8 @@ def tools():
             ],
         ),
     )
-    guide, history = make_database_tools(conn, now=lambda: NOW)
-    yield guide, history
+    by_name = {t.name: t for t in make_database_tools(conn, now=lambda: NOW)}
+    yield by_name["get_produce_guide"], by_name["get_scan_history"]
     conn.close()
 
 
@@ -139,7 +139,7 @@ def test_history_suggests_dropping_extra_filters_when_nothing_matches(tools):
 
 def test_history_single_filter_miss_has_no_retry_hint():
     conn = init_db(":memory:")
-    _, history = make_database_tools(conn, now=lambda: NOW)
+    history = make_database_tools(conn, now=lambda: NOW)[1]
     result = history.invoke({"ripeness": "ripe", "limit": 3})
     conn.close()
     assert result["count"] == 0
@@ -174,3 +174,26 @@ def test_one_shared_produce_list():
 
     assert PRODUCE_GUIDE_KEYS == {"banana": "banana-selection"}
     assert guides.PRODUCE_GUIDE_KEYS is PRODUCE_GUIDE_KEYS
+
+
+def test_list_supported_produce_reports_guides():
+    conn = init_db(":memory:")
+    seed_guides(conn)
+    tools = {t.name: t for t in make_database_tools(conn)}
+    result = tools["list_supported_produce"].invoke({})
+    assert result == {
+        "count": 1,
+        "produce": [
+            {"produce": "banana", "guide": {"id": "banana-selection", "version": "2"}}
+        ],
+    }
+    conn.execute("DELETE FROM guide_points")
+    conn.execute("DELETE FROM produce_guides")
+    assert tools["list_supported_produce"].invoke({})["produce"][0]["guide"] is None
+    conn.close()
+
+
+def test_scan_only_offers_the_tools_it_needs():
+    names = [t.name for t in make_database_tools(None)]
+    assert set(SCAN_TOOL_NAMES) <= set(names)
+    assert "get_scan_history" not in SCAN_TOOL_NAMES

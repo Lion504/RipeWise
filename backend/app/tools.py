@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from langchain_core.tools import BaseTool, tool
 from pydantic import BaseModel, Field, ValidationError
 
-from app.db import find_guide_points, find_scans
+from app.db import find_guide_points, find_scans, get_latest_guide
 from app.schemas import (
     PRODUCE_GUIDE_KEYS,
     GuideTopic,
@@ -19,6 +19,9 @@ from app.schemas import (
 )
 
 MAX_HISTORY = 20
+
+# The photo scan only offers the tools it needs: fewer choices, fewer mistakes.
+SCAN_TOOL_NAMES = ("get_produce_guide", "list_supported_produce")
 
 
 class ProduceGuideArgs(BaseModel):
@@ -69,7 +72,7 @@ def make_database_tools(
     conn: sqlite3.Connection | None,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> list[BaseTool]:
-    """Create the guide and history tools bound to one database connection.
+    """Create the read-only assistant tools bound to one database connection.
 
     With `conn=None` the tools can only be inspected (name, description and
     arguments), e.g. by the MCP server before it opens the database.
@@ -169,7 +172,28 @@ def make_database_tools(
                 )
         return result
 
-    tools = [get_produce_guide, get_scan_history]
+    @tool("list_supported_produce")
+    def list_supported_produce() -> dict:
+        """List the produce types RipeWise can assess from a photo.
+
+        Call this when unsure whether a photo or question is about supported
+        produce. Anything not listed is unsupported: say so instead of
+        assessing it. Each entry says whether reviewed guidance is stored.
+        """
+        produce = []
+        for name, guide_key in PRODUCE_GUIDE_KEYS.items():
+            guide = get_latest_guide(conn, guide_key)
+            produce.append(
+                {
+                    "produce": name,
+                    "guide": {"id": guide.id, "version": guide.version}
+                    if guide
+                    else None,
+                }
+            )
+        return {"count": len(produce), "produce": produce}
+
+    tools = [get_produce_guide, get_scan_history, list_supported_produce]
     for t in tools:
         t.description = inspect.cleandoc(t.description)
         t.handle_validation_error = _explain_invalid_arguments

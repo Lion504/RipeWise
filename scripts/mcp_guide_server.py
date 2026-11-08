@@ -34,7 +34,8 @@ mcp = FastMCP(
     instructions=(
         "Provides read-only access to RipeWise data stored in SQLite. Call "
         "get_produce_guide for reviewed selection points for a ripeness stage, and "
-        "get_scan_history for the user's saved scans."
+        "get_scan_history for the user's saved scans, and list_supported_produce "
+        "for the produce types RipeWise supports."
     ),
 )
 
@@ -92,6 +93,7 @@ def _share(name: str) -> Callable[..., dict]:
 
 get_produce_guide = _share("get_produce_guide")
 get_scan_history = _share("get_scan_history")
+list_supported_produce = _share("list_supported_produce")
 
 
 if __name__ == "__main__":

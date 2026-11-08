@@ -155,11 +155,12 @@ Guide text must come from the cited sources and be reviewed by a teammate before
 
 ## Model tools
 
-`backend/app/tools.py` exposes two read-only LangChain tools. `make_database_tools(conn)` returns them bound to one connection, ready for `model.bind_tools(...)`.
+`backend/app/tools.py` exposes read-only LangChain tools. `make_database_tools(conn)` returns them bound to one connection, ready for `model.bind_tools(...)`.
 
 | Tool                | Arguments (all validated against the shared labels)                                                  | Returns                                                                                             |
 | ------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `get_produce_guide` | `stage` (required ripeness label); optional `topic`; optional `produce` (supported produce, default `banana`) | Latest guide ID/version for that produce and the matching points (stage-specific plus `any`) with source title and URL |
 | `get_scan_history`  | Optional `ripeness`, `visible_condition`, `status`, `days` (1–365); `limit` (1–20, default 5)        | Matching scans, newest first, with ID, timestamp, labels, note and `sample: true` for mock records  |
+| `list_supported_produce` | None | Supported produce types, each with its latest stored guide ID/version or `null` |
 
-Both results include the applied `filters` and a `count`, so answers can be checked against stored records. Empty results add a `message` stating that nothing matched; the tools never fill gaps. The history tool tells the model to set only the filters the user asked for, and an empty result with more than one filter suggests searching again without the extra ones. Arguments outside the allowed values return an error message to the model instead of raising, so it can correct the call. Supported produce types and their guide keys come from one list, `PRODUCE_GUIDE_KEYS` in `backend/app/schemas.py`, used by the tools, the guides API and inference.
+Guide and history results include the applied `filters` and a `count`, so answers can be checked against stored records. Empty results add a `message` stating that nothing matched; the tools never fill gaps. The history tool tells the model to set only the filters the user asked for, and an empty result with more than one filter suggests searching again without the extra ones. Arguments outside the allowed values return an error message to the model instead of raising, so it can correct the call. Supported produce types and their guide keys come from one list, `PRODUCE_GUIDE_KEYS` in `backend/app/schemas.py`, used by the tools, the guides API and inference. The photo scan offers the model only `get_produce_guide` and `list_supported_produce` (`SCAN_TOOL_NAMES`); the text assistant and MCP server offer every tool.
