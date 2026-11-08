@@ -33,9 +33,10 @@ mcp = FastMCP(
     name="ripewise-guide",
     instructions=(
         "Provides read-only access to RipeWise data stored in SQLite. Call "
-        "get_produce_guide for reviewed selection points for a ripeness stage, and "
-        "get_scan_history for the user's saved scans, and list_supported_produce "
-        "for the produce types RipeWise supports."
+        "get_produce_guide for reviewed selection points for a ripeness stage, "
+        "get_scan_history for the user's saved scans, list_supported_produce for "
+        "the produce types RipeWise supports, and get_nutrition_facts for "
+        "reference nutrition values per 100 g."
     ),
 )
 
@@ -59,6 +60,15 @@ def _share(name: str) -> Callable[..., dict]:
         with closing(_open_read_only()) as conn:
             tools = {tool.name: tool for tool in make_database_tools(conn)}
             return tools[name].invoke(arguments)
+
+    async def run_async(**arguments: Any) -> dict:
+        with closing(_open_read_only()) as conn:
+            tools = {tool.name: tool for tool in make_database_tools(conn)}
+            return await tools[name].ainvoke(arguments)
+
+    # Tools that call other services (e.g. nutrition) only run asynchronously.
+    if template.coroutine is not None:
+        run = run_async
 
     # FastMCP reads a tool's inputs from the function signature, so build it
     # from the app tool's argument model: same names, types, limits and help.
@@ -94,6 +104,7 @@ def _share(name: str) -> Callable[..., dict]:
 get_produce_guide = _share("get_produce_guide")
 get_scan_history = _share("get_scan_history")
 list_supported_produce = _share("list_supported_produce")
+get_nutrition_facts = _share("get_nutrition_facts")
 
 
 if __name__ == "__main__":

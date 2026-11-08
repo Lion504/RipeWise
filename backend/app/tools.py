@@ -1,4 +1,4 @@
-"""Database tools the model can call; results are plain JSON-ready dicts."""
+"""Read-only tools the model can call; results are plain JSON-ready dicts."""
 
 import inspect
 import sqlite3
@@ -17,6 +17,7 @@ from app.schemas import (
     Status,
     VisibleCondition,
 )
+from app.services.nutrition import get_nutrition_facts as fetch_nutrition_facts
 
 MAX_HISTORY = 20
 
@@ -36,6 +37,12 @@ class ProduceGuideArgs(BaseModel):
         default=None,
         description="Optional subject: 'appearance', 'storage', 'uses' or "
         "'defects'. Omit to get every topic.",
+    )
+
+
+class NutritionArgs(BaseModel):
+    produce: Produce = Field(
+        default="banana", description="Produce type, e.g. 'banana'."
     )
 
 
@@ -193,7 +200,25 @@ def make_database_tools(
             )
         return {"count": len(produce), "produce": produce}
 
-    tools = [get_produce_guide, get_scan_history, list_supported_produce]
+    @tool("get_nutrition_facts", args_schema=NutritionArgs)
+    async def get_nutrition_facts(produce: str = "banana") -> dict:
+        """Look up reference nutrition facts per 100 g for a produce type.
+
+        Call this when the user asks about calories, sugar, carbohydrates, fat
+        or protein. Values come from Fruityvice or a recent saved copy and
+        describe the produce in general, not the photographed fruit or its
+        ripeness. Name the source and the status: 'stale' means an older saved
+        copy, 'unavailable' means no values could be found.
+        """
+        facts = await fetch_nutrition_facts(conn, produce)
+        return facts.model_dump()
+
+    tools = [
+        get_produce_guide,
+        get_scan_history,
+        list_supported_produce,
+        get_nutrition_facts,
+    ]
     for t in tools:
         t.description = inspect.cleandoc(t.description)
         t.handle_validation_error = _explain_invalid_arguments

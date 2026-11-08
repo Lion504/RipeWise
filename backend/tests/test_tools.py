@@ -1,5 +1,7 @@
 from datetime import UTC, datetime
 
+import anyio
+import httpx
 import pytest
 from langchain_core.utils.function_calling import convert_to_openai_tool
 
@@ -197,3 +199,57 @@ def test_scan_only_offers_the_tools_it_needs():
     names = [t.name for t in make_database_tools(None)]
     assert set(SCAN_TOOL_NAMES) <= set(names)
     assert "get_scan_history" not in SCAN_TOOL_NAMES
+
+
+FRUITYVICE_BANANA = {
+    "nutritions": {
+        "calories": 96.0,
+        "fat": 0.2,
+        "sugar": 17.2,
+        "carbohydrates": 22.0,
+        "protein": 1.0,
+    }
+}
+
+
+def fruityvice(monkeypatch, response):
+    """Answer Fruityvice requests with `response` (an exception is raised)."""
+
+    async def get(self, url, *args, **kwargs):
+        if isinstance(response, Exception):
+            raise response
+        return httpx.Response(200, json=response, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", get)
+
+
+def test_nutrition_tool_returns_live_then_cached_values(monkeypatch):
+    fruityvice(monkeypatch, FRUITYVICE_BANANA)
+    conn = init_db(":memory:")
+    nutrition = {t.name: t for t in make_database_tools(conn)}["get_nutrition_facts"]
+
+    first = anyio.run(nutrition.ainvoke, {})
+    assert first["status"] == "live"
+    assert first["produce"] == "banana"
+    assert first["basis_g"] == 100
+    assert first["nutrients"]["sugars_g"] == 17.2
+    assert first["source"]["provider"] == "fruityvice"
+
+    second = anyio.run(nutrition.ainvoke, {"produce": "banana"})
+    assert second["status"] == "cached"
+    assert second["nutrients"] == first["nutrients"]
+    conn.close()
+
+
+def test_nutrition_tool_reports_unavailable_when_provider_fails(monkeypatch):
+    fruityvice(monkeypatch, httpx.ConnectError("offline"))
+    conn = init_db(":memory:")
+    nutrition = {t.name: t for t in make_database_tools(conn)}["get_nutrition_facts"]
+    result = anyio.run(nutrition.ainvoke, {})
+    assert result["status"] == "unavailable"
+    assert result["nutrients"] is None
+    conn.close()
+
+
+def test_nutrition_tool_is_not_offered_during_a_scan():
+    assert "get_nutrition_facts" not in SCAN_TOOL_NAMES

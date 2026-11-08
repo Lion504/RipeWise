@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import anyio
+import httpx
 import pytest
 from langchain_core.utils.function_calling import convert_to_openai_tool
 
@@ -90,6 +91,32 @@ def test_mcp_get_scan_history_reads_saved_scans(mcp_module):
     result = mcp_module.get_scan_history(ripeness="overripe", limit=5)
     assert result["count"] == 3
     assert all(r["ripeness"] == "overripe" and r["sample"] for r in result["records"])
+
+
+def test_mcp_nutrition_returns_live_values_from_a_read_only_database(
+    mcp_module, monkeypatch
+):
+    """The provider answered, so storing the copy failing must not hide it."""
+
+    async def get(self, url, *args, **kwargs):
+        return httpx.Response(
+            200,
+            json={
+                "nutritions": {
+                    "calories": 96.0,
+                    "fat": 0.2,
+                    "sugar": 17.2,
+                    "carbohydrates": 22.0,
+                    "protein": 1.0,
+                }
+            },
+            request=httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", get)
+    result = anyio.run(mcp_module.get_nutrition_facts)
+    assert result["status"] == "live"
+    assert result["nutrients"]["energy_kcal"] == 96.0
 
 
 def test_mcp_import_and_missing_database_lookup_never_create_database(tmp_path):
