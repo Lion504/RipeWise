@@ -7,14 +7,9 @@ from fastapi import APIRouter, Depends, Path
 from app.db import get_latest_guide
 from app.dependencies import get_db
 from app.errors import NotFoundError
-from app.schemas import Guide
+from app.schemas import PRODUCE_GUIDE_KEYS, Guide
 
 router = APIRouter(prefix="/api/v1/guides", tags=["Guides"])
-
-# Map supported produce to their internal guide keys
-PRODUCE_GUIDE_MAP: dict[str, str] = {
-    "banana": "banana-selection",
-}
 
 
 @router.get(
@@ -37,7 +32,7 @@ def get_guide(
     conn: sqlite3.Connection = Depends(get_db),
 ) -> Guide:
     """Return the latest version of reviewed selection guidance for a supported produce."""
-    guide_key = PRODUCE_GUIDE_MAP.get(produce)
+    guide_key = PRODUCE_GUIDE_KEYS.get(produce)
     if guide_key is None:
         raise NotFoundError(f"Produce '{produce}' is not supported.")
 

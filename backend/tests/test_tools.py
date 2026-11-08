@@ -144,3 +144,33 @@ def test_history_single_filter_miss_has_no_retry_hint():
     conn.close()
     assert result["count"] == 0
     assert "search again" not in result["message"]
+
+
+def test_guide_takes_a_supported_produce_type(tools):
+    guide, _ = tools
+    properties = convert_to_openai_tool(guide)["function"]["parameters"]["properties"]
+    produce = properties["produce"]
+    # One allowed value is shown as "const"; several become an "enum".
+    assert produce.get("enum", [produce.get("const")]) == ["banana"]
+    assert properties["produce"]["default"] == "banana"
+
+    result = guide.invoke({"produce": "banana", "stage": "ripe"})
+    assert result["filters"]["produce"] == "banana"
+    assert result["guide"] == {"id": "banana-selection", "version": "1"}
+    # Omitting produce keeps the earlier banana behaviour.
+    assert guide.invoke({"stage": "ripe"})["points"] == result["points"]
+
+
+def test_guide_rejects_unsupported_produce_with_a_message(tools):
+    guide, _ = tools
+    reply = call(guide, {"produce": "apple", "stage": "ripe"})
+    assert reply.status == "error"
+    assert "produce" in reply.content
+
+
+def test_one_shared_produce_list():
+    from app.routers import guides
+    from app.schemas import PRODUCE_GUIDE_KEYS
+
+    assert PRODUCE_GUIDE_KEYS == {"banana": "banana-selection"}
+    assert guides.PRODUCE_GUIDE_KEYS is PRODUCE_GUIDE_KEYS

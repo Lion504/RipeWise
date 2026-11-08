@@ -9,13 +9,23 @@ from langchain_core.tools import BaseTool, tool
 from pydantic import BaseModel, Field, ValidationError
 
 from app.db import find_guide_points, find_scans
-from app.schemas import GuideTopic, Ripeness, Status, VisibleCondition
+from app.schemas import (
+    PRODUCE_GUIDE_KEYS,
+    GuideTopic,
+    Produce,
+    Ripeness,
+    Status,
+    VisibleCondition,
+)
 
-BANANA_GUIDE_KEY = "banana-selection"
 MAX_HISTORY = 20
 
 
 class ProduceGuideArgs(BaseModel):
+    produce: Produce = Field(
+        default="banana",
+        description="Produce type the guidance is for, e.g. 'banana'.",
+    )
     stage: Ripeness = Field(
         description="Ripeness stage assessed from the photo, e.g. 'ripe'."
     )
@@ -61,16 +71,19 @@ def make_database_tools(
     """Create the guide and history tools bound to one database connection."""
 
     @tool("get_produce_guide", args_schema=ProduceGuideArgs)
-    def get_produce_guide(stage: str, topic: str | None = None) -> dict:
-        """Look up reviewed banana-selection guidance for a ripeness stage.
+    def get_produce_guide(
+        stage: str, topic: str | None = None, produce: str = "banana"
+    ) -> dict:
+        """Look up reviewed produce-selection guidance for a ripeness stage.
 
-        Call this after assessing a banana photo to explain what the visible
+        Call this after assessing a produce photo to explain what the visible
         stage means for the buyer. Use only the returned points and cite their
         sources; if none are returned, say that no reviewed guidance is stored.
         """
-        points = find_guide_points(conn, BANANA_GUIDE_KEY, stage=stage, topic=topic)
+        guide_key = PRODUCE_GUIDE_KEYS[produce]
+        points = find_guide_points(conn, guide_key, stage=stage, topic=topic)
         result = {
-            "filters": {"stage": stage, "topic": topic},
+            "filters": {"produce": produce, "stage": stage, "topic": topic},
             "count": len(points),
             "guide": points[0].guide.model_dump() if points else None,
             "points": [
@@ -86,9 +99,8 @@ def make_database_tools(
         }
         if not points:
             result["message"] = (
-                f"No reviewed guidance is stored for stage={stage!r}"
-                + (f" and topic={topic!r}" if topic else "")
-                + "."
+                f"No reviewed guidance is stored for produce={produce!r}, "
+                f"stage={stage!r}" + (f" and topic={topic!r}" if topic else "") + "."
             )
         return result
 

@@ -22,6 +22,7 @@ from app.errors import (
     ModelUnavailableError,
 )
 from app.schemas import (
+    PRODUCE_GUIDE_KEYS,
     GuideRef,
     Inference,
     Produce,
@@ -33,8 +34,6 @@ from app.schemas import (
 from app.tools import make_database_tools
 
 logger = logging.getLogger("ripewise.inference")
-
-BANANA_GUIDE_KEY = "banana-selection"
 
 # Limits keep a forced answer short, so a looping model cannot fill its token budget.
 MAX_ITEMS = 5
@@ -130,7 +129,7 @@ def extract_json_from_text(text: str) -> dict[str, Any]:
 
 def generate_mock_scan(conn: sqlite3.Connection, duration_ms: int = 150) -> ScanCreate:
     """Produce a realistic mock banana assessment adhering to docs/API.md."""
-    latest_guide = get_latest_guide(conn, BANANA_GUIDE_KEY)
+    latest_guide = get_latest_guide(conn, PRODUCE_GUIDE_KEYS["banana"])
     guide_ref = (
         GuideRef(id=latest_guide.id, version=latest_guide.version)
         if latest_guide
