@@ -5,14 +5,14 @@ import json
 import logging
 import sqlite3
 import time
-from typing import Any
+from typing import Annotated, Any
 
 import anyio
 import httpx
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_openai import ChatOpenAI
 from openai import APIConnectionError, APITimeoutError
-from pydantic import ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.config import Settings
 from app.db import get_latest_guide
@@ -21,12 +21,51 @@ from app.errors import (
     ModelTimeoutError,
     ModelUnavailableError,
 )
-from app.schemas import GuideRef, Inference, ScanCreate
+from app.schemas import (
+    GuideRef,
+    Inference,
+    Produce,
+    Ripeness,
+    ScanCreate,
+    Status,
+    VisibleCondition,
+)
 from app.tools import make_database_tools
 
 logger = logging.getLogger("ripewise.inference")
 
 BANANA_GUIDE_KEY = "banana-selection"
+
+# Limits keep a forced answer short, so a looping model cannot fill its token budget.
+MAX_ITEMS = 5
+MAX_TEXT_LENGTH = 400
+Text = Annotated[str, Field(min_length=1, max_length=MAX_TEXT_LENGTH)]
+
+
+class ModelAssessment(BaseModel):
+    """The fields the model must return; llama.cpp turns this into a grammar."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: Status
+    produce: Produce | None
+    ripeness: Ripeness | None
+    visible_condition: VisibleCondition | None
+    observations: list[Text] = Field(min_length=1, max_length=MAX_ITEMS)
+    selection_note: Text
+    limitations: list[Text] = Field(min_length=1, max_length=MAX_ITEMS)
+
+
+# OpenAI-compatible structured output: llama.cpp only lets the model write JSON
+# that matches this schema, so wrong types (e.g. limitations as text) cannot occur.
+ASSESSMENT_RESPONSE_FORMAT = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "banana_assessment",
+        "strict": True,
+        "schema": ModelAssessment.model_json_schema(),
+    },
+}
 
 SYSTEM_PROMPT = """You are an expert produce quality and ripeness assessor for RipeWise.
 Your task is to analyze the provided produce photo and produce an accurate visual assessment.
@@ -165,6 +204,11 @@ async def execute_langchain_inference(
         ),
     ]
 
+    # The final answer is always requested with the assessment schema.
+    final_model = llm.bind(
+        tool_choice="none", response_format=ASSESSMENT_RESPONSE_FORMAT
+    )
+
     used_guide = None
     try:
         response: AIMessage = await model_with_tools.ainvoke(messages)
@@ -200,7 +244,15 @@ async def execute_langchain_inference(
                 )
 
             # Get final response with tool outputs provided
-            response = await llm.bind(tool_choice="none").ainvoke(messages)
+            response = await final_model.ainvoke(messages)
+        else:
+            # A direct answer is used when it is valid. Otherwise ask once more,
+            # this time with the schema, instead of failing straight away.
+            try:
+                return _scan_from_reply(response, None, settings, start_time)
+            except InvalidModelResponseError:
+                logger.info("Direct model answer was invalid; retrying with schema.")
+            response = await final_model.ainvoke(messages)
 
     except (APITimeoutError, httpx.TimeoutException) as exc:
         logger.warning("Model service timed out: %s", exc)
@@ -216,6 +268,16 @@ async def execute_langchain_inference(
             "Failed to receive a valid response from the model service."
         ) from exc
 
+    return _scan_from_reply(response, used_guide, settings, start_time)
+
+
+def _scan_from_reply(
+    response: AIMessage,
+    used_guide: GuideRef | None,
+    settings: Settings,
+    start_time: float,
+) -> ScanCreate:
+    """Turn the model's final answer into a scan, or raise InvalidModelResponseError."""
     raw_content = response.content if isinstance(response.content, str) else ""
     parsed_json = extract_json_from_text(raw_content)
 

@@ -17,6 +17,7 @@ from app.db import get_latest_guide, init_db, insert_guide, seed_guides
 from app.db.guides import GuideIn
 from app.dependencies import get_db
 from app.main import create_app
+from app.services.inference import ASSESSMENT_RESPONSE_FORMAT
 
 MODEL_FIELDS = {
     "status": "assessed",
@@ -42,17 +43,19 @@ class Model:
         self.messages = []
         self.tool_choices = []
         self.tool_sets = []
+        self.response_formats = []
 
     def bind_tools(self, tools, *, tool_choice=None):
         return BoundModel(self, tools, tool_choice or "auto")
 
-    def bind(self, *, tool_choice):
-        return BoundModel(self, [], tool_choice)
+    def bind(self, *, tool_choice, response_format=None):
+        return BoundModel(self, [], tool_choice, response_format)
 
-    async def invoke(self, messages, tools, tool_choice):
+    async def invoke(self, messages, tools, tool_choice, response_format):
         self.messages.append(list(messages))
         self.tool_choices.append(tool_choice)
         self.tool_sets.append(tuple(tool.name for tool in tools))
+        self.response_formats.append(response_format)
         response = self.responses.pop(0)
         if isinstance(response, Exception):
             raise response
@@ -62,13 +65,16 @@ class Model:
 
 
 class BoundModel:
-    def __init__(self, model, tools, tool_choice):
+    def __init__(self, model, tools, tool_choice, response_format=None):
         self.model = model
         self.tools = tuple(tools)
         self.tool_choice = tool_choice
+        self.response_format = response_format
 
     async def ainvoke(self, messages):
-        return await self.model.invoke(messages, self.tools, self.tool_choice)
+        return await self.model.invoke(
+            messages, self.tools, self.tool_choice, self.response_format
+        )
 
 
 @pytest.fixture
@@ -108,8 +114,10 @@ def assert_no_scan(client):
 def test_missing_model_field_is_retryable_502_and_never_saved(api, missing):
     client, _, _, models, _ = api
     payload = {k: v for k, v in MODEL_FIELDS.items() if k != missing}
-    models.append(Model([AIMessage(content=json.dumps(payload))]))
+    model = Model([AIMessage(content=json.dumps(payload))] * 2)
+    models.append(model)
     response = upload(client)
+    assert len(model.messages) == 2  # direct answer, then one schema retry
     assert response.status_code == 502
     assert response.json()["error"]["code"] == "INVALID_MODEL_RESPONSE"
     assert response.json()["error"]["retryable"] is True
@@ -131,8 +139,10 @@ def test_missing_model_field_is_retryable_502_and_never_saved(api, missing):
 )
 def test_invalid_model_output_has_safe_502_without_persistence(api, content):
     client, _, _, models, _ = api
-    models.append(Model([AIMessage(content=content)]))
+    model = Model([AIMessage(content=content)] * 2)
+    models.append(model)
     response = upload(client)
+    assert len(model.messages) == 2
     assert response.status_code == 502
     error = response.json()["error"]
     assert error["code"] == "INVALID_MODEL_RESPONSE"
@@ -226,6 +236,7 @@ def test_tool_batch_requires_final_assessment_before_persistence(
     assert model.tool_choices == ["auto", "none"]
     assert set(model.tool_sets[0]) == {"get_produce_guide", "get_scan_history"}
     assert model.tool_sets[1] == ()
+    assert model.response_formats == [None, ASSESSMENT_RESPONSE_FORMAT]
     if expected_status == 200:
         scan = response.json()
         assert scan["guide"] == {"id": guide.id, "version": guide.version}
@@ -353,3 +364,35 @@ def test_connection_failure_has_one_model_attempt_and_no_sdk_retries(api):
     assert constructors[0]["max_retries"] == 0
     assert 0 < settings.model_timeout_seconds < 90
     assert_no_scan(client)
+
+
+def test_valid_direct_answer_is_used_without_a_second_model_call(api):
+    client, _, _, models, _ = api
+    model = Model([AIMessage(content=json.dumps(MODEL_FIELDS))])
+    models.append(model)
+    response = upload(client)
+    assert response.status_code == 200
+    assert len(model.messages) == 1
+    assert model.response_formats == [None]
+
+
+def test_invalid_direct_answer_is_retried_once_with_the_answer_schema(api):
+    client, _, _, models, _ = api
+    # Sprint 1 failure: limitations written as text instead of a list.
+    broken = {**MODEL_FIELDS, "limitations": "Only the outside is visible."}
+    model = Model(
+        [
+            AIMessage(content=json.dumps(broken)),
+            AIMessage(content=json.dumps(MODEL_FIELDS)),
+        ]
+    )
+    models.append(model)
+    response = upload(client)
+    assert response.status_code == 200
+    assert response.json()["limitations"] == MODEL_FIELDS["limitations"]
+    assert response.json()["guide"] is None  # no tool was called
+    assert model.tool_choices == ["auto", "none"]
+    assert model.tool_sets[1] == ()
+    assert model.response_formats == [None, ASSESSMENT_RESPONSE_FORMAT]
+    assert model.messages[1] == model.messages[0]  # broken answer is not resent
+    assert client.get("/api/v1/scans").json()["total"] == 1
