@@ -109,3 +109,38 @@ def test_invalid_arguments_return_a_message(tools):
     too_many = call(history, {"limit": 50})
     assert too_many.status == "error"
     assert "limit" in too_many.content
+
+
+def test_history_tells_the_model_to_use_only_requested_filters(tools):
+    _, history = tools
+    assert "set only the filters the user asked for" in history.description
+    properties = convert_to_openai_tool(history)["function"]["parameters"]["properties"]
+    for name in ("ripeness", "visible_condition", "status", "days"):
+        assert "Set it only when the user" in properties[name]["description"]
+
+
+def test_history_suggests_dropping_extra_filters_when_nothing_matches(tools):
+    """Sprint 1 E-02: two filters nobody asked for hid the overripe scans."""
+    _, history = tools
+    result = history.invoke(
+        {
+            "ripeness": "overripe",
+            "visible_condition": "no_obvious_defects",
+            "status": "assessed",
+            "days": 7,
+        }
+    )
+    assert result["count"] == 0
+    assert "search again without the extra ones" in result["message"]
+
+    retry = history.invoke({"ripeness": "overripe", "days": 7})
+    assert [r["id"] for r in retry["records"]] == ["sample_02", "sample_05"]
+
+
+def test_history_single_filter_miss_has_no_retry_hint():
+    conn = init_db(":memory:")
+    _, history = make_database_tools(conn, now=lambda: NOW)
+    result = history.invoke({"ripeness": "ripe", "limit": 3})
+    conn.close()
+    assert result["count"] == 0
+    assert "search again" not in result["message"]

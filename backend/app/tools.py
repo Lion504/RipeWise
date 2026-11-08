@@ -28,21 +28,27 @@ class ProduceGuideArgs(BaseModel):
 
 class ScanHistoryArgs(BaseModel):
     ripeness: Ripeness | None = Field(
-        default=None, description="Only scans with this ripeness label."
+        default=None,
+        description="Only scans with this ripeness label. Set it only when the "
+        "user names a ripeness, e.g. 'overripe'.",
     )
     visible_condition: VisibleCondition | None = Field(
-        default=None, description="Only scans with this visible condition label."
+        default=None,
+        description="Only scans with this visible condition label. Set it only "
+        "when the user asks about damage or defects.",
     )
     status: Status | None = Field(
         default=None,
         description="Only scans with this status; 'unclear' means the photo could "
-        "not be assessed, 'unsupported' means no banana was found.",
+        "not be assessed, 'unsupported' means no banana was found. Set it only "
+        "when the user asks about unclear or unsupported scans.",
     )
     days: int | None = Field(
         default=None,
         ge=1,
         le=365,
-        description="Only scans from the last N days, e.g. 7 for 'this week'.",
+        description="Only scans from the last N days, e.g. 7 for 'this week'. "
+        "Set it only when the user names a time period.",
     )
     limit: int = Field(
         default=5, ge=1, le=MAX_HISTORY, description="Maximum number of scans."
@@ -97,9 +103,11 @@ def make_database_tools(
         """Search the user's saved banana scans, newest first.
 
         Call this when the user asks about previous scans, e.g. "show my
-        overripe bananas from this week". Every filter is optional and filters
-        combine. Report only the returned records; records marked
-        `sample: true` are demo data, not real assessments.
+        overripe bananas from this week" means ripeness='overripe' and days=7
+        and nothing else. Every filter is optional and filters combine, so
+        set only the filters the user asked for: an extra filter hides scans
+        that match the question. Report only the returned records; records
+        marked `sample: true` are demo data, not real assessments.
         """
         filters = {
             "ripeness": ripeness,
@@ -136,6 +144,12 @@ def make_database_tools(
         if not scans:
             used = ", ".join(f"{k}={v!r}" for k, v in filters.items() if v is not None)
             result["message"] = f"No saved scans match {used}."
+            narrowing = [k for k, v in filters.items() if k != "limit" and v]
+            if len(narrowing) > 1:
+                result["message"] += (
+                    " If the user did not ask for every one of these filters, "
+                    "search again without the extra ones."
+                )
         return result
 
     tools = [get_produce_guide, get_scan_history]
