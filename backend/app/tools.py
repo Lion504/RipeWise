@@ -66,9 +66,14 @@ class ScanHistoryArgs(BaseModel):
 
 
 def make_database_tools(
-    conn: sqlite3.Connection, now: Callable[[], datetime] = lambda: datetime.now(UTC)
+    conn: sqlite3.Connection | None,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> list[BaseTool]:
-    """Create the guide and history tools bound to one database connection."""
+    """Create the guide and history tools bound to one database connection.
+
+    With `conn=None` the tools can only be inspected (name, description and
+    arguments), e.g. by the MCP server before it opens the database.
+    """
 
     @tool("get_produce_guide", args_schema=ProduceGuideArgs)
     def get_produce_guide(

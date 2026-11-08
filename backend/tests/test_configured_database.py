@@ -48,7 +48,7 @@ def test_dotenv_only_relative_database_path_is_shared(
             module = importlib.util.module_from_spec(spec)
             monkeypatch.setitem(sys.modules, spec.name, module)
             spec.loader.exec_module(module)
-            assert module.get_produce_guide("banana", stage="ripe")["points"]
+            assert module.get_produce_guide(produce="banana", stage="ripe")["points"]
         assert not (project / "backend/data/ripewise.db").exists()
     finally:
         get_settings.cache_clear()

@@ -7,10 +7,13 @@ import subprocess
 import sys
 from pathlib import Path
 
+import anyio
 import pytest
+from langchain_core.utils.function_calling import convert_to_openai_tool
 
 from app.config import get_settings
-from app.db import init_db, seed_guides
+from app.db import init_db, seed_guides, seed_sample_scans
+from app.tools import make_database_tools
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "mcp_guide_server.py"
 
@@ -20,6 +23,7 @@ def mcp_module(tmp_path, monkeypatch):
     database = tmp_path / "configured.sqlite"
     conn = init_db(database)
     seed_guides(conn)
+    seed_sample_scans(conn)
     conn.close()
     # Copying also contains any legacy import-time default path within tmp_path.
     scripts = tmp_path / "scripts"
@@ -36,25 +40,56 @@ def mcp_module(tmp_path, monkeypatch):
     get_settings.cache_clear()
 
 
+def test_mcp_shares_the_same_tools_as_the_app(mcp_module):
+    shared = anyio.run(mcp_module.mcp.list_tools)
+    app_tools = make_database_tools(None)
+    assert [t.name for t in shared] == [t.name for t in app_tools]
+    for mcp_tool, app_tool in zip(shared, app_tools, strict=True):
+        app_schema = convert_to_openai_tool(app_tool)["function"]
+        assert mcp_tool.description == app_tool.description
+        assert mcp_tool.annotations.readOnlyHint is True
+        assert mcp_tool.inputSchema.get("required", []) == app_schema["parameters"].get(
+            "required", []
+        )
+        for name, expected in app_schema["parameters"]["properties"].items():
+            actual = mcp_tool.inputSchema["properties"][name]
+            for key in ("enum", "const", "anyOf", "default", "minimum", "maximum"):
+                assert actual.get(key) == expected.get(key), (name, key)
+            assert actual["description"] == expected["description"]
+
+
 def test_mcp_get_produce_guide_banana_ripe(mcp_module):
     result = mcp_module.get_produce_guide(produce="banana", stage="ripe")
-    assert result["produce"] == "banana"
-    assert result["stage"] == "ripe"
+    assert result["filters"]["produce"] == "banana"
+    assert result["filters"]["stage"] == "ripe"
+    assert result["guide"]["id"] == "banana-selection"
     assert result["points"]
     assert all(p["stage"] in {"ripe", "any"} for p in result["points"])
+    assert all(p["source_url"].startswith("https://") for p in result["points"])
 
 
 def test_mcp_get_produce_guide_banana_topic(mcp_module):
-    result = mcp_module.get_produce_guide(produce="banana", topic="storage")
-    assert result["produce"] == "banana"
-    assert result["topic"] == "storage"
+    result = mcp_module.get_produce_guide(stage="ripe", topic="storage")
+    assert result["filters"]["produce"] == "banana"
+    assert result["filters"]["topic"] == "storage"
     assert result["points"]
     assert all(point["topic"] == "storage" for point in result["points"])
 
 
-def test_mcp_get_produce_guide_unsupported(mcp_module):
-    result = mcp_module.get_produce_guide(produce="watermelon")
-    assert "Unsupported produce 'watermelon'" in result["error"]
+def test_mcp_rejects_unsupported_produce(mcp_module):
+    async def call():
+        await mcp_module.mcp.call_tool(
+            "get_produce_guide", {"produce": "watermelon", "stage": "ripe"}
+        )
+
+    with pytest.raises(Exception, match="produce"):
+        anyio.run(call)
+
+
+def test_mcp_get_scan_history_reads_saved_scans(mcp_module):
+    result = mcp_module.get_scan_history(ripeness="overripe", limit=5)
+    assert result["count"] == 3
+    assert all(r["ripeness"] == "overripe" and r["sample"] for r in result["records"])
 
 
 def test_mcp_import_and_missing_database_lookup_never_create_database(tmp_path):
@@ -72,7 +107,7 @@ spec.loader.exec_module(module)
 assert not pathlib.Path(sys.argv[2]).exists(), 'configured DB created on import'
 assert not pathlib.Path(sys.argv[3]).exists(), 'default DB created on import'
 try:
-    module.get_produce_guide('banana', stage='ripe')
+    module.get_produce_guide(produce='banana', stage='ripe')
 except sqlite3.OperationalError:
     pass
 else:

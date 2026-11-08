@@ -28,7 +28,7 @@ flowchart LR
 4. **History & Result**: The assessment is saved into SQLite history and returned as structured JSON to the phone.
 
 5. **Nutrition Facts** (`GET /api/v1/facts/banana`): Queries Fruityvice for nutrition facts and caches results in SQLite so repeated lookups are instant and offline-friendly.
-6. **MCP Tool** (`just mcp-client`): Exposes the produce guide as an open **Model Context Protocol** tool so other AI assistants (Claude, Cursor, Antigravity) can query it directly.
+6. **MCP Tools** (`just mcp-client`): `scripts/mcp_guide_server.py` shares the same read-only LangChain tools the model uses (`get_produce_guide`, `get_scan_history`) as **Model Context Protocol** tools, so other AI assistants (Claude, Cursor, Antigravity) can query them directly. Names, arguments and results come from `backend/app/tools.py`, so the app and MCP cannot drift apart.
 
 ---
 
@@ -59,7 +59,7 @@ Implemented in `backend/app/db/` using Python's standard `sqlite3` module:
 - `scans`: Stores scan metadata, observations, limitations, and inference timing. Uploaded photos are not retained in history or application storage; multipart handling may use temporary spooled files.
 - `facts_cache`: Stores validated 100 g nutrition, source attribution and fetch/expiry timestamps.
 
-API and MCP access resolve `DATABASE_PATH` from shared settings, relative to the repository root. Initialize/migrate and seed the database explicitly before use; the read-only MCP guide server opens the configured existing file only when a tool is called, without import-time database creation or migration. Stored guide v2 remains pending teammate review as described in [DATABASE.md](DATABASE.md).
+API and MCP access resolve `DATABASE_PATH` from shared settings, relative to the repository root. Initialize/migrate and seed the database explicitly before use; the read-only MCP server opens the configured existing file only when a tool is called, without import-time database creation or migration. Stored guide v2 remains pending teammate review as described in [DATABASE.md](DATABASE.md).
 
 ---
 
