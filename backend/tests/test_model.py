@@ -65,6 +65,7 @@ def test_chat_gets_the_same_tools_and_results_through_mcp(database):
         "get_scan_history",
         "list_supported_produce",
         "get_nutrition_facts",
+        "compare_scans",
     ]
 
     assert via_mcp["status"] == direct["status"] == "answered", via_mcp.get("error")

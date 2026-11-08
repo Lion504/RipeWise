@@ -253,3 +253,58 @@ def test_nutrition_tool_reports_unavailable_when_provider_fails(monkeypatch):
 
 def test_nutrition_tool_is_not_offered_during_a_scan():
     assert "get_nutrition_facts" not in SCAN_TOOL_NAMES
+
+
+@pytest.fixture
+def compare():
+    conn = init_db(":memory:")
+    seed_sample_scans(conn, now=NOW)
+    tools = {t.name: t for t in make_database_tools(conn, now=lambda: NOW)}
+    yield lambda a, b: tools["compare_scans"].invoke(
+        {"first_scan_id": a, "second_scan_id": b}
+    )
+    conn.close()
+
+
+def test_compare_scans_describes_label_differences(compare):
+    result = compare("sample_01", "sample_02")
+    assert result["found"] is True
+    assert [scan["id"] for scan in result["scans"]] == ["sample_01", "sample_02"]
+    assert all(scan["sample"] for scan in result["scans"])
+    assert result["differences"] == {
+        "ripeness": {"first": "ripe", "second": "overripe"},
+        "visible_condition": {"first": "no_obvious_defects", "second": "minor_defects"},
+    }
+    assert result["same"] == ["status", "produce"]
+    assert result["summary"] == [
+        "The second scan is 1 stage riper (ripe → overripe).",
+        "The second scan is 1 stage more visibly damaged "
+        "(no_obvious_defects → minor_defects).",
+    ]
+    reverse = compare("sample_02", "sample_01")["summary"]
+    assert reverse[0] == "The second scan is 1 stage less ripe (overripe → ripe)."
+
+
+def test_compare_scans_counts_stages_and_handles_missing_labels(compare):
+    unripe_vs_overripe = compare("sample_03", "sample_10")["summary"][0]
+    assert (
+        unripe_vs_overripe == "The second scan is 3 stages riper (unripe → overripe)."
+    )
+    unclear = compare("sample_01", "sample_06")["summary"]
+    assert unclear[0] == (
+        "Ripeness cannot be compared: the second scan has no ripeness label."
+    )
+    same = compare("sample_01", "sample_01")
+    assert same["differences"] == {}
+    assert same["summary"][0] == "Both scans have the same ripeness (ripe)."
+
+
+def test_compare_scans_reports_unknown_ids(compare):
+    result = compare("sample_01", "missing_scan")
+    assert result["found"] is False
+    assert result["missing"] == ["missing_scan"]
+    assert "get_scan_history" in result["message"]
+
+
+def test_compare_scans_is_not_offered_during_a_scan():
+    assert "compare_scans" not in SCAN_TOOL_NAMES

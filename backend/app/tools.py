@@ -4,16 +4,18 @@ import inspect
 import sqlite3
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from typing import get_args
 
 from langchain_core.tools import BaseTool, tool
 from pydantic import BaseModel, Field, ValidationError
 
-from app.db import find_guide_points, find_scans, get_latest_guide
+from app.db import find_guide_points, find_scans, get_latest_guide, get_scan
 from app.schemas import (
     PRODUCE_GUIDE_KEYS,
     GuideTopic,
     Produce,
     Ripeness,
+    Scan,
     Status,
     VisibleCondition,
 )
@@ -23,6 +25,11 @@ MAX_HISTORY = 20
 
 # The photo scan only offers the tools it needs: fewer choices, fewer mistakes.
 SCAN_TOOL_NAMES = ("get_produce_guide", "list_supported_produce")
+
+# Label orders used to describe differences: riper, and more visible damage.
+RIPENESS_ORDER = get_args(Ripeness)
+CONDITION_ORDER = get_args(VisibleCondition)
+COMPARED_FIELDS = ("status", "produce", "ripeness", "visible_condition")
 
 
 class ProduceGuideArgs(BaseModel):
@@ -43,6 +50,18 @@ class ProduceGuideArgs(BaseModel):
 class NutritionArgs(BaseModel):
     produce: Produce = Field(
         default="banana", description="Produce type, e.g. 'banana'."
+    )
+
+
+class CompareScansArgs(BaseModel):
+    first_scan_id: str = Field(
+        min_length=1,
+        max_length=64,
+        description="ID of the first saved scan, e.g. 'sample_02'. Get IDs from "
+        "get_scan_history.",
+    )
+    second_scan_id: str = Field(
+        min_length=1, max_length=64, description="ID of the second saved scan."
     )
 
 
@@ -155,18 +174,7 @@ def make_database_tools(
         result = {
             "filters": filters,
             "count": len(scans),
-            "records": [
-                {
-                    "id": scan.id,
-                    "created_at": scan.created_at,
-                    "status": scan.status,
-                    "ripeness": scan.ripeness,
-                    "visible_condition": scan.visible_condition,
-                    "selection_note": scan.selection_note,
-                    "sample": scan.inference.mode == "mock",
-                }
-                for scan in scans
-            ],
+            "records": [_scan_record(scan) for scan in scans],
         }
         if not scans:
             used = ", ".join(f"{k}={v!r}" for k, v in filters.items() if v is not None)
@@ -213,16 +221,98 @@ def make_database_tools(
         facts = await fetch_nutrition_facts(conn, produce)
         return facts.model_dump()
 
+    @tool("compare_scans", args_schema=CompareScansArgs)
+    def compare_scans(first_scan_id: str, second_scan_id: str) -> dict:
+        """Compare two saved scans by their IDs.
+
+        Call this when the user wants to compare two scanned bananas; get the
+        IDs from get_scan_history first. The comparison uses the saved labels
+        only: report the returned summary and do not add other differences.
+        Records marked `sample: true` are demo data, not real assessments.
+        """
+        ids = {"first": first_scan_id, "second": second_scan_id}
+        scans = {key: get_scan(conn, scan_id) for key, scan_id in ids.items()}
+        missing = [ids[key] for key, scan in scans.items() if scan is None]
+        if missing:
+            return {
+                "found": False,
+                "missing": missing,
+                "message": "No saved scan with ID "
+                + " or ".join(repr(scan_id) for scan_id in missing)
+                + ". Use get_scan_history to find scan IDs.",
+            }
+        first, second = scans["first"], scans["second"]
+        return {
+            "found": True,
+            "scans": [_scan_record(first), _scan_record(second)],
+            "same": [f for f in COMPARED_FIELDS if _get(first, f) == _get(second, f)],
+            "differences": {
+                f: {"first": _get(first, f), "second": _get(second, f)}
+                for f in COMPARED_FIELDS
+                if _get(first, f) != _get(second, f)
+            },
+            "summary": [
+                _compare_label(
+                    "ripeness", first, second, RIPENESS_ORDER, ("riper", "less ripe")
+                ),
+                _compare_label(
+                    "visible_condition",
+                    first,
+                    second,
+                    CONDITION_ORDER,
+                    ("more visibly damaged", "less visibly damaged"),
+                ),
+            ],
+        }
+
     tools = [
         get_produce_guide,
         get_scan_history,
         list_supported_produce,
         get_nutrition_facts,
+        compare_scans,
     ]
     for t in tools:
         t.description = inspect.cleandoc(t.description)
         t.handle_validation_error = _explain_invalid_arguments
     return tools
+
+
+def _scan_record(scan: Scan) -> dict:
+    """The fields of a saved scan that tools report."""
+    return {
+        "id": scan.id,
+        "created_at": scan.created_at,
+        "status": scan.status,
+        "ripeness": scan.ripeness,
+        "visible_condition": scan.visible_condition,
+        "selection_note": scan.selection_note,
+        "sample": scan.inference.mode == "mock",
+    }
+
+
+def _get(scan: Scan, field: str) -> str | None:
+    return getattr(scan, field)
+
+
+def _compare_label(
+    field: str, first: Scan, second: Scan, order: tuple[str, ...], words: tuple
+) -> str:
+    """One plain sentence comparing a label of two scans along its order."""
+    name = field.replace("_", " ")
+    a, b = _get(first, field), _get(second, field)
+    if a is None or b is None:
+        if a is None and b is None:
+            who = "neither scan has a"
+        else:
+            who = f"the {'first' if a is None else 'second'} scan has no"
+        return f"{name.capitalize()} cannot be compared: {who} {name} label."
+    if a == b:
+        return f"Both scans have the same {name} ({a})."
+    steps = order.index(b) - order.index(a)
+    stage = "stage" if abs(steps) == 1 else "stages"
+    direction = words[0] if steps > 0 else words[1]
+    return f"The second scan is {abs(steps)} {stage} {direction} ({a} → {b})."
 
 
 def _explain_invalid_arguments(error: ValidationError) -> str:

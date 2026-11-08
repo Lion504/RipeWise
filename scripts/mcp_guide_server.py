@@ -35,8 +35,8 @@ mcp = FastMCP(
         "Provides read-only access to RipeWise data stored in SQLite. Call "
         "get_produce_guide for reviewed selection points for a ripeness stage, "
         "get_scan_history for the user's saved scans, list_supported_produce for "
-        "the produce types RipeWise supports, and get_nutrition_facts for "
-        "reference nutrition values per 100 g."
+        "the produce types RipeWise supports, get_nutrition_facts for reference "
+        "nutrition values per 100 g, and compare_scans to compare two saved scans."
     ),
 )
 
@@ -105,6 +105,7 @@ get_produce_guide = _share("get_produce_guide")
 get_scan_history = _share("get_scan_history")
 list_supported_produce = _share("list_supported_produce")
 get_nutrition_facts = _share("get_nutrition_facts")
+compare_scans = _share("compare_scans")
 
 
 if __name__ == "__main__":

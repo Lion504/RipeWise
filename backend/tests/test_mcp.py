@@ -119,6 +119,14 @@ def test_mcp_nutrition_returns_live_values_from_a_read_only_database(
     assert result["nutrients"]["energy_kcal"] == 96.0
 
 
+def test_mcp_compare_scans_reads_saved_scans(mcp_module):
+    result = mcp_module.compare_scans(
+        first_scan_id="sample_01", second_scan_id="sample_02"
+    )
+    assert result["found"] is True
+    assert result["differences"]["ripeness"] == {"first": "ripe", "second": "overripe"}
+
+
 def test_mcp_import_and_missing_database_lookup_never_create_database(tmp_path):
     scripts = tmp_path / "scripts"
     scripts.mkdir()
