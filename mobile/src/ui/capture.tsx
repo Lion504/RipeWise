@@ -15,6 +15,7 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import { useFocusEffect, useIsFocused } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAppController } from "../controller";
+import { savePhoto } from "../photoStore";
 import { type Photo } from "../types";
 import {
   Badge,
@@ -342,6 +343,9 @@ export function ReviewScreen({
         route.params.photo,
         request.signal,
       );
+      // Keep a local copy for history. A failed save never changes the result.
+      if (!route.params.sample && route.params.photo.uri.startsWith("file://"))
+        void savePhoto(scan.id, route.params.photo.uri).catch(() => undefined);
       if (!request.signal.aborted)
         navigation.replace("Result", {
           scan,
@@ -418,7 +422,7 @@ export function ReviewScreen({
         Retake
       </Button>
       <Text style={[styles.secondary, { textAlign: "center" }]}>
-        Photos aren’t kept in scan history.
+        Photos stay on this phone with your scan history.
       </Text>
     </Screen>
   );

@@ -424,8 +424,9 @@ export function HelpScreen({
       <Card soft>
         <Text style={styles.heading}>Where your photo goes</Text>
         <Text style={styles.body}>
-          In API mode, the phone sends the photo to your laptop. History keeps
-          the assessment without retaining the uploaded photo.
+          In API mode, the phone sends the photo to your laptop. The laptop
+          keeps the assessment without retaining the uploaded photo. The phone
+          keeps its own copy for your history until you delete the scan.
         </Text>
         <Text style={styles.body}>
           Preview mode produces sample assessments without analysing the photo.
