@@ -71,7 +71,7 @@ async def get_nutrition_facts(
 ) -> NutritionFactsResponse:
     """Retrieve nutrition facts using cache-aside strategy with 4 availability states.
 
-    1. live: Provider lookup succeeded and cached.
+    1. live: Provider lookup succeeded and cached (if the database is writable).
     2. cached: Stored cache entry has not expired.
     3. stale: Provider lookup failed; returned expired cache data.
     4. unavailable: Provider lookup failed; no cache data exists.
@@ -132,7 +132,12 @@ async def get_nutrition_facts(
             fetched_at=fetched_at,
             expires_at=expires_at,
         )
-        upsert_cached_facts(conn, new_entry)
+        try:
+            upsert_cached_facts(conn, new_entry)
+        except sqlite3.Error as exc:
+            # A read-only database (e.g. the MCP server) cannot store the copy;
+            # the provider answered, so the live values are still returned.
+            logger.warning("Could not cache nutrition facts for %s: %s", produce, exc)
 
         return NutritionFactsResponse(
             produce="banana",

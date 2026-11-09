@@ -1,7 +1,7 @@
 """MCP client demonstrating tool discovery and invocation via the produce guide server.
 
 Launches the guide MCP server as a subprocess over stdio transport, discovers its
-tools, calls get_produce_guide, and prints the structured result.
+tools, calls get_produce_guide and get_scan_history, and prints the results.
 
 Usage:
     uv run --locked python scripts/mcp_client_demo.py
@@ -54,27 +54,35 @@ async def main() -> None:
             # MCP returns content as a list of TextContent objects
             raw = result.content[0].text if result.content else "{}"
             payload = json.loads(raw)
+            guide = payload.get("guide") or {}
 
             print("\n── Guide result ─────────────────────────────────────────────")
-            print(f"  Produce : {payload.get('produce')}")
-            print(f"  Stage   : {payload.get('stage')}")
-            print(f"  Topic   : {payload.get('topic')}")
+            print(f"  Filters : {payload.get('filters')}")
+            print(f"  Guide   : {guide.get('id')} v{guide.get('version')}")
             print("  Points:")
             for point in payload.get("points", []):
-                text = (
-                    point.get("text", point) if isinstance(point, dict) else str(point)
-                )
-                print(f"    • {text}")
+                print(f"    • {point['text']} ({point['source_title']})")
+
+            # ── Call get_scan_history ─────────────────────────────────────────
+            print("\nCalling get_scan_history(ripeness='overripe', limit=3) …")
+            history = await session.call_tool(
+                "get_scan_history", {"ripeness": "overripe", "limit": 3}
+            )
+            scans = json.loads(history.content[0].text if history.content else "{}")
+            print(f"  Found {scans.get('count', 0)} scan(s)")
+            for record in scans.get("records", []):
+                sample = " (sample)" if record["sample"] else ""
+                print(f"    • {record['id']}: {record['ripeness']}{sample}")
 
             # ── Call with an unsupported produce type ─────────────────────────
             print("\nCalling get_produce_guide(produce='dragonfruit') …")
             err_result = await session.call_tool(
                 "get_produce_guide",
-                {"produce": "dragonfruit"},
+                {"produce": "dragonfruit", "stage": "ripe"},
             )
-            err_raw = err_result.content[0].text if err_result.content else "{}"
-            err_payload = json.loads(err_raw)
-            print(f"  Error response: {err_payload.get('error')}")
+            err_text = err_result.content[0].text if err_result.content else ""
+            print(f"  Rejected: {err_result.isError}")
+            print(f"  Error response: {err_text.splitlines()[0] if err_text else ''}")
 
     print("\nMCP client demo complete.")
 

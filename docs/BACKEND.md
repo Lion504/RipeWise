@@ -23,12 +23,12 @@ flowchart LR
 1. **Upload**: You take a photo of a banana in the mobile app. The app uploads it to `POST /api/v1/scans`.
 2. **Validation**: The backend checks JPEG/PNG format, a 10 MiB byte limit and a 20-million-pixel bound, then verifies that the raster fully decodes. The decoded format determines the MIME sent to the model.
 3. **Assessment & Tool Calling**:
-   - In **Model Mode** (`MODEL_MODE=model`): The LangChain adapter supports one tool-call batch and one final model turn. The final turn omits tool definitions and explicitly sets `tool_choice="none"`; returned content must still pass strict JSON/schema validation. The prompt asks for `get_produce_guide`; a scan references only the guide actually returned by a successful lookup. No lookup means a null guide reference. Inference has one aggregate deadline, default 75 seconds, with automatic client retries disabled. This does not include upload time or guarantee total HTTP duration below the phone's 90-second deadline.
+   - In **Model Mode** (`MODEL_MODE=model`): The LangChain adapter supports one tool-call batch and one final model turn. The final turn omits tool definitions, explicitly sets `tool_choice="none"` and sends the assessment JSON schema as `response_format`, so llama.cpp can only produce JSON in that shape (at most five observations or limitations, 400 characters each). A direct answer without tool calls is used when valid; otherwise the model is asked once more with the schema. Returned content must still pass strict JSON/schema validation. The prompt asks for `get_produce_guide`; a scan references only the guide actually returned by a successful lookup. No lookup means a null guide reference. Inference has one aggregate deadline, default 75 seconds, with automatic client retries disabled. This does not include upload time or guarantee total HTTP duration below the phone's 90-second deadline.
    - In **Mock Mode** (`MODEL_MODE=mock`): The backend returns sample visible-appearance data marked `inference.mode=mock`, without model analysis.
 4. **History & Result**: The assessment is saved into SQLite history and returned as structured JSON to the phone.
 
 5. **Nutrition Facts** (`GET /api/v1/facts/banana`): Queries Fruityvice for nutrition facts and caches results in SQLite so repeated lookups are instant and offline-friendly.
-6. **MCP Tool** (`just mcp-client`): Exposes the produce guide as an open **Model Context Protocol** tool so other AI assistants (Claude, Cursor, Antigravity) can query it directly.
+6. **MCP Tools** (`just mcp-client`): `scripts/mcp_guide_server.py` shares every read-only LangChain tool from `backend/app/tools.py` (see [DATABASE.md](DATABASE.md#model-tools)) as **Model Context Protocol** tools, so other AI assistants (Claude, Cursor, Antigravity) can query them directly. Names, arguments and results come from `backend/app/tools.py`, so the app and MCP cannot drift apart. The text assistant (`backend/app/model.py --mcp`) uses `langchain-mcp-adapters` to load these MCP tools into LangChain; its trace records `"tools_via": "mcp"`. The photo scan keeps using the tools directly.
 
 ---
 
@@ -59,7 +59,7 @@ Implemented in `backend/app/db/` using Python's standard `sqlite3` module:
 - `scans`: Stores scan metadata, observations, limitations, and inference timing. Uploaded photos are not retained in history or application storage; multipart handling may use temporary spooled files.
 - `facts_cache`: Stores validated 100 g nutrition, source attribution and fetch/expiry timestamps.
 
-API and MCP access resolve `DATABASE_PATH` from shared settings, relative to the repository root. Initialize/migrate and seed the database explicitly before use; the read-only MCP guide server opens the configured existing file only when a tool is called, without import-time database creation or migration. Stored guide v2 remains pending teammate review as described in [DATABASE.md](DATABASE.md).
+API and MCP access resolve `DATABASE_PATH` from shared settings, relative to the repository root. Initialize/migrate and seed the database explicitly before use; the read-only MCP server opens the configured existing file only when a tool is called, without import-time database creation or migration. Stored guide v2 remains pending teammate review as described in [DATABASE.md](DATABASE.md).
 
 ---
 
@@ -81,6 +81,13 @@ just test-backend
 
 # Run the MCP client demo
 just mcp-client
+
+# Ask the text assistant (needs llama-server); --mcp loads the same tools
+# through the MCP server instead of importing them (LangChain as MCP client)
+cd backend
+uv run python -m app.model "How should I store a ripe banana?"
+uv run python -m app.model "How should I store a ripe banana?" --mcp
+cd ..
 
 # Check formatting and linting (Python + mobile)
 just format-check

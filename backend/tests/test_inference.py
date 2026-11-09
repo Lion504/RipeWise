@@ -20,7 +20,10 @@ from app.errors import (
     ModelUnavailableError,
 )
 from app.main import create_app
+from app.schemas import CONDITION_LABELS, RIPENESS_LABELS, STATUSES
 from app.services.inference import (
+    ASSESSMENT_RESPONSE_FORMAT,
+    MAX_ITEMS,
     execute_langchain_inference,
     extract_json_from_text,
     generate_mock_scan,
@@ -52,7 +55,7 @@ class MockLLM:
     def bind_tools(self, tools: list[Any], *, tool_choice=None):
         return MockBinding(self, tools, tool_choice or "auto")
 
-    def bind(self, *, tool_choice):
+    def bind(self, *, tool_choice, response_format=None):
         return MockBinding(self, [], tool_choice)
 
     async def ainvoke(self, messages: list[Any]) -> AIMessage:
@@ -95,6 +98,21 @@ Hope this helps!"""
 def test_extract_json_from_text_invalid():
     with pytest.raises(InvalidModelResponseError):
         extract_json_from_text("This is not JSON at all.")
+
+
+def test_answer_schema_matches_the_label_vocabulary():
+    schema = ASSESSMENT_RESPONSE_FORMAT["json_schema"]["schema"]
+    props = schema["properties"]
+    assert ASSESSMENT_RESPONSE_FORMAT["type"] == "json_schema"
+    assert schema["additionalProperties"] is False
+    assert set(schema["required"]) == set(props)
+    assert set(props["status"]["enum"]) == STATUSES
+    assert set(props["ripeness"]["anyOf"][0]["enum"]) == RIPENESS_LABELS
+    assert set(props["visible_condition"]["anyOf"][0]["enum"]) == CONDITION_LABELS
+    for field in ("observations", "limitations"):
+        assert props[field]["type"] == "array"
+        assert props[field]["minItems"] == 1
+        assert props[field]["maxItems"] == MAX_ITEMS
 
 
 def test_generate_mock_scan(db_conn: sqlite3.Connection):

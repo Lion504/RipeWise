@@ -14,6 +14,9 @@ InferenceMode = Literal["model", "mock"]
 GuideStage = Literal["unripe", "turning", "ripe", "overripe", "any"]
 GuideTopic = Literal["appearance", "storage", "uses", "defects"]
 
+# The one list of supported produce: each maps to the key of its stored guide.
+PRODUCE_GUIDE_KEYS: dict[str, str] = {p: f"{p}-selection" for p in get_args(Produce)}
+
 STATUSES = frozenset(get_args(Status))
 RIPENESS_LABELS = frozenset(get_args(Ripeness))
 CONDITION_LABELS = frozenset(get_args(VisibleCondition))
