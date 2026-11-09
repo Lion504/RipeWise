@@ -34,7 +34,7 @@ from app.schemas import (
     VisibleCondition,
 )
 from app.services.images import validate_image
-from app.services.inference import SYSTEM_PROMPT, run_inference
+from app.services.inference import SYSTEM_PROMPT, ModelAssessment, run_inference
 from app.tools import make_database_tools
 
 
@@ -51,6 +51,56 @@ freshness percentages, consumption-time recommendations or buy decisions.
 """
     + SYSTEM_PROMPT[SYSTEM_PROMPT.index("4. Output Format:") :]
 )
+
+
+def _status_consistent_format():
+    """Simple-mode schema: each status allows only the labels it can carry.
+
+    The app's schema lets a model answer status "unsupported" with a ripeness, or
+    produce "banana" with status "unsupported"; ScanCreate rejects both. Field sets,
+    value sets and length limits are taken from ModelAssessment.
+    """
+    props = ModelAssessment.model_json_schema()["properties"]
+    shared = {k: props[k] for k in ("observations", "selection_note", "limitations")}
+    null = {"type": "null"}
+
+    def branch(status, produce, ripeness, condition):
+        return {
+            "type": "object",
+            "properties": {
+                "status": {"const": status, "type": "string"},
+                "produce": produce,
+                "ripeness": ripeness,
+                "visible_condition": condition,
+                **shared,
+            },
+            "required": ["status", "produce", "ripeness", "visible_condition", *shared],
+            "additionalProperties": False,
+        }
+
+    banana = props["produce"]["anyOf"][0]
+    return {
+        "type": "json_schema",
+        "json_schema": {
+            "name": "banana_assessment_strict",
+            "strict": True,
+            "schema": {
+                "anyOf": [
+                    branch(
+                        "assessed",
+                        banana,
+                        props["ripeness"]["anyOf"][0],
+                        props["visible_condition"]["anyOf"][0],
+                    ),
+                    branch("unclear", {"anyOf": [banana, null]}, null, null),
+                    branch("unsupported", null, null, null),
+                ]
+            },
+        },
+    }
+
+
+SIMPLE_RESPONSE_FORMAT = _status_consistent_format()
 
 
 def effective_prompt(variant, label_rubric=False):
@@ -128,8 +178,9 @@ class ExperimentModel:
       the original answer is returned unchanged for parsing.
     current: app as on main. Bind kwargs (tool_choice and schema) go to the final
       turn and to the single retry.
-    simple: simple prompt, first turn without tools. Final and retry turns keep
-      main's bind kwargs.
+    simple: simple prompt and status-consistent strict schema. First turn has no
+      tools and no tool_choice. Final and retry turns keep main's bind kwargs
+      except response_format, which is the strict schema.
     """
 
     def __init__(self, llm, variant, label_rubric=False):
@@ -159,7 +210,9 @@ class ExperimentModel:
         """First turn. Tools are bound except in simple mode."""
         messages = self.prompted(messages)
         if self.variant == "simple":
-            return await self.llm.ainvoke(messages)
+            return await self.llm.bind(response_format=SIMPLE_RESPONSE_FORMAT).ainvoke(
+                messages
+            )
         response = await self.bound.ainvoke(messages)
         # Kept so baseline can hand back an invalid direct answer unchanged.
         self.first_response = response
@@ -174,6 +227,8 @@ class ExperimentModel:
                 # the original answer goes to parsing without another request.
                 return self.first_response
             return await self.llm.bind(tool_choice="none").ainvoke(messages)
+        if self.variant == "simple":
+            kwargs = {**kwargs, "response_format": SIMPLE_RESPONSE_FORMAT}
         return await self.llm.bind(**kwargs).ainvoke(messages)
 
 

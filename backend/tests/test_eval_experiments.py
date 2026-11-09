@@ -12,6 +12,8 @@ from PIL import Image
 
 from app import eval_experiments as ev
 from app.errors import UnsupportedImageFormatError
+from app.schemas import ScanCreate
+from app.services.inference import ASSESSMENT_RESPONSE_FORMAT
 
 
 def assessment(**changes):
@@ -175,6 +177,10 @@ def test_request_modes(experiment, variant, with_tool, count, thinking):
         assert requests[-1]["response_format"]["json_schema"]["strict"] is True
     if variant == "simple":
         assert record["retrieved_guide"]["guide"] == record["scan"]["guide"]
+        assert requests[0]["response_format"]["json_schema"]["name"] == (
+            "banana_assessment_strict"
+        )
+        assert "tool_choice" not in requests[0]
     assert record["completions"][-1]["response"]["usage"]["total_tokens"] == 12
     assert (
         "reasoning_content"
@@ -260,8 +266,127 @@ def test_simple_sends_no_tools_and_uses_simple_prompt_on_retry(experiment):
     assert all("tools" not in r for r in requests)
     assert requests[0]["messages"][0]["content"] == simple
     assert requests[1]["messages"][0]["content"] == simple
+    assert requests[1]["tool_choice"] == "none"
     assert requests[1]["response_format"]["json_schema"]["strict"] is True
+    assert requests[1]["response_format"]["json_schema"]["name"] == (
+        "banana_assessment_strict"
+    )
     assert record["scan"]["ripeness"] == "ripe"
+
+
+KEYWORDS = {
+    "anyOf",
+    "const",
+    "enum",
+    "type",
+    "properties",
+    "required",
+    "additionalProperties",
+    "items",
+    "minItems",
+    "maxItems",
+    "minLength",
+    "maxLength",
+    "title",
+    "description",
+}
+
+
+def accepts(schema, value):
+    """Small JSON Schema check for the keywords the assessment schemas use.
+
+    Any other keyword fails loudly, so an unchecked constraint cannot pass silently.
+    """
+    unknown = set(schema) - KEYWORDS
+    assert not unknown, unknown
+    if "anyOf" in schema and not any(accepts(s, value) for s in schema["anyOf"]):
+        return False
+    if "const" in schema and value != schema["const"]:
+        return False
+    if "enum" in schema and value not in schema["enum"]:
+        return False
+    kinds = {
+        "null": value is None,
+        "string": isinstance(value, str),
+        "object": isinstance(value, dict),
+        "array": isinstance(value, list),
+    }
+    if "type" in schema and not kinds[schema["type"]]:
+        return False
+    if isinstance(value, str):
+        if len(value) < schema.get("minLength", 0):
+            return False
+        if len(value) > schema.get("maxLength", len(value)):
+            return False
+    if isinstance(value, list):
+        if len(value) < schema.get("minItems", 0):
+            return False
+        if len(value) > schema.get("maxItems", len(value)):
+            return False
+        if "items" in schema and not all(accepts(schema["items"], v) for v in value):
+            return False
+    if isinstance(value, dict):
+        props = schema.get("properties", {})
+        if any(key not in value for key in schema.get("required", [])):
+            return False
+        if schema.get("additionalProperties") is False and set(value) - set(props):
+            return False
+        for key, sub in props.items():
+            if key in value and not accepts(sub, value[key]):
+                return False
+    return True
+
+
+def assessment_object(status, produce, ripeness, condition):
+    return {
+        "status": status,
+        "produce": produce,
+        "ripeness": ripeness,
+        "visible_condition": condition,
+        "observations": ["Yellow peel"],
+        "selection_note": "Yellow peel suggests ripe",
+        "limitations": ["Internal quality unknown"],
+    }
+
+
+STRICT_SCHEMA = ev.SIMPLE_RESPONSE_FORMAT["json_schema"]["schema"]
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        assessment_object("assessed", "banana", "ripe", "minor_defects"),
+        assessment_object("unclear", "banana", None, None),
+        assessment_object("unclear", None, None, None),
+        assessment_object("unsupported", None, None, None),
+    ],
+)
+def test_strict_branches_are_accepted_and_pass_scan_rules(value):
+    assert accepts(STRICT_SCHEMA, value)
+    scan = {
+        **value,
+        "guide": None,
+        "inference": {"mode": "model", "model": "test", "duration_ms": 1},
+    }
+    ScanCreate.model_validate(scan)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        assessment_object("unsupported", None, "unripe", None),
+        assessment_object("unsupported", "banana", None, None),
+        assessment_object("assessed", "banana", "null", "minor_defects"),
+        assessment_object("assessed", "banana", "ripe", None),
+    ],
+)
+def test_contradictory_answers_fail_strict_schema(value):
+    assert not accepts(STRICT_SCHEMA, value)
+
+
+def test_app_schema_admits_the_contradiction_the_strict_schema_removes():
+    value = assessment_object("unsupported", None, "unripe", None)
+    assert accepts(ASSESSMENT_RESPONSE_FORMAT["json_schema"]["schema"], value)
 
 
 @pytest.mark.parametrize(
