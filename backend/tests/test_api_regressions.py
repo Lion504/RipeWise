@@ -8,7 +8,7 @@ import anyio
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.messages import AIMessage
 from openai import APIConnectionError
 from PIL import Image
 
@@ -17,7 +17,7 @@ from app.db import get_latest_guide, init_db, insert_guide, seed_guides
 from app.db.guides import GuideIn
 from app.dependencies import get_db
 from app.main import create_app
-from app.services.inference import ASSESSMENT_RESPONSE_FORMAT
+from app.services.inference import SCAN_RESPONSE_FORMAT
 
 MODEL_FIELDS = {
     "status": "assessed",
@@ -41,20 +41,15 @@ class Model:
     def __init__(self, responses):
         self.responses = list(responses)
         self.messages = []
-        self.tool_choices = []
-        self.tool_sets = []
         self.response_formats = []
+        self.bind_kwargs = []
 
-    def bind_tools(self, tools, *, tool_choice=None):
-        return BoundModel(self, tools, tool_choice or "auto")
+    def bind(self, **kwargs):
+        self.bind_kwargs.append(kwargs)
+        return BoundModel(self, kwargs.get("response_format"))
 
-    def bind(self, *, tool_choice, response_format=None):
-        return BoundModel(self, [], tool_choice, response_format)
-
-    async def invoke(self, messages, tools, tool_choice, response_format):
+    async def invoke(self, messages, response_format):
         self.messages.append(list(messages))
-        self.tool_choices.append(tool_choice)
-        self.tool_sets.append(tuple(tool.name for tool in tools))
         self.response_formats.append(response_format)
         response = self.responses.pop(0)
         if isinstance(response, Exception):
@@ -65,16 +60,12 @@ class Model:
 
 
 class BoundModel:
-    def __init__(self, model, tools, tool_choice, response_format=None):
+    def __init__(self, model, response_format):
         self.model = model
-        self.tools = tuple(tools)
-        self.tool_choice = tool_choice
         self.response_format = response_format
 
     async def ainvoke(self, messages):
-        return await self.model.invoke(
-            messages, self.tools, self.tool_choice, self.response_format
-        )
+        return await self.model.invoke(messages, self.response_format)
 
 
 @pytest.fixture
@@ -169,7 +160,8 @@ def test_truncated_jpeg_is_rejected_before_model_or_save(api):
 
 
 def test_decoded_png_reaches_model_as_png_despite_declared_jpeg(api):
-    client, _, _, models, _ = api
+    client, conn, _, models, _ = api
+    latest = get_latest_guide(conn, "banana-selection")
     model = Model([AIMessage(content=json.dumps(MODEL_FIELDS))])
     models.append(model)
     png = image_bytes("PNG")
@@ -180,18 +172,9 @@ def test_decoded_png_reaches_model_as_png_despite_declared_jpeg(api):
     prefix, encoded = url.split(",", 1)
     assert prefix == "data:image/png;base64"
     assert base64.b64decode(encoded) == png
-    assert response.json()["guide"] is None
+    assert response.json()["guide"] == {"id": latest.id, "version": latest.version}
     assert (
         client.get(f"/api/v1/scans/{response.json()['id']}").json() == response.json()
-    )
-
-
-def tool_request(stage="ripe"):
-    return AIMessage(
-        content="",
-        tool_calls=[
-            {"name": "get_produce_guide", "args": {"stage": stage}, "id": "guide1"}
-        ],
     )
 
 
@@ -205,38 +188,17 @@ def tool_request(stage="ripe"):
             502,
         ),
     ],
-    ids=["valid_final", "malformed_final", "missing_final_limitations"],
+    ids=["valid_answer", "malformed_answer", "missing_limitations"],
 )
-def test_tool_batch_requires_final_assessment_before_persistence(
-    api, final_content, expected_status
-):
+def test_answer_is_validated_before_persistence(api, final_content, expected_status):
     client, conn, _, models, _ = api
     guide = get_latest_guide(conn, "banana-selection")
-
-    async def final(messages):
-        if model.tool_choices[-1] != "none" or model.tool_sets[-1]:
-            # The local template can emit tool syntax as ordinary text when
-            # schemas remain, even when the request says tool_choice="none".
-            return AIMessage(
-                content="<tool_call><function=get_scan_history></function></tool_call>"
-            )
-        evidence = [m for m in messages if isinstance(m, ToolMessage)]
-        assert len(evidence) == 1
-        assert json.loads(evidence[0].content)["guide"] == {
-            "id": guide.id,
-            "version": guide.version,
-        }
-        return AIMessage(content=final_content)
-
-    model = Model([tool_request(), final])
+    model = Model([AIMessage(content=final_content)] * 2)
     models.append(model)
     response = upload(client)
     assert response.status_code == expected_status
-    assert len(model.messages) == 2
-    assert model.tool_choices == ["auto", "none"]
-    assert set(model.tool_sets[0]) == {"get_produce_guide", "list_supported_produce"}
-    assert model.tool_sets[1] == ()
-    assert model.response_formats == [None, ASSESSMENT_RESPONSE_FORMAT]
+    assert len(model.messages) == (1 if expected_status == 200 else 2)
+    assert model.response_formats == [SCAN_RESPONSE_FORMAT] * len(model.messages)
     if expected_status == 200:
         scan = response.json()
         assert scan["guide"] == {"id": guide.id, "version": guide.version}
@@ -249,20 +211,17 @@ def test_tool_batch_requires_final_assessment_before_persistence(
         assert_no_scan(client)
 
 
-def test_scan_retains_actual_tool_guide_when_latest_changes_before_final_reply(api):
+def test_guide_reflects_the_stored_version_when_the_answer_is_validated(api):
     client, conn, _, models, _ = api
-    used = get_latest_guide(conn, "banana-selection")
 
-    async def final(messages):
-        evidence = [m for m in messages if isinstance(m, ToolMessage)]
-        assert json.loads(evidence[0].content)["guide"]["version"] == used.version
+    async def answer(messages):
         insert_guide(
             conn,
             GuideIn(
                 guide_key="banana-selection",
                 version="3",
                 produce="banana",
-                title="Newer guide after tool response",
+                title="Newer guide during the model call",
                 sources=[
                     {
                         "ref": "s",
@@ -283,10 +242,10 @@ def test_scan_retains_actual_tool_guide_when_latest_changes_before_final_reply(a
         )
         return AIMessage(content=json.dumps(MODEL_FIELDS))
 
-    models.append(Model([tool_request(), final]))
+    models.append(Model([answer]))
     response = upload(client)
     assert response.status_code == 200
-    assert response.json()["guide"] == {"id": used.id, "version": used.version}
+    assert response.json()["guide"]["version"] == "3"
     assert client.get("/api/v1/guides/banana").json()["version"] == "3"
     assert (
         client.get(f"/api/v1/scans/{response.json()['id']}").json()["guide"]
@@ -295,33 +254,39 @@ def test_scan_retains_actual_tool_guide_when_latest_changes_before_final_reply(a
 
 
 @pytest.mark.parametrize(
-    "status,produce,stage,expected_guide",
+    "status,produce,ripeness,expected_guide",
     [
-        ("assessed", "banana", "not-a-stage", False),
-        ("unclear", "banana", "ripe", True),
-        ("unclear", None, "ripe", False),
-        ("unsupported", None, "ripe", False),
+        ("assessed", "banana", "ripe", True),
+        ("assessed", "banana", "unripe", True),
+        ("unclear", "banana", None, False),
+        ("unclear", None, None, False),
+        ("unsupported", None, None, False),
     ],
 )
-def test_tool_provenance_obeys_final_recognition_and_actual_success(
-    api, status, produce, stage, expected_guide
+def test_guide_follows_the_validated_assessment(
+    api, status, produce, ripeness, expected_guide
 ):
     client, _, _, models, _ = api
-    payload = {**MODEL_FIELDS, "status": status, "produce": produce}
+    payload = {
+        **MODEL_FIELDS,
+        "status": status,
+        "produce": produce,
+        "ripeness": ripeness,
+    }
     if status != "assessed":
         payload.update(ripeness=None, visible_condition=None)
-    models.append(Model([tool_request(stage), AIMessage(content=json.dumps(payload))]))
+    models.append(Model([AIMessage(content=json.dumps(payload))]))
     response = upload(client)
     assert response.status_code == 200
     assert (response.json()["guide"] is not None) is expected_guide
     assert client.get(f"/api/v1/scans/{response.json()['id']}").status_code == 200
 
 
-def test_empty_guide_tool_result_does_not_claim_a_used_reference(api):
+def test_assessed_answer_without_stored_points_has_no_guide(api):
     client, conn, _, models, _ = api
     conn.execute("DELETE FROM guide_points")
     conn.commit()
-    models.append(Model([tool_request(), AIMessage(content=json.dumps(MODEL_FIELDS))]))
+    models.append(Model([AIMessage(content=json.dumps(MODEL_FIELDS))]))
     response = upload(client)
     assert response.status_code == 200
     assert response.json()["guide"] is None
@@ -334,10 +299,9 @@ def test_overall_deadline_covers_both_model_turns_and_does_not_save(api):
 
     async def first(messages):
         await anyio.sleep(0.08)
-        return tool_request()
+        return AIMessage(content=PRIVATE + " is not JSON")
 
     async def second(messages):
-        assert any(isinstance(m, ToolMessage) for m in messages)
         await anyio.sleep(0.08)
         return AIMessage(content=json.dumps(MODEL_FIELDS))
 
@@ -373,11 +337,17 @@ def test_valid_direct_answer_is_used_without_a_second_model_call(api):
     response = upload(client)
     assert response.status_code == 200
     assert len(model.messages) == 1
-    assert model.response_formats == [None]
+    # The phone sends expected_produce=banana; the model must still get the plain prompt.
+    human = model.messages[0][1]
+    assert human.content[0]["text"] == "Assess this banana produce photo."
+    assert "hint" not in json.dumps(human.content)
+    assert model.bind_kwargs == [{"response_format": SCAN_RESPONSE_FORMAT}]
+    assert model.response_formats == [SCAN_RESPONSE_FORMAT]
 
 
 def test_invalid_direct_answer_is_retried_once_with_the_answer_schema(api):
-    client, _, _, models, _ = api
+    client, conn, _, models, _ = api
+    latest = get_latest_guide(conn, "banana-selection")
     # Sprint 1 failure: limitations written as text instead of a list.
     broken = {**MODEL_FIELDS, "limitations": "Only the outside is visible."}
     model = Model(
@@ -390,9 +360,7 @@ def test_invalid_direct_answer_is_retried_once_with_the_answer_schema(api):
     response = upload(client)
     assert response.status_code == 200
     assert response.json()["limitations"] == MODEL_FIELDS["limitations"]
-    assert response.json()["guide"] is None  # no tool was called
-    assert model.tool_choices == ["auto", "none"]
-    assert model.tool_sets[1] == ()
-    assert model.response_formats == [None, ASSESSMENT_RESPONSE_FORMAT]
+    assert response.json()["guide"] == {"id": latest.id, "version": latest.version}
+    assert model.response_formats == [SCAN_RESPONSE_FORMAT, SCAN_RESPONSE_FORMAT]
     assert model.messages[1] == model.messages[0]  # broken answer is not resent
     assert client.get("/api/v1/scans").json()["total"] == 1

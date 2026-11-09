@@ -2,19 +2,25 @@
 
 import argparse
 import asyncio
+import base64
 import hashlib
 import json
+import logging
 import math
+import sqlite3
 import statistics
 import subprocess
 import time
 import uuid
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
+import anyio
 import httpx
-from langchain_core.messages import SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_openai import ChatOpenAI
+from openai import APIConnectionError, APITimeoutError
 from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 
 from app.config import Settings
@@ -22,20 +28,32 @@ from app.db import init_db, seed_guides
 from app.errors import (
     AppException,
     ImageTooLargeError,
+    InvalidModelResponseError,
     InvalidRequestError,
+    ModelTimeoutError,
+    ModelUnavailableError,
     UnsupportedImageFormatError,
 )
 from app.schemas import (
     CONDITION_LABELS,
     RIPENESS_LABELS,
+    GuideRef,
+    Inference,
     Ripeness,
     ScanCreate,
     Status,
     VisibleCondition,
 )
 from app.services.images import validate_image
-from app.services.inference import SYSTEM_PROMPT, ModelAssessment, run_inference
-from app.tools import make_database_tools
+from app.services.inference import (
+    ASSESSMENT_RESPONSE_FORMAT,
+    SCAN_PROMPT,
+    SCAN_RESPONSE_FORMAT,
+    SYSTEM_PROMPT,
+    execute_langchain_inference,
+    extract_json_from_text,
+)
+from app.tools import SCAN_TOOL_NAMES, make_database_tools
 
 
 class UsageError(ValueError):
@@ -43,72 +61,9 @@ class UsageError(ValueError):
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SIMPLE_PROMPT = (
-    SYSTEM_PROMPT[: SYSTEM_PROMPT.index("3. Tool Usage:")]
-    + """3. Describe visible appearance only. Spotting alone does not establish decay.
-A photo cannot establish internal quality. Do not give food safety verdicts,
-freshness percentages, consumption-time recommendations or buy decisions.
-"""
-    + SYSTEM_PROMPT[SYSTEM_PROMPT.index("4. Output Format:") :]
-)
-
-
-LABEL_FIELDS = frozenset({"status", "produce", "ripeness", "visible_condition"})
-
-
-def _status_consistent_format():
-    """Simple-mode schema: each status allows only the labels it can carry.
-
-    The app's schema lets a model answer status "unsupported" with a ripeness, or
-    produce "banana" with status "unsupported"; ScanCreate rejects both. Field sets,
-    value sets and length limits are taken from ModelAssessment.
-    """
-    props = ModelAssessment.model_json_schema()["properties"]
-    # No `pattern` keywords: the local llama.cpp server ignores \s/\S, and with
-    # literal-character patterns it stopped enforcing the schema on long answers.
-    # Blank text is rejected after parsing instead, and the simple variant retries once.
-    shared = {
-        name: schema for name, schema in props.items() if name not in LABEL_FIELDS
-    }
-    null = {"type": "null"}
-
-    def branch(status, produce, ripeness, condition):
-        return {
-            "type": "object",
-            "properties": {
-                "status": {"const": status, "type": "string"},
-                "produce": produce,
-                "ripeness": ripeness,
-                "visible_condition": condition,
-                **shared,
-            },
-            "required": ["status", "produce", "ripeness", "visible_condition", *shared],
-            "additionalProperties": False,
-        }
-
-    banana = props["produce"]["anyOf"][0]
-    return {
-        "type": "json_schema",
-        "json_schema": {
-            "name": "banana_assessment_strict",
-            "strict": True,
-            "schema": {
-                "anyOf": [
-                    branch(
-                        "assessed",
-                        banana,
-                        props["ripeness"]["anyOf"][0],
-                        props["visible_condition"]["anyOf"][0],
-                    ),
-                    branch("unclear", {"anyOf": [banana, null]}, null, null),
-                    branch("unsupported", null, null, null),
-                ]
-            },
-        },
-    }
-
-
-SIMPLE_RESPONSE_FORMAT = _status_consistent_format()
+# The simple variant is the app's scan prompt and strict schema, used unchanged.
+SIMPLE_PROMPT = SCAN_PROMPT
+SIMPLE_RESPONSE_FORMAT = SCAN_RESPONSE_FORMAT
 
 
 def effective_prompt(variant, label_rubric=False):
@@ -177,6 +132,183 @@ def sanitize(value, secret=None):
     return value
 
 
+# Frozen copy of the app's tool-calling scan flow as of commit 99712ee, kept so baseline and current stay comparable.
+logger = logging.getLogger("ripewise.inference")
+
+
+async def _legacy_execute_inference(
+    conn: sqlite3.Connection,
+    image_bytes: bytes,
+    expected_produce: str | None,
+    settings: Settings,
+    *,
+    llm: Any = None,
+    image_mime_type: str = "image/jpeg",
+) -> ScanCreate:
+    """Execute multimodal vision inference with tool calling via LangChain and llama.cpp."""
+    start_time = time.perf_counter()
+
+    tools = [t for t in make_database_tools(conn) if t.name in SCAN_TOOL_NAMES]
+    tool_map = {t.name: t for t in tools}
+
+    if llm is None:
+        llm = ChatOpenAI(
+            base_url=settings.model_base_url,
+            api_key=settings.model_api_key or "not-needed",
+            model=settings.model_name,
+            timeout=settings.model_timeout_seconds,
+            max_retries=0,
+            temperature=0.2,
+        )
+
+    model_with_tools = llm.bind_tools(tools)
+
+    # Encode image to base64 data URL
+    b64_image = base64.b64encode(image_bytes).decode("utf-8")
+    image_data_url = f"data:{image_mime_type};base64,{b64_image}"
+
+    prompt_text = "Assess this banana produce photo."
+    if expected_produce:
+        prompt_text += f" Expected produce hint: {expected_produce}."
+
+    messages: list[Any] = [
+        SystemMessage(content=SYSTEM_PROMPT),
+        HumanMessage(
+            content=[
+                {"type": "text", "text": prompt_text},
+                {"type": "image_url", "image_url": {"url": image_data_url}},
+            ]
+        ),
+    ]
+
+    # The final answer is always requested with the assessment schema.
+    final_model = llm.bind(
+        tool_choice="none", response_format=ASSESSMENT_RESPONSE_FORMAT
+    )
+
+    used_guide = None
+    try:
+        response: AIMessage = await model_with_tools.ainvoke(messages)
+
+        # Handle tool calling loop (if the model requests produce guide or history)
+        if response.tool_calls:
+            messages.append(response)
+            for call in response.tool_calls:
+                tool_name = call.get("name")
+                tool_args = call.get("args", {})
+                call_id = call.get("id") or f"call_{tool_name}"
+
+                target_tool = tool_map.get(tool_name)
+                if target_tool:
+                    try:
+                        tool_output = target_tool.invoke(tool_args)
+                        if (
+                            tool_name == "get_produce_guide"
+                            and isinstance(tool_output, dict)
+                            and tool_output.get("guide")
+                        ):
+                            used_guide = GuideRef.model_validate(tool_output["guide"])
+                    except Exception as err:
+                        tool_output = {"error": str(err)}
+                else:
+                    tool_output = {"error": f"Unknown tool '{tool_name}'"}
+
+                messages.append(
+                    ToolMessage(
+                        content=json.dumps(tool_output),
+                        tool_call_id=call_id,
+                    )
+                )
+
+            # Get final response with tool outputs provided
+            response = await final_model.ainvoke(messages)
+        else:
+            # A direct answer is used when it is valid. Otherwise ask once more,
+            # this time with the schema, instead of failing straight away.
+            try:
+                return _legacy_scan_from_reply(response, None, settings, start_time)
+            except InvalidModelResponseError:
+                logger.info("Direct model answer was invalid; retrying with schema.")
+            response = await final_model.ainvoke(messages)
+
+    except (APITimeoutError, httpx.TimeoutException) as exc:
+        logger.warning("Model service timed out: %s", exc)
+        raise ModelTimeoutError("The model request exceeded its timeout.") from exc
+    except (APIConnectionError, httpx.ConnectError, ConnectionRefusedError) as exc:
+        logger.warning("Model service connection failed: %s", exc)
+        raise ModelUnavailableError(
+            "The model service is unavailable. Verify that llama-server is running."
+        ) from exc
+    except Exception as exc:
+        logger.exception("Unexpected error communicating with model: %s", exc)
+        raise InvalidModelResponseError(
+            "Failed to receive a valid response from the model service."
+        ) from exc
+
+    return _legacy_scan_from_reply(response, used_guide, settings, start_time)
+
+
+def _legacy_scan_from_reply(
+    response: AIMessage,
+    used_guide: GuideRef | None,
+    settings: Settings,
+    start_time: float,
+) -> ScanCreate:
+    """Turn the model's final answer into a scan, or raise InvalidModelResponseError."""
+    raw_content = response.content if isinstance(response.content, str) else ""
+    parsed_json = extract_json_from_text(raw_content)
+
+    elapsed_ms = max(1, int((time.perf_counter() - start_time) * 1000))
+
+    try:
+        scan = ScanCreate(
+            status=parsed_json["status"],
+            produce=parsed_json["produce"],
+            ripeness=parsed_json["ripeness"],
+            visible_condition=parsed_json["visible_condition"],
+            observations=parsed_json["observations"],
+            selection_note=parsed_json["selection_note"],
+            limitations=parsed_json["limitations"],
+            guide=(
+                used_guide
+                if parsed_json["status"] != "unsupported"
+                and parsed_json["produce"] == "banana"
+                else None
+            ),
+            inference=Inference(
+                mode="model",
+                model=settings.model_name,
+                duration_ms=elapsed_ms,
+            ),
+        )
+        if not scan.selection_note.strip() or any(
+            not text.strip() for text in scan.observations + scan.limitations
+        ):
+            raise ValueError("assessment text must not be blank")
+        return scan
+    except (ValidationError, ValueError, KeyError) as exc:
+        logger.warning("Model output failed schema validation: %s", exc)
+        raise InvalidModelResponseError() from exc
+
+
+async def _legacy_run_inference(
+    conn, image_bytes, expected_produce, settings, *, llm, image_mime_type
+):
+    """Timeout wrapper of the old run_inference (model mode), around the legacy flow."""
+    try:
+        with anyio.fail_after(settings.model_timeout_seconds):
+            return await _legacy_execute_inference(
+                conn,
+                image_bytes,
+                expected_produce,
+                settings,
+                llm=llm,
+                image_mime_type=image_mime_type,
+            )
+    except TimeoutError as exc:
+        raise ModelTimeoutError() from exc
+
+
 class ExperimentModel:
     """Adapter applies the experiment prompt and request rules to every model turn.
 
@@ -186,9 +318,7 @@ class ExperimentModel:
       the original answer is returned unchanged for parsing.
     current: app as on main. Bind kwargs (tool_choice and schema) go to the final
       turn and to the single retry.
-    simple: simple prompt and status-consistent strict schema. First turn has no
-      tools and no tool_choice. Final and retry turns keep main's bind kwargs
-      except response_format, which is the strict schema.
+    simple is not routed through this adapter; it calls the app's scan code.
     """
 
     def __init__(self, llm, variant, label_rubric=False):
@@ -205,7 +335,7 @@ class ExperimentModel:
         return FinalTurn(self, kwargs)
 
     def prompted(self, messages):
-        if self.label_rubric or self.variant == "simple":
+        if self.label_rubric:
             return [
                 SystemMessage(
                     content=effective_prompt(self.variant, self.label_rubric)
@@ -217,10 +347,6 @@ class ExperimentModel:
     async def ainvoke(self, messages):
         """First turn. Tools are bound except in simple mode."""
         messages = self.prompted(messages)
-        if self.variant == "simple":
-            return await self.llm.bind(response_format=SIMPLE_RESPONSE_FORMAT).ainvoke(
-                messages
-            )
         response = await self.bound.ainvoke(messages)
         # Kept so baseline can hand back an invalid direct answer unchanged.
         self.first_response = response
@@ -235,8 +361,6 @@ class ExperimentModel:
                 # the original answer goes to parsing without another request.
                 return self.first_response
             return await self.llm.bind(tool_choice="none").ainvoke(messages)
-        if self.variant == "simple":
-            kwargs = {**kwargs, "response_format": SIMPLE_RESPONSE_FORMAT}
         return await self.llm.bind(**kwargs).ainvoke(messages)
 
 
@@ -498,25 +622,28 @@ async def generate(args):
                 )
                 try:
                     async with asyncio.timeout(args.timeout):
-                        scan = await run_inference(
-                            conn,
-                            image_bytes,
-                            None,
-                            settings,
-                            llm=ExperimentModel(llm, args.variant, args.label_rubric),
-                            image_mime_type=mime,
-                        )
-                        if (
-                            args.variant == "simple"
-                            and scan.status == "assessed"
-                            and scan.ripeness
-                        ):
-                            guide = make_database_tools(conn)[0].invoke(
-                                {"stage": scan.ripeness}
+                        if args.variant == "simple":
+                            scan = await execute_langchain_inference(
+                                conn,
+                                image_bytes,
+                                None,
+                                settings,
+                                llm=llm,
+                                image_mime_type=mime,
+                                system_prompt=effective_prompt(
+                                    "simple", args.label_rubric
+                                ),
                             )
-                            record["retrieved_guide"] = guide
-                            scan = ScanCreate.model_validate(
-                                {**scan.model_dump(), "guide": guide["guide"]}
+                        else:
+                            scan = await _legacy_run_inference(
+                                conn,
+                                image_bytes,
+                                None,
+                                settings,
+                                llm=ExperimentModel(
+                                    llm, args.variant, args.label_rubric
+                                ),
+                                image_mime_type=mime,
                             )
                         record["scan"] = scan.model_dump()
                 except (AppException, TimeoutError) as exc:

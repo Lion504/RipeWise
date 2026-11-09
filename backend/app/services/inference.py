@@ -9,13 +9,13 @@ from typing import Annotated, Any
 
 import anyio
 import httpx
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 from openai import APIConnectionError, APITimeoutError
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.config import Settings
-from app.db import get_latest_guide
+from app.db import find_guide_points, get_latest_guide
 from app.errors import (
     InvalidModelResponseError,
     ModelTimeoutError,
@@ -31,7 +31,6 @@ from app.schemas import (
     Status,
     VisibleCondition,
 )
-from app.tools import SCAN_TOOL_NAMES, make_database_tools
 
 logger = logging.getLogger("ripewise.inference")
 
@@ -102,6 +101,75 @@ Guidelines:
    Do not include any text outside the JSON object.
 """
 
+# The scan prompt: the guidelines without tool instructions, since the scan
+# makes no tool calls. The guide is looked up from the stored data after the answer.
+SCAN_PROMPT = (
+    SYSTEM_PROMPT[: SYSTEM_PROMPT.index("3. Tool Usage:")]
+    + """3. Describe visible appearance only. Spotting alone does not establish decay.
+A photo cannot establish internal quality. Do not give food safety verdicts,
+freshness percentages, consumption-time recommendations or buy decisions.
+"""
+    + SYSTEM_PROMPT[SYSTEM_PROMPT.index("4. Output Format:") :]
+)
+
+
+LABEL_FIELDS = frozenset({"status", "produce", "ripeness", "visible_condition"})
+
+
+def _status_consistent_format():
+    """Simple-mode schema: each status allows only the labels it can carry.
+
+    The app's schema lets a model answer status "unsupported" with a ripeness, or
+    produce "banana" with status "unsupported"; ScanCreate rejects both. Field sets,
+    value sets and length limits are taken from ModelAssessment.
+    """
+    props = ModelAssessment.model_json_schema()["properties"]
+    # No `pattern` keywords: the local llama.cpp server ignores \s/\S, and with
+    # literal-character patterns it stopped enforcing the schema on long answers.
+    # Blank text is rejected after parsing instead, and the scan retries once.
+    shared = {
+        name: schema for name, schema in props.items() if name not in LABEL_FIELDS
+    }
+    null = {"type": "null"}
+
+    def branch(status, produce, ripeness, condition):
+        return {
+            "type": "object",
+            "properties": {
+                "status": {"const": status, "type": "string"},
+                "produce": produce,
+                "ripeness": ripeness,
+                "visible_condition": condition,
+                **shared,
+            },
+            "required": ["status", "produce", "ripeness", "visible_condition", *shared],
+            "additionalProperties": False,
+        }
+
+    banana = props["produce"]["anyOf"][0]
+    return {
+        "type": "json_schema",
+        "json_schema": {
+            "name": "banana_assessment_strict",
+            "strict": True,
+            "schema": {
+                "anyOf": [
+                    branch(
+                        "assessed",
+                        banana,
+                        props["ripeness"]["anyOf"][0],
+                        props["visible_condition"]["anyOf"][0],
+                    ),
+                    branch("unclear", {"anyOf": [banana, null]}, null, null),
+                    branch("unsupported", null, null, null),
+                ]
+            },
+        },
+    }
+
+
+SCAN_RESPONSE_FORMAT = _status_consistent_format()
+
 
 def extract_json_from_text(text: str) -> dict[str, Any]:
     """Extract and parse a JSON object from raw model output or markdown code blocks."""
@@ -159,6 +227,25 @@ def generate_mock_scan(conn: sqlite3.Connection, duration_ms: int = 150) -> Scan
     )
 
 
+def _build_chat_model(settings: Settings) -> ChatOpenAI:
+    """Create the llama.cpp chat client, with the token cap and thinking budget."""
+    kwargs: dict[str, Any] = {
+        "base_url": settings.model_base_url,
+        "api_key": settings.model_api_key or "not-needed",
+        "model": settings.model_name,
+        "timeout": settings.model_timeout_seconds,
+        "max_retries": 0,
+        "temperature": 0.2,
+        "max_tokens": settings.model_max_tokens,
+    }
+    if settings.model_thinking_budget is not None:
+        kwargs["extra_body"] = {
+            "chat_template_kwargs": {"enable_thinking": True},
+            "thinking_budget_tokens": settings.model_thinking_budget,
+        }
+    return ChatOpenAI(**kwargs)
+
+
 async def execute_langchain_inference(
     conn: sqlite3.Connection,
     image_bytes: bytes,
@@ -167,35 +254,29 @@ async def execute_langchain_inference(
     *,
     llm: Any = None,
     image_mime_type: str = "image/jpeg",
+    system_prompt: str = SCAN_PROMPT,
 ) -> ScanCreate:
-    """Execute multimodal vision inference with tool calling via LangChain and llama.cpp."""
+    """Assess a photo with one schema-constrained model call via LangChain and llama.cpp.
+
+    No tools are offered to the model. An invalid answer is retried once with the
+    same request; a second invalid answer raises InvalidModelResponseError. For an
+    assessed banana the stored guide for its ripeness is attached after validation.
+    """
     start_time = time.perf_counter()
 
-    tools = [t for t in make_database_tools(conn) if t.name in SCAN_TOOL_NAMES]
-    tool_map = {t.name: t for t in tools}
-
     if llm is None:
-        llm = ChatOpenAI(
-            base_url=settings.model_base_url,
-            api_key=settings.model_api_key or "not-needed",
-            model=settings.model_name,
-            timeout=settings.model_timeout_seconds,
-            max_retries=0,
-            temperature=0.2,
-        )
-
-    model_with_tools = llm.bind_tools(tools)
+        llm = _build_chat_model(settings)
 
     # Encode image to base64 data URL
     b64_image = base64.b64encode(image_bytes).decode("utf-8")
     image_data_url = f"data:{image_mime_type};base64,{b64_image}"
 
+    # expected_produce is accepted for API compatibility but never sent to the
+    # model: a hint can override recognition (a flower was called a banana).
     prompt_text = "Assess this banana produce photo."
-    if expected_produce:
-        prompt_text += f" Expected produce hint: {expected_produce}."
 
     messages: list[Any] = [
-        SystemMessage(content=SYSTEM_PROMPT),
+        SystemMessage(content=system_prompt),
         HumanMessage(
             content=[
                 {"type": "text", "text": prompt_text},
@@ -204,56 +285,25 @@ async def execute_langchain_inference(
         ),
     ]
 
-    # The final answer is always requested with the assessment schema.
-    final_model = llm.bind(
-        tool_choice="none", response_format=ASSESSMENT_RESPONSE_FORMAT
-    )
+    model = llm.bind(response_format=SCAN_RESPONSE_FORMAT)
 
-    used_guide = None
+    response = await _ask_model(model, messages)
     try:
-        response: AIMessage = await model_with_tools.ainvoke(messages)
+        scan = _scan_from_reply(response, settings, start_time)
+    except InvalidModelResponseError:
+        logger.info("Model answer was invalid; retrying once.")
+        response = await _ask_model(model, messages)
+        scan = _scan_from_reply(response, settings, start_time)
 
-        # Handle tool calling loop (if the model requests produce guide or history)
-        if response.tool_calls:
-            messages.append(response)
-            for call in response.tool_calls:
-                tool_name = call.get("name")
-                tool_args = call.get("args", {})
-                call_id = call.get("id") or f"call_{tool_name}"
+    # The stored guide is read once, after the answer is final, so a database
+    # error is never mistaken for an invalid model answer.
+    return _with_stored_guide(conn, scan)
 
-                target_tool = tool_map.get(tool_name)
-                if target_tool:
-                    try:
-                        tool_output = target_tool.invoke(tool_args)
-                        if (
-                            tool_name == "get_produce_guide"
-                            and isinstance(tool_output, dict)
-                            and tool_output.get("guide")
-                        ):
-                            used_guide = GuideRef.model_validate(tool_output["guide"])
-                    except Exception as err:
-                        tool_output = {"error": str(err)}
-                else:
-                    tool_output = {"error": f"Unknown tool '{tool_name}'"}
 
-                messages.append(
-                    ToolMessage(
-                        content=json.dumps(tool_output),
-                        tool_call_id=call_id,
-                    )
-                )
-
-            # Get final response with tool outputs provided
-            response = await final_model.ainvoke(messages)
-        else:
-            # A direct answer is used when it is valid. Otherwise ask once more,
-            # this time with the schema, instead of failing straight away.
-            try:
-                return _scan_from_reply(response, None, settings, start_time)
-            except InvalidModelResponseError:
-                logger.info("Direct model answer was invalid; retrying with schema.")
-            response = await final_model.ainvoke(messages)
-
+async def _ask_model(model: Any, messages: list[Any]) -> AIMessage:
+    """Call the model once, mapping transport failures to the app's error types."""
+    try:
+        return await model.ainvoke(messages)
     except (APITimeoutError, httpx.TimeoutException) as exc:
         logger.warning("Model service timed out: %s", exc)
         raise ModelTimeoutError("The model request exceeded its timeout.") from exc
@@ -268,16 +318,13 @@ async def execute_langchain_inference(
             "Failed to receive a valid response from the model service."
         ) from exc
 
-    return _scan_from_reply(response, used_guide, settings, start_time)
-
 
 def _scan_from_reply(
     response: AIMessage,
-    used_guide: GuideRef | None,
     settings: Settings,
     start_time: float,
 ) -> ScanCreate:
-    """Turn the model's final answer into a scan, or raise InvalidModelResponseError."""
+    """Turn the model's answer into a scan, or raise InvalidModelResponseError."""
     raw_content = response.content if isinstance(response.content, str) else ""
     parsed_json = extract_json_from_text(raw_content)
 
@@ -292,12 +339,7 @@ def _scan_from_reply(
             observations=parsed_json["observations"],
             selection_note=parsed_json["selection_note"],
             limitations=parsed_json["limitations"],
-            guide=(
-                used_guide
-                if parsed_json["status"] != "unsupported"
-                and parsed_json["produce"] == "banana"
-                else None
-            ),
+            guide=None,
             inference=Inference(
                 mode="model",
                 model=settings.model_name,
@@ -308,10 +350,21 @@ def _scan_from_reply(
             not text.strip() for text in scan.observations + scan.limitations
         ):
             raise ValueError("assessment text must not be blank")
-        return scan
     except (ValidationError, ValueError, KeyError) as exc:
         logger.warning("Model output failed schema validation: %s", exc)
         raise InvalidModelResponseError() from exc
+    return scan
+
+
+def _with_stored_guide(conn: sqlite3.Connection, scan: ScanCreate) -> ScanCreate:
+    """Attach the stored guide for an assessed banana's ripeness, if one exists."""
+    if scan.status == "assessed" and scan.produce == "banana" and scan.ripeness:
+        points = find_guide_points(
+            conn, PRODUCE_GUIDE_KEYS["banana"], stage=scan.ripeness
+        )
+        if points:
+            return scan.model_copy(update={"guide": points[0].guide})
+    return scan
 
 
 async def run_inference(

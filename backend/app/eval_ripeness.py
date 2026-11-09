@@ -152,7 +152,7 @@ def main() -> None:
                 "mode": settings.model_mode,
                 "model_id": settings.model_name,
                 "model_revision": args.model_revision,
-                "prompt_version": "backend/app/services/inference.py SYSTEM_PROMPT",
+                "prompt_version": "backend/app/services/inference.py SCAN_PROMPT",
                 "hardware": args.hardware,
                 "expected_fruit": "banana",
                 "expected_status": "assessed",

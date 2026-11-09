@@ -11,9 +11,14 @@ import pytest
 from PIL import Image
 
 from app import eval_experiments as ev
+from app.db import get_latest_guide, init_db, seed_guides
 from app.errors import UnsupportedImageFormatError
 from app.schemas import ScanCreate
-from app.services.inference import ASSESSMENT_RESPONSE_FORMAT, ModelAssessment
+from app.services.inference import (
+    ASSESSMENT_RESPONSE_FORMAT,
+    SCAN_RESPONSE_FORMAT,
+    ModelAssessment,
+)
 
 
 def assessment(**changes):
@@ -101,7 +106,9 @@ def experiment(tmp_path, monkeypatch):
         SimpleNamespace(
             AsyncClient=lambda **kw: original_client(
                 transport=httpx.MockTransport(handle), **kw
-            )
+            ),
+            TimeoutException=httpx.TimeoutException,
+            ConnectError=httpx.ConnectError,
         ),
     )
     monkeypatch.setattr(ev, "init_db", database)
@@ -112,6 +119,14 @@ def experiment(tmp_path, monkeypatch):
         return directory, json.loads((directory / "00000.json").read_text())
 
     return args, requests, replies, databases, run
+
+
+def stored_ripe_guide():
+    conn = init_db(":memory:")
+    seed_guides(conn)
+    latest = get_latest_guide(conn, "banana-selection")
+    conn.close()
+    return {"id": latest.id, "version": latest.version}
 
 
 def final(payload=None):
@@ -176,10 +191,10 @@ def test_request_modes(experiment, variant, with_tool, count, thinking):
         assert requests[-1]["tool_choice"] == "none"
         assert requests[-1]["response_format"]["json_schema"]["strict"] is True
     if variant == "simple":
-        assert record["retrieved_guide"]["guide"] == record["scan"]["guide"]
-        assert requests[0]["response_format"]["json_schema"]["name"] == (
-            "banana_assessment_strict"
-        )
+        # The app attaches the stored guide itself; the runner no longer does.
+        assert record["scan"]["guide"] == stored_ripe_guide()
+        assert "retrieved_guide" not in record
+        assert requests[0]["response_format"] == SCAN_RESPONSE_FORMAT
         assert "tool_choice" not in requests[0]
     assert record["completions"][-1]["response"]["usage"]["total_tokens"] == 12
     assert (
@@ -205,7 +220,7 @@ def test_baseline_invalid_direct_answer_is_not_retried(experiment, monkeypatch):
     args.variant = "baseline"
     replies.append(final({**assessment(), "ripeness": "mushy"}))
     raised = []
-    original = ev.run_inference
+    original = ev._legacy_run_inference
 
     async def capture(*args, **kwargs):
         try:
@@ -214,7 +229,7 @@ def test_baseline_invalid_direct_answer_is_not_retried(experiment, monkeypatch):
             raised.append(exc)
             raise
 
-    monkeypatch.setattr(ev, "run_inference", capture)
+    monkeypatch.setattr(ev, "_legacy_run_inference", capture)
     _, record = run()
     assert len(requests) == 1
     assert record["scan"] is None
@@ -266,12 +281,60 @@ def test_simple_sends_no_tools_and_uses_simple_prompt_on_retry(experiment):
     assert all("tools" not in r for r in requests)
     assert requests[0]["messages"][0]["content"] == simple
     assert requests[1]["messages"][0]["content"] == simple
-    assert requests[1]["tool_choice"] == "none"
+    assert all("tool_choice" not in r for r in requests)
+    assert requests[0]["response_format"] == SCAN_RESPONSE_FORMAT
+    assert requests[1]["response_format"] == SCAN_RESPONSE_FORMAT
     assert requests[1]["response_format"]["json_schema"]["strict"] is True
     assert requests[1]["response_format"]["json_schema"]["name"] == (
         "banana_assessment_strict"
     )
-    assert record["scan"]["ripeness"] == "ripe"
+    assert record["error"] is None and record["scan"]["ripeness"] == "ripe"
+
+
+def test_simple_request_carries_cli_sampler_and_thinking_options(experiment):
+    args, requests, replies, _, run = experiment
+    args.variant, args.thinking, args.thinking_budget = "simple", "on", 256
+    args.max_tokens, args.top_k, args.min_p = 1024, 20, 0.05
+    args.top_p, args.presence_penalty = 0.8, 0.3
+    replies.append(final())
+    _, record = run()
+    request = requests[0]
+    assert record["error"] is None
+    assert request["max_completion_tokens"] == 1024  # wire name for max_tokens
+    assert request["temperature"] == 0.2
+    assert request["top_k"] == 20 and request["min_p"] == 0.05
+    assert request["top_p"] == 0.8 and request["presence_penalty"] == 0.3
+    assert request["chat_template_kwargs"] == {"enable_thinking": True}
+    assert request["thinking_budget_tokens"] == 256
+    assert request["response_format"] == SCAN_RESPONSE_FORMAT
+    assert "tools" not in request
+
+
+def test_legacy_flow_is_unchanged_from_commit_99712ee():
+    """The frozen baseline/current flow must match the committed app source."""
+    import ast
+    import inspect
+    import subprocess
+
+    old = subprocess.check_output(
+        ["git", "show", "99712ee:backend/app/services/inference.py"],
+        text=True,
+        cwd=ev.ROOT,
+    )
+    old_functions = {
+        node.name: ast.get_source_segment(old, node)
+        for node in ast.parse(old).body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+    RENAMES = [
+        ("_legacy_execute_inference", "execute_langchain_inference"),
+        ("_legacy_scan_from_reply", "_scan_from_reply"),
+    ]
+    for legacy, original in RENAMES:
+        restored = inspect.getsource(getattr(ev, legacy))
+        for new_name, old_name in RENAMES:
+            restored = restored.replace(new_name, old_name)
+        assert restored.rstrip() == old_functions[original].rstrip()
 
 
 KEYWORDS = {
@@ -723,7 +786,7 @@ def test_programming_error_does_not_become_completed_model_failure(
 
             raise InvalidModelResponseError() from exc
 
-    monkeypatch.setattr(ev, "run_inference", broken)
+    monkeypatch.setattr(ev, "_legacy_run_inference", broken)
     with pytest.raises(RuntimeError, match="programming error"):
         run()
     directory = next(__import__("pathlib").Path(args.output).iterdir())
