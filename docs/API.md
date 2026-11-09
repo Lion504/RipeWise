@@ -18,7 +18,7 @@ Persistence and guide-version mappings are defined in [DATABASE](DATABASE.md); b
 
 History items use the same scan shape as the create response. The first version stores assessment records without retaining uploaded photos. Technical failures do not create scan records; `unclear` and `unsupported` assessments do.
 
-Model inference has one aggregate deadline across its existing model/tool turns, defaulting to 75 seconds (`MODEL_TIMEOUT_SECONDS`, finite and greater than zero but below 90). Automatic model-client retries are disabled. This budget is below the phone's 90-second scan deadline; it does not include upload time or guarantee the complete HTTP request finishes within 90 seconds.
+Model inference has one aggregate deadline across its model calls (one, plus one retry if the answer is invalid), defaulting to 75 seconds (`MODEL_TIMEOUT_SECONDS`, finite and greater than zero but below 90). Automatic model-client retries are disabled. This budget is below the phone's 90-second scan deadline; it does not include upload time or guarantee the complete HTTP request finishes within 90 seconds.
 
 ## Photo request
 

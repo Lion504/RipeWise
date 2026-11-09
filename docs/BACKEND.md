@@ -22,13 +22,13 @@ flowchart LR
 
 1. **Upload**: You take a photo of a banana in the mobile app. The app uploads it to `POST /api/v1/scans`.
 2. **Validation**: The backend checks JPEG/PNG format, a 10 MiB byte limit and a 20-million-pixel bound, then verifies that the raster fully decodes. The decoded format determines the MIME sent to the model.
-3. **Assessment & Tool Calling**:
-   - In **Model Mode** (`MODEL_MODE=model`): The LangChain adapter supports one tool-call batch and one final model turn. The final turn omits tool definitions, explicitly sets `tool_choice="none"` and sends the assessment JSON schema as `response_format`, so llama.cpp can only produce JSON in that shape (at most five observations or limitations, 400 characters each). A direct answer without tool calls is used when valid; otherwise the model is asked once more with the schema. Returned content must still pass strict JSON/schema validation. The prompt asks for `get_produce_guide`; a scan references only the guide actually returned by a successful lookup. No lookup means a null guide reference. Inference has one aggregate deadline, default 75 seconds, with automatic client retries disabled. This does not include upload time or guarantee total HTTP duration below the phone's 90-second deadline.
+3. **Assessment**:
+   - In **Model Mode** (`MODEL_MODE=model`): The backend makes one model call with no tools. The user text is always "Assess this banana produce photo."; the `expected_produce` form field is still accepted but is not sent to the model. The request sends the strict assessment JSON schema as `response_format`, so llama.cpp can only produce JSON in that shape: status-consistent fields, and at most five observations or limitations of 400 characters each. Thinking is on, with its budget set by `MODEL_THINKING_BUDGET` (default 512 tokens) inside the output cap `MODEL_MAX_TOKENS` (default 2048). The budget must be below the cap. If the answer fails validation, the model is asked once more with the same request; a second invalid answer is an error. For an assessed banana with a ripeness, the backend then looks up the stored selection guide for that stage itself and attaches it. Other answers get a null guide reference. Inference has one aggregate deadline, default 75 seconds, with automatic client retries disabled. This does not include upload time or guarantee total HTTP duration below the phone's 90-second deadline.
    - In **Mock Mode** (`MODEL_MODE=mock`): The backend returns sample visible-appearance data marked `inference.mode=mock`, without model analysis.
 4. **History & Result**: The assessment is saved into SQLite history and returned as structured JSON to the phone.
 
 5. **Nutrition Facts** (`GET /api/v1/facts/banana`): Queries Fruityvice for nutrition facts and caches results in SQLite so repeated lookups are instant and offline-friendly.
-6. **MCP Tools** (`just mcp-client`): `scripts/mcp_guide_server.py` shares every read-only LangChain tool from `backend/app/tools.py` (see [DATABASE.md](DATABASE.md#model-tools)) as **Model Context Protocol** tools, so other AI assistants (Claude, Cursor, Antigravity) can query them directly. Names, arguments and results come from `backend/app/tools.py`, so the app and MCP cannot drift apart. The text assistant (`backend/app/model.py --mcp`) uses `langchain-mcp-adapters` to load these MCP tools into LangChain; its trace records `"tools_via": "mcp"`. The photo scan keeps using the tools directly.
+6. **MCP Tools** (`just mcp-client`): `scripts/mcp_guide_server.py` shares every read-only LangChain tool from `backend/app/tools.py` (see [DATABASE.md](DATABASE.md#model-tools)) as **Model Context Protocol** tools, so other AI assistants (Claude, Cursor, Antigravity) can query them directly. Names, arguments and results come from `backend/app/tools.py`, so the app and MCP cannot drift apart. The text assistant (`backend/app/model.py --mcp`) uses `langchain-mcp-adapters` to load these MCP tools into LangChain; its trace records `"tools_via": "mcp"`. The photo scan does not use these tools.
 
 ---
 
@@ -108,8 +108,12 @@ MODEL_MODE=mock
 MODEL_BASE_URL=http://127.0.0.1:8080/v1
 MODEL_NAME=qwen3.5-0.8b
 MODEL_API_KEY=
-# Aggregate model/tool-turn budget: finite, greater than 0, below 90 seconds
+# Aggregate model budget: finite, greater than 0, below 90 seconds
 MODEL_TIMEOUT_SECONDS=75
+# Largest number of tokens the model may produce for one answer.
+MODEL_MAX_TOKENS=2048
+# Thinking tokens per answer: a whole number below MODEL_MAX_TOKENS (a blank value is rejected).
+MODEL_THINKING_BUDGET=512
 
 # SQLite database file path
 DATABASE_PATH=backend/data/ripewise.db
