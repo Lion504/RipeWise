@@ -13,6 +13,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppController } from "../controller";
+import { deletePhoto, photoUri } from "../photoStore";
 import type { Condition, Facts, Photo, Ripeness, Scan } from "../types";
 import {
   Badge,
@@ -119,7 +120,7 @@ function ResultContent({
                     accessibilityLabel={
                       sample
                         ? "Generic banana illustration"
-                        : "Current photo, shown only for this assessment"
+                        : "Photo taken for this assessment"
                     }
                   />
                   <Text
@@ -364,6 +365,7 @@ export function SavedResultScreen({
     setDeleteError(undefined);
     try {
       await service.deleteScan(route.params.id, controller.signal);
+      void deletePhoto(route.params.id).catch(() => undefined);
       if (!controller.signal.aborted) {
         setConfirm(false);
         navigation.popTo("HistoryHome", { deleted: true });
@@ -469,6 +471,28 @@ export function SavedResultScreen({
         </Sheet>
       )}
     </>
+  );
+}
+
+// Shows the stored photo for a scan, or the status icon when there is none
+// or the image cannot be loaded.
+function HistoryThumb({
+  uri,
+  fallback,
+}: {
+  uri: string | null;
+  fallback: React.ReactNode;
+}) {
+  const [failed, setFailed] = useState(false);
+  if (!uri || failed) return <>{fallback}</>;
+  return (
+    <Image
+      accessibilityLabel="Scan photo"
+      onError={() => setFailed(true)}
+      resizeMode="cover"
+      source={{ uri }}
+      style={local.historyPhoto}
+    />
   );
 }
 
@@ -615,17 +639,22 @@ export function HistoryScreen({
               <View
                 style={{ flexDirection: "row", gap: 14, alignItems: "center" }}
               >
-                <View style={local.historyIcon}>
-                  <Icon
-                    name={
-                      scan.status === "unclear"
-                        ? "help"
-                        : scan.status === "unsupported"
-                          ? "info"
-                          : "check"
-                    }
-                  />
-                </View>
+                <HistoryThumb
+                  uri={photoUri(scan.id)}
+                  fallback={
+                    <View style={local.historyIcon}>
+                      <Icon
+                        name={
+                          scan.status === "unclear"
+                            ? "help"
+                            : scan.status === "unsupported"
+                              ? "info"
+                              : "check"
+                        }
+                      />
+                    </View>
+                  }
+                />
                 <View style={{ flex: 1, gap: 6 }}>
                   <Text style={[styles.body, { fontWeight: "700" }]}>
                     {scan.status === "unsupported"
@@ -672,7 +701,7 @@ export function HistoryScreen({
               Keep the observations.
             </Text>
             <Text style={styles.secondary}>
-              Photos aren’t stored in history.
+              Photos stay on this phone, never on the laptop.
             </Text>
           </View>
         </View>
@@ -835,6 +864,12 @@ const local = StyleSheet.create({
     borderRadius: 24,
     padding: 20,
     gap: 18,
+  },
+  historyPhoto: {
+    width: 56,
+    height: 56,
+    borderRadius: 14,
+    backgroundColor: colors.soft,
   },
   historyIcon: {
     width: 40,
