@@ -13,7 +13,7 @@ from PIL import Image
 from app import eval_experiments as ev
 from app.errors import UnsupportedImageFormatError
 from app.schemas import ScanCreate
-from app.services.inference import ASSESSMENT_RESPONSE_FORMAT
+from app.services.inference import ASSESSMENT_RESPONSE_FORMAT, ModelAssessment
 
 
 def assessment(**changes):
@@ -387,6 +387,18 @@ def test_contradictory_answers_fail_strict_schema(value):
 def test_app_schema_admits_the_contradiction_the_strict_schema_removes():
     value = assessment_object("unsupported", None, "unripe", None)
     assert accepts(ASSESSMENT_RESPONSE_FORMAT["json_schema"]["schema"], value)
+
+
+def test_every_branch_has_exactly_the_assessment_fields():
+    expected = set(ModelAssessment.model_fields)
+    assert len(STRICT_SCHEMA["anyOf"]) == 3
+    for branch in STRICT_SCHEMA["anyOf"]:
+        assert set(branch["properties"]) == expected
+        assert set(branch["required"]) == expected
+
+
+def test_strict_schema_has_no_pattern_keywords():
+    assert '"pattern"' not in json.dumps(ev.SIMPLE_RESPONSE_FORMAT)
 
 
 @pytest.mark.parametrize(

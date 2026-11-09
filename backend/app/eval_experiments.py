@@ -53,6 +53,9 @@ freshness percentages, consumption-time recommendations or buy decisions.
 )
 
 
+LABEL_FIELDS = frozenset({"status", "produce", "ripeness", "visible_condition"})
+
+
 def _status_consistent_format():
     """Simple-mode schema: each status allows only the labels it can carry.
 
@@ -61,7 +64,12 @@ def _status_consistent_format():
     value sets and length limits are taken from ModelAssessment.
     """
     props = ModelAssessment.model_json_schema()["properties"]
-    shared = {k: props[k] for k in ("observations", "selection_note", "limitations")}
+    # No `pattern` keywords: the local llama.cpp server ignores \s/\S, and with
+    # literal-character patterns it stopped enforcing the schema on long answers.
+    # Blank text is rejected after parsing instead, and the simple variant retries once.
+    shared = {
+        name: schema for name, schema in props.items() if name not in LABEL_FIELDS
+    }
     null = {"type": "null"}
 
     def branch(status, produce, ripeness, condition):
