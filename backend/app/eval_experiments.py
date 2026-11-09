@@ -132,7 +132,7 @@ def sanitize(value, secret=None):
     return value
 
 
-# Frozen copy of the app's tool-calling scan flow as of commit 99712ee, kept so baseline and current stay comparable.
+# Frozen copy of the app's tool-calling scan flow as of commit d506b48, kept so baseline and current stay comparable.
 logger = logging.getLogger("ripewise.inference")
 
 

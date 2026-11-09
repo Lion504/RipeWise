@@ -310,14 +310,14 @@ def test_simple_request_carries_cli_sampler_and_thinking_options(experiment):
     assert "tools" not in request
 
 
-def test_legacy_flow_is_unchanged_from_commit_99712ee():
+def test_legacy_flow_is_unchanged_from_commit_d506b48():
     """The frozen baseline/current flow must match the committed app source."""
     import ast
     import inspect
     import subprocess
 
     old = subprocess.check_output(
-        ["git", "show", "99712ee:backend/app/services/inference.py"],
+        ["git", "show", "d506b48:backend/app/services/inference.py"],
         text=True,
         cwd=ev.ROOT,
     )

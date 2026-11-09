@@ -41,7 +41,7 @@ A published weight-edited checkpoint uses its own served endpoint and revision.
 
 Three variants are available; the default is `baseline`. `baseline` and `current` are
 frozen copies, kept for comparison, of the tool-calling flows (`_legacy_*` in
-`eval_experiments.py`, copied from commit 99712ee). `baseline` is the flow from
+`eval_experiments.py`, copied from commit d506b48). `baseline` is the flow from
 commit 07512d2, just before the schema change. Its first turn has
 tools bound and no schema. A final turn after tool results is sent without tools,
 with `tool_choice="none"` and no `response_format`. An invalid direct answer is
