@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage, ToolMessage
 from openai import APIConnectionError
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from app.config import Settings, get_settings
 from app.db import get_latest_guide, init_db, insert_guide, seed_guides
@@ -32,8 +32,13 @@ PRIVATE = "MODEL_PRIVATE_MARKER"
 
 
 def image_bytes(fmt="JPEG"):
+    """A yellow photo with brown stripes: enough detail to pass the photo check."""
+    img = Image.new("RGB", (128, 128), "yellow")
+    draw = ImageDraw.Draw(img)
+    for x in range(0, 128, 8):
+        draw.line([(x, 0), (x, 127)], fill=(120, 80, 20), width=2)
     buffer = io.BytesIO()
-    Image.new("RGB", (128, 128), "yellow").save(buffer, format=fmt)
+    img.save(buffer, format=fmt)
     return buffer.getvalue()
 
 
@@ -168,7 +173,7 @@ def test_truncated_jpeg_is_rejected_before_model_or_save(api):
     assert_no_scan(client)
 
 
-def test_decoded_png_reaches_model_as_png_despite_declared_jpeg(api):
+def test_decoded_png_reaches_model_as_shrunk_jpeg_despite_declared_jpeg(api):
     client, _, _, models, _ = api
     model = Model([AIMessage(content=json.dumps(MODEL_FIELDS))])
     models.append(model)
@@ -178,8 +183,11 @@ def test_decoded_png_reaches_model_as_png_despite_declared_jpeg(api):
     human = model.messages[0][1]
     url = human.content[1]["image_url"]["url"]
     prefix, encoded = url.split(",", 1)
-    assert prefix == "data:image/png;base64"
-    assert base64.b64decode(encoded) == png
+    # Every photo reaches the model as a JPEG prepared by the backend.
+    assert prefix == "data:image/jpeg;base64"
+    with Image.open(io.BytesIO(base64.b64decode(encoded))) as sent:
+        assert sent.format == "JPEG"
+        assert sent.size == (128, 128)
     assert response.json()["guide"] is None
     assert (
         client.get(f"/api/v1/scans/{response.json()['id']}").json() == response.json()
@@ -425,3 +433,35 @@ def test_repeated_tool_calls_run_once_and_are_capped(api):
     # The duplicate ripe call is dropped; the cap keeps the first three calls.
     assert [c["args"]["stage"] for c in sent_calls] == ["ripe", "unripe", "turning"]
     assert [m.tool_call_id for m in results] == ["c0", "d0", "d1"]
+
+
+def test_unreadable_photo_is_answered_as_unclear_without_the_model(api):
+    client, _, _, models, _ = api
+    model = Model([])  # any model call would fail: no replies configured
+    models.append(model)
+    dark = io.BytesIO()
+    Image.new("RGB", (128, 128), (10, 10, 10)).save(dark, format="JPEG")
+    response = upload(client, dark.getvalue())
+    assert response.status_code == 200
+    scan = response.json()
+    assert scan["status"] == "unclear"
+    assert scan["ripeness"] is None and scan["guide"] is None
+    assert "too dark" in scan["observations"][0]
+    assert model.messages == []
+    assert client.get(f"/api/v1/scans/{scan['id']}").json() == scan
+
+
+def test_large_photo_reaches_the_model_shrunk(api):
+    client, _, _, models, _ = api
+    model = Model([AIMessage(content=json.dumps(MODEL_FIELDS))])
+    models.append(model)
+    big = Image.new("RGB", (1600, 1200), "yellow")
+    draw = ImageDraw.Draw(big)
+    for x in range(0, 1600, 40):
+        draw.line([(x, 0), (x, 1199)], fill=(120, 80, 20), width=6)
+    buffer = io.BytesIO()
+    big.save(buffer, format="JPEG")
+    assert upload(client, buffer.getvalue()).status_code == 200
+    url = model.messages[0][1].content[1]["image_url"]["url"]
+    with Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))) as sent:
+        assert sent.size == (768, 576)

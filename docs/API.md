@@ -72,7 +72,7 @@ All keys are required. IDs are opaque strings; timestamps are UTC RFC 3339 strin
 | `inference.model`               | Exact served model ID; `null` in mock mode                                            |
 | `inference.duration_ms`         | Nonnegative integer measuring inference processing, not total phone-to-result latency |
 
-`assessed` requires recognized banana and at least one determined assessment label. An undetermined dimension remains `null` with a limitation. `unclear` means recognition or assessment is insufficient; both assessment labels are `null`, while `produce` may be `banana` if recognizable. `unsupported` means the image clearly contains no supported target; `produce`, both assessment labels and `guide` are `null`.
+`assessed` requires recognized banana and at least one determined assessment label. An undetermined dimension remains `null` with a limitation. `unclear` means recognition or assessment is insufficient; both assessment labels are `null`, while `produce` may be `banana` if recognizable. In model mode a very dark or featureless photo is answered as `unclear` before the model runs, with `produce` `null` and an observation and note asking for another photo; `inference.model` still names the configured model. `unsupported` means the image clearly contains no supported target; `produce`, both assessment labels and `guide` are `null`.
 
 All three assessment statuses return HTTP `200`. Invalid model output is a technical failure rather than an invented `unclear` assessment.
 

@@ -31,6 +31,7 @@ from app.schemas import (
     Status,
     VisibleCondition,
 )
+from app.services.images import ModelPhoto, prepare_for_model
 from app.tools import SCAN_TOOL_NAMES, make_database_tools
 
 logger = logging.getLogger("ripewise.inference")
@@ -337,6 +338,42 @@ def _scan_from_reply(
         raise InvalidModelResponseError() from exc
 
 
+PHOTO_PROBLEM_TEXT = {
+    "too_dark": (
+        "The photo is too dark to see the produce clearly.",
+        "Take another photo in brighter light.",
+    ),
+    "no_detail": (
+        "The photo is too blurry or shows too little detail to assess.",
+        "Hold the camera steady and take another photo of the produce.",
+    ),
+}
+
+
+def unclear_photo_scan(
+    photo: ModelPhoto, settings: Settings, start_time: float
+) -> ScanCreate:
+    """An 'unclear' result for a photo that failed the quality check."""
+    observation, note = PHOTO_PROBLEM_TEXT[photo.problem]
+    return ScanCreate(
+        status="unclear",
+        produce=None,
+        ripeness=None,
+        visible_condition=None,
+        observations=[observation],
+        selection_note=note,
+        limitations=[
+            "This photo was checked before the model, so no produce was assessed."
+        ],
+        guide=None,
+        inference=Inference(
+            mode="model",
+            model=settings.model_name,
+            duration_ms=max(1, int((time.perf_counter() - start_time) * 1000)),
+        ),
+    )
+
+
 async def run_inference(
     conn: sqlite3.Connection,
     image_bytes: bytes,
@@ -353,15 +390,28 @@ async def run_inference(
         elapsed_ms = max(1, int((time.perf_counter() - start_time) * 1000))
         return generate_mock_scan(conn, duration_ms=elapsed_ms)
 
+    # The model always gets a shrunk JPEG; photos it could not read are
+    # answered straight away instead of waiting for the model.
+    photo = prepare_for_model(image_bytes)
+    if photo.problem is not None:
+        logger.info(
+            "Photo answered as unclear before the model: %s "
+            "(brightness=%s, sharpness=%s)",
+            photo.problem,
+            photo.brightness,
+            photo.sharpness,
+        )
+        return unclear_photo_scan(photo, settings, start_time)
+
     try:
         with anyio.fail_after(settings.model_timeout_seconds):
             return await execute_langchain_inference(
                 conn,
-                image_bytes,
+                photo.jpeg,
                 expected_produce,
                 settings,
                 llm=llm,
-                image_mime_type=image_mime_type,
+                image_mime_type="image/jpeg",
             )
     except TimeoutError as exc:
         raise ModelTimeoutError() from exc

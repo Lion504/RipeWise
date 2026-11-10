@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 from openai import APIConnectionError, APITimeoutError
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from app.config import Settings, get_settings
 from app.db import init_db, seed_guides
@@ -33,6 +33,9 @@ from app.services.inference import (
 def make_test_image_bytes() -> bytes:
     buf = io.BytesIO()
     img = Image.new("RGB", (80, 80), color=(255, 255, 0))
+    draw = ImageDraw.Draw(img)
+    for x in range(0, 80, 8):
+        draw.line([(x, 0), (x, 79)], fill=(120, 80, 20), width=2)
     img.save(buf, format="JPEG")
     return buf.getvalue()
 
