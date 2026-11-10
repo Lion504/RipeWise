@@ -179,7 +179,9 @@ async def test_execute_langchain_inference_with_tool_call(db_conn: sqlite3.Conne
                 "produce": "banana",
                 "ripeness": "ripe",
                 "visible_condition": "minor_defects",
-                "observations": ["Peel is yellow with light spotting."],
+                "observations": [
+                    "Peel is yellow with light spotting and a small scratch."
+                ],
                 "selection_note": "Ripe banana according to USDA guide.",
                 "limitations": ["Visual only."],
             }

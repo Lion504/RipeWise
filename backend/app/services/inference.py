@@ -32,6 +32,7 @@ from app.schemas import (
     VisibleCondition,
 )
 from app.services.images import ModelPhoto, prepare_for_model
+from app.services.rules import find_rule_violations
 from app.tools import SCAN_TOOL_NAMES, make_database_tools
 
 logger = logging.getLogger("ripewise.inference")
@@ -332,10 +333,16 @@ def _scan_from_reply(
             not text.strip() for text in scan.observations + scan.limitations
         ):
             raise ValueError("assessment text must not be blank")
-        return scan
     except (ValidationError, ValueError, KeyError) as exc:
         logger.warning("Model output failed schema validation: %s", exc)
         raise InvalidModelResponseError() from exc
+
+    # Rejected answers are never saved; the log line lets evaluation count them.
+    violations = find_rule_violations(scan)
+    if violations:
+        logger.warning("Answer broke label rules: %s", " | ".join(violations))
+        raise InvalidModelResponseError()
+    return scan
 
 
 PHOTO_PROBLEM_TEXT = {

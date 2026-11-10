@@ -465,3 +465,30 @@ def test_large_photo_reaches_the_model_shrunk(api):
     url = model.messages[0][1].content[1]["image_url"]["url"]
     with Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))) as sent:
         assert sent.size == (768, 576)
+
+
+def test_rule_breaking_final_answer_is_rejected_and_not_saved(api, caplog):
+    client, _, _, models, _ = api
+    unsafe = {**MODEL_FIELDS, "selection_note": "It is not safe to eat."}
+    models.append(Model([tool_request(), AIMessage(content=json.dumps(unsafe))]))
+    response = upload(client)
+    assert response.status_code == 502
+    assert response.json()["error"]["code"] == "INVALID_MODEL_RESPONSE"
+    assert "Answer broke label rules: food_safety" in caplog.text
+    assert_no_scan(client)
+
+
+def test_rule_breaking_direct_answer_gets_the_schema_retry(api):
+    client, _, _, models, _ = api
+    advice = {**MODEL_FIELDS, "selection_note": "A good candidate for consumption."}
+    model = Model(
+        [
+            AIMessage(content=json.dumps(advice)),
+            AIMessage(content=json.dumps(MODEL_FIELDS)),
+        ]
+    )
+    models.append(model)
+    response = upload(client)
+    assert response.status_code == 200
+    assert response.json()["selection_note"] == MODEL_FIELDS["selection_note"]
+    assert len(model.messages) == 2

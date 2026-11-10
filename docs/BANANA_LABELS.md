@@ -43,4 +43,4 @@ The ripeness mapping is an initial mapping for evaluation, subject to label revi
 - Use existing datasets; record the original source label alongside our reviewed labels and notes.
 - Review conflicting labels before including an image in scored evaluation. Follow [DATASETS](DATASETS.md#evaluation-method) for splits and metrics.
 - Blur, poor lighting, obstruction or multiple ambiguous targets can prevent assessment. Use the [API status rules](API.md#scan-response) to distinguish `unclear` from `unsupported`.
-- Explain visible evidence and uncertainty. We provide no freshness percentage, food-safety verdict, consumption-time recommendation or automatic buying decision.
+- Explain visible evidence and uncertainty. We provide no freshness percentage, food-safety verdict, consumption-time recommendation or automatic buying decision. In model mode the backend enforces these rules and the "spotting alone is not a defect" rule (`backend/app/services/rules.py`): an answer that breaks one is rejected as `INVALID_MODEL_RESPONSE`, never saved, and logged as "Answer broke label rules". Sentences that only state a limit ("a photo cannot establish food safety") are allowed.
