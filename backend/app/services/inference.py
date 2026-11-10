@@ -66,11 +66,17 @@ ASSESSMENT_RESPONSE_FORMAT = {
     },
 }
 
+# A round may request each tool call once and at most this many calls in total;
+# a looping model once asked for the same guide lookup about 100 times.
+MAX_TOOL_CALLS = 3
+
+SUPPORTED_PRODUCE = ", ".join(PRODUCE_GUIDE_KEYS)
+
 SYSTEM_PROMPT = """You are an expert produce quality and ripeness assessor for RipeWise.
 Your task is to analyze the provided produce photo and produce an accurate visual assessment.
 
 Guidelines:
-1. Target Produce: Initially only bananas are supported.
+1. Supported produce: <SUPPORTED_PRODUCE>. Anything else is 'unsupported'.
    - If the photo clearly shows a banana, set status to 'assessed'.
    - If the photo is too blurry, dark, obstructed, or ambiguous to determine, set status to 'unclear'.
    - If the photo clearly contains no banana (e.g. car, person, shoe), set status to 'unsupported'.
@@ -81,8 +87,6 @@ Guidelines:
 
 3. Tool Usage:
    - When you assess a banana's ripeness stage, you MUST invoke the `get_produce_guide` tool with the assessed stage (e.g. stage='ripe') to retrieve stored guidance points.
-   - If you are not sure the photo shows supported produce, you may call
-     `list_supported_produce`; anything it does not list is 'unsupported'.
 
    Describe visible appearance only. Do not give a freshness percentage, food-safety
    verdict, consumption-time recommendation, or automatic buy decision. Spotting
@@ -100,7 +104,7 @@ Guidelines:
      "limitations": ["Limitation note stating internal quality or firmness cannot be determined from a photo."]
    }
    Do not include any text outside the JSON object.
-"""
+""".replace("<SUPPORTED_PRODUCE>", SUPPORTED_PRODUCE)
 
 
 def extract_json_from_text(text: str) -> dict[str, Any]:
@@ -215,8 +219,16 @@ async def execute_langchain_inference(
 
         # Handle tool calling loop (if the model requests produce guide or history)
         if response.tool_calls:
-            messages.append(response)
-            for call in response.tool_calls:
+            calls = _limit_tool_calls(response.tool_calls)
+            if len(calls) < len(response.tool_calls):
+                logger.info(
+                    "Kept %d of %d requested tool calls.",
+                    len(calls),
+                    len(response.tool_calls),
+                )
+            # Send back only the calls that were run, each with one result.
+            messages.append(AIMessage(content=response.content, tool_calls=calls))
+            for call in calls:
                 tool_name = call.get("name")
                 tool_args = call.get("args", {})
                 call_id = call.get("id") or f"call_{tool_name}"
@@ -269,6 +281,17 @@ async def execute_langchain_inference(
         ) from exc
 
     return _scan_from_reply(response, used_guide, settings, start_time)
+
+
+def _limit_tool_calls(calls: list[dict]) -> list[dict]:
+    """Drop repeated tool calls (same name and arguments) and cap the rest."""
+    kept, seen = [], set()
+    for call in calls:
+        key = (call.get("name"), json.dumps(call.get("args", {}), sort_keys=True))
+        if key not in seen:
+            seen.add(key)
+            kept.append(call)
+    return kept[:MAX_TOOL_CALLS]
 
 
 def _scan_from_reply(

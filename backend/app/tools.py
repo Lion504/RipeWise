@@ -23,8 +23,10 @@ from app.services.nutrition import get_nutrition_facts as fetch_nutrition_facts
 
 MAX_HISTORY = 20
 
-# The photo scan only offers the tools it needs: fewer choices, fewer mistakes.
-SCAN_TOOL_NAMES = ("get_produce_guide", "list_supported_produce")
+# The photo scan only offers the guide: with the fruit list also offered, a
+# 60-scan test linked the guide in 8/30 scans instead of 17/30. The supported
+# produce is written into the scan prompt instead.
+SCAN_TOOL_NAMES = ("get_produce_guide",)
 
 # Label orders used to describe differences: riper, and more visible damage.
 RIPENESS_ORDER = get_args(Ripeness)

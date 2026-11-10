@@ -195,10 +195,22 @@ def test_list_supported_produce_reports_guides():
     conn.close()
 
 
-def test_scan_only_offers_the_tools_it_needs():
+def test_scan_only_offers_the_guide_tool():
     names = [t.name for t in make_database_tools(None)]
+    assert SCAN_TOOL_NAMES == ("get_produce_guide",)
     assert set(SCAN_TOOL_NAMES) <= set(names)
-    assert "get_scan_history" not in SCAN_TOOL_NAMES
+
+
+def test_scan_prompt_lists_the_supported_produce():
+    from app.schemas import PRODUCE_GUIDE_KEYS
+    from app.services.inference import SYSTEM_PROMPT
+
+    assert "<SUPPORTED_PRODUCE>" not in SYSTEM_PROMPT
+    assert "list_supported_produce" not in SYSTEM_PROMPT
+    supported_line = next(
+        line for line in SYSTEM_PROMPT.splitlines() if "Supported produce" in line
+    )
+    assert all(produce in supported_line for produce in PRODUCE_GUIDE_KEYS)
 
 
 FRUITYVICE_BANANA = {

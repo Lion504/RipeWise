@@ -234,7 +234,7 @@ def test_tool_batch_requires_final_assessment_before_persistence(
     assert response.status_code == expected_status
     assert len(model.messages) == 2
     assert model.tool_choices == ["auto", "none"]
-    assert set(model.tool_sets[0]) == {"get_produce_guide", "list_supported_produce"}
+    assert set(model.tool_sets[0]) == {"get_produce_guide"}
     assert model.tool_sets[1] == ()
     assert model.response_formats == [None, ASSESSMENT_RESPONSE_FORMAT]
     if expected_status == 200:
@@ -396,3 +396,32 @@ def test_invalid_direct_answer_is_retried_once_with_the_answer_schema(api):
     assert model.response_formats == [None, ASSESSMENT_RESPONSE_FORMAT]
     assert model.messages[1] == model.messages[0]  # broken answer is not resent
     assert client.get("/api/v1/scans").json()["total"] == 1
+
+
+def test_repeated_tool_calls_run_once_and_are_capped(api):
+    """A looping model once asked for the same guide lookup about 100 times."""
+    client, _, _, models, _ = api
+    repeated = [
+        {"name": "get_produce_guide", "args": {"stage": "ripe"}, "id": f"c{i}"}
+        for i in range(100)
+    ]
+    distinct = [
+        {"name": "get_produce_guide", "args": {"stage": stage}, "id": f"d{n}"}
+        for n, stage in enumerate(["unripe", "turning", "overripe", "ripe"])
+    ]
+    model = Model(
+        [
+            AIMessage(content="", tool_calls=repeated + distinct),
+            AIMessage(content=json.dumps(MODEL_FIELDS)),
+        ]
+    )
+    models.append(model)
+    response = upload(client)
+    assert response.status_code == 200
+    assert response.json()["guide"] is not None
+    final_messages = model.messages[1]
+    sent_calls = [m for m in final_messages if isinstance(m, AIMessage)][0].tool_calls
+    results = [m for m in final_messages if isinstance(m, ToolMessage)]
+    # The duplicate ripe call is dropped; the cap keeps the first three calls.
+    assert [c["args"]["stage"] for c in sent_calls] == ["ripe", "unripe", "turning"]
+    assert [m.tool_call_id for m in results] == ["c0", "d0", "d1"]
