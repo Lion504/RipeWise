@@ -21,5 +21,7 @@ A banana-first Android school project helping buyers compare visible ripeness an
 - [Banana label definitions](docs/BANANA_LABELS.md)
 - [Dataset sources and evaluation method](docs/DATASETS.md)
 - [Implementation and testing status](docs/TEST_RESULTS.md)
+- [Sprint 1 evaluation](docs/SPRINT_1_EVALUATION.md)
+- [Sprint 2 evaluation](docs/SPRINT_2_EVALUATION.md): text assistant reruns and MCP scenarios, with traces in `evaluation/traces/sprint2/`
 
 Run `just` to list the root setup commands. See [dependency setup](DEV.md#dependency-setup) for prerequisites and usage.

@@ -1,0 +1,36 @@
+{
+  "model": "qwen3.5-0.8b",
+  "tools_via": "mcp",
+  "question": "How much sugar is in a banana?",
+  "image": null,
+  "tool_calls": [
+    {
+      "round": 1,
+      "tool": "get_nutrition_facts",
+      "args": {
+        "produce": "banana"
+      },
+      "result": {
+        "produce": "banana",
+        "status": "live",
+        "basis_g": 100,
+        "nutrients": {
+          "energy_kcal": 96.0,
+          "fat_g": 0.2,
+          "sugars_g": 17.2,
+          "carbohydrates_g": 22.0,
+          "protein_g": 1.0
+        },
+        "source": {
+          "provider": "fruityvice",
+          "url": "https://www.fruityvice.com/api/fruit/banana"
+        },
+        "fetched_at": "2026-11-14T20:50:35.322Z",
+        "expires_at": "2026-11-15T20:50:35.322Z"
+      }
+    }
+  ],
+  "answer": "A banana contains **17.2 grams of sugars per 100 grams**.",
+  "status": "answered",
+  "duration_ms": 10561
+}
