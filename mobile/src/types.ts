@@ -67,8 +67,8 @@ export interface RipeWiseService {
   ): Promise<ScanPage>;
   getScan(id: string, signal?: AbortSignal): Promise<Scan>;
   deleteScan(id: string, signal?: AbortSignal): Promise<void>;
-  getFacts(signal?: AbortSignal): Promise<Facts>;
-  getGuide(signal?: AbortSignal): Promise<Guide>;
+  getFacts(produce?: string | AbortSignal, signal?: AbortSignal): Promise<Facts>;
+  getGuide(produce?: string | AbortSignal, signal?: AbortSignal): Promise<Guide>;
 }
 export interface StorageAdapter {
   getItem(key: string): Promise<string | null>;

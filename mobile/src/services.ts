@@ -372,10 +372,26 @@ export function createApiService(
         signal,
       );
     },
-    getFacts: async (signal) =>
-      parseFacts(await request("/api/v1/facts/banana", {}, signal)),
-    getGuide: async (signal) =>
-      parseGuide(await request("/api/v1/guides/banana", {}, signal)),
+    getFacts: async (
+      produceOrSignal?: string | AbortSignal,
+      maybeSignal?: AbortSignal,
+    ) => {
+      const produce =
+        typeof produceOrSignal === "string" ? produceOrSignal : "banana";
+      const signal =
+        produceOrSignal instanceof AbortSignal ? produceOrSignal : maybeSignal;
+      return parseFacts(await request(`/api/v1/facts/${produce}`, {}, signal));
+    },
+    getGuide: async (
+      produceOrSignal?: string | AbortSignal,
+      maybeSignal?: AbortSignal,
+    ) => {
+      const produce =
+        typeof produceOrSignal === "string" ? produceOrSignal : "banana";
+      const signal =
+        produceOrSignal instanceof AbortSignal ? produceOrSignal : maybeSignal;
+      return parseGuide(await request(`/api/v1/guides/${produce}`, {}, signal));
+    },
     analysePhoto: async (photo, signal) => {
       if (
         !photo.uri ||
@@ -584,13 +600,69 @@ export function createPreviewService(
         );
         return scan;
       }),
-    getFacts: async (signal) => {
+    getFacts: async (
+      produceOrSignal?: string | AbortSignal,
+      maybeSignal?: AbortSignal,
+    ) => {
+      const signal =
+        produceOrSignal instanceof AbortSignal ? produceOrSignal : maybeSignal;
       active(signal);
-      return parseFacts(sampleFacts);
+      const produce =
+        typeof produceOrSignal === "string" ? produceOrSignal : "banana";
+      return produce === "apple"
+        ? parseFacts({
+            produce: "apple",
+            basis_g: 100,
+            status: "cached",
+            nutrients: {
+              energy_kcal: 52,
+              fat_g: 0.4,
+              sugars_g: 10.3,
+              carbohydrates_g: 11.4,
+              protein_g: 0.3,
+            },
+            source: {
+              provider: "fruityvice",
+              url: "https://www.fruityvice.com/api/fruit/apple",
+            },
+            fetched_at: "2026-11-15T00:00:00Z",
+            expires_at: "2026-11-16T00:00:00Z",
+          })
+        : parseFacts(sampleFacts);
     },
-    getGuide: async (signal) => {
+    getGuide: async (
+      produceOrSignal?: string | AbortSignal,
+      maybeSignal?: AbortSignal,
+    ) => {
+      const signal =
+        produceOrSignal instanceof AbortSignal ? produceOrSignal : maybeSignal;
       active(signal);
-      return parseGuide(sampleGuide);
+      const produce =
+        typeof produceOrSignal === "string" ? produceOrSignal : "banana";
+      return produce === "apple"
+        ? parseGuide({
+            id: "apple-selection",
+            version: "1",
+            produce: "apple",
+            title: "Choosing apples by visible appearance and condition",
+            points: [
+              "Unripe apples often display a dull green ground color.",
+              "Ground color shifts from green to pale yellow-green with developing blush.",
+              "Ripe apples show vibrant, full varietal coloration with bright, taut skin.",
+              "Overripe apples exhibit skin wrinkling or soft mealy texture.",
+              "Minor superficial russeting is cosmetic; large soft bruises indicate decay.",
+              "Store apples in refrigerator crisper at 0°C–4°C with high humidity.",
+              "Crisp ripe apples are ideal for fresh eating; softer apples for baking.",
+            ],
+            sources: [
+              {
+                title: "USDA United States Standards for Grades of Apples",
+                url: "https://www.ams.usda.gov/grades-standards/apple-grades-standards",
+                accessed_at: "2026-11-15",
+              },
+            ],
+          })
+        : parseGuide(sampleGuide);
     },
     reset: async () =>
       mutate(() =>

@@ -226,7 +226,7 @@ function ResultContent({
       </Card>
       {scan.guide && (
         <RowAction
-          title="Current banana guide"
+          title={scan.produce === "apple" ? "Current apple guide" : "Current banana guide"}
           subtitle={`This scan references guide ${scan.guide.id} · v${scan.guide.version}`}
           icon="leaf"
           onPress={() =>
@@ -789,15 +789,21 @@ function NutritionContent({ facts }: { facts: Facts }) {
 
 export function FactsScreen() {
   const { service, mode } = useAppController();
+  const [produce, setProduce] = useState<"banana" | "apple">("banana");
   const load = useCallback(
-    (signal: AbortSignal) => service.getFacts(signal),
-    [service],
+    (signal: AbortSignal) => service.getFacts(produce, signal),
+    [service, produce],
   );
   const resource = useResource(load);
+  const produceName = produce === "apple" ? "Apple" : "Banana";
   return (
     <Screen
       header={
-        <Header title="Banana facts" help={showHelp} settings={showSettings} />
+        <Header
+          title={`${produceName} facts`}
+          help={showHelp}
+          settings={showSettings}
+        />
       }
     >
       <ModeNotice />
@@ -809,7 +815,34 @@ export function FactsScreen() {
           Reference values, apart from your photo.
         </Text>
       </View>
-      {resource.loading && <Loading label="Loading banana nutrition…" />}
+      <View style={{ flexDirection: "row", gap: 8, marginVertical: 4 }}>
+        {(["banana", "apple"] as const).map((p) => (
+          <Pressable
+            key={p}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: produce === p }}
+            onPress={() => setProduce(p)}
+            style={{
+              paddingVertical: 8,
+              paddingHorizontal: 16,
+              borderRadius: 20,
+              backgroundColor: produce === p ? colors.accent : colors.soft,
+            }}
+          >
+            <Text
+              style={{
+                color: produce === p ? colors.white : colors.ink,
+                fontWeight: produce === p ? "700" : "500",
+                textTransform: "capitalize",
+                fontSize: 14,
+              }}
+            >
+              {p}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      {resource.loading && <Loading label={`Loading ${produce} nutrition…`} />}
       {resource.error && (
         <ErrorPanel error={resource.error} retry={resource.refresh} />
       )}
@@ -824,18 +857,22 @@ export function FactsScreen() {
         </>
       )}
       <RowAction
-        title="Banana appearance guide"
+        title={`${produceName} appearance guide`}
         subtitle={
           mode === "preview"
             ? "Ripeness and condition are different. View the current draft."
             : "Ripeness and condition are different. View the current guide."
         }
         icon="leaf"
-        onPress={() => navigationRef.navigate("Guide")}
+        onPress={() =>
+          navigationRef.navigate("Guide", {
+            reference: { id: `${produce}-selection`, version: "1" },
+          })
+        }
       />
       <Text style={styles.secondary}>
-        Reference nutrition per 100 g does not describe your photographed banana
-        or indicate freshness.
+        Reference nutrition per 100 g does not describe your photographed{" "}
+        {produce} or indicate freshness.
       </Text>
     </Screen>
   );

@@ -481,19 +481,24 @@ export function GuideScreen({
   route,
 }: NativeStackScreenProps<RootRoutes, "Guide">) {
   const { service, mode } = useAppController();
+  const reference = route.params?.reference;
+  const produce = reference?.id?.startsWith("apple") ? "apple" : "banana";
   const load = useCallback(
-    (signal: AbortSignal) => service.getGuide(signal),
-    [service],
+    (signal: AbortSignal) => service.getGuide(produce, signal),
+    [service, produce],
   );
   const resource = useResource(load);
-  const reference = route.params?.reference;
+  const produceTitle =
+    resource.data?.produce === "apple" || produce === "apple"
+      ? "Apple guide"
+      : "Banana guide";
   return (
     <Screen
       header={<Header title="RipeWise" back={() => navigation.goBack()} />}
     >
       <View style={local.titleRow}>
         <View style={{ flex: 1, gap: 8 }}>
-          <Text style={styles.title}>Banana guide</Text>
+          <Text style={styles.title}>{produceTitle}</Text>
           <Text style={styles.body}>Visible ripeness, with limits.</Text>
         </View>
         <Sprig />
