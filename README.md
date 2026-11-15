@@ -76,6 +76,7 @@ flowchart LR
 | [Sprint 1 evaluation](docs/SPRINT_1_EVALUATION.md) | Scenario tests and ripeness metrics |
 | [Sprint 1 deliverables](docs/sprint_deliverables/sprint1_deliverables.md) | Submission checklist and evidence |
 | [Sprint 1 review](docs/SPRINT_1_REVIEW.md) | Feedback from Sprint Review |
+| [Sprint 2 evaluation](docs/SPRINT_2_EVALUATION.md) | Text assistant and MCP scenarios E-01 to E-06, traces in `evaluation/traces/sprint2/` |
 
 
 ---
