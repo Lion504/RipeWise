@@ -2,7 +2,7 @@
 
 Last updated: 4 November 2026.
 
-This is the full ordered Product Backlog for RipeWise. Items are grouped by sprint assignment. Sprint 1 items are complete or in progress. Sprint 2 and Sprint 3 items are candidates; order and scope may change after each Sprint Review.
+This is the full ordered Product Backlog for RipeWise. Items are grouped by sprint assignment. Sprint 1 items are complete. Sprint 2 items (10 work items, 5 Nov – 19 Nov 2026) are active. Sprint 3 items are candidates; order and scope may change after each Sprint Review.
 
 ---
 
@@ -42,20 +42,22 @@ This is the full ordered Product Backlog for RipeWise. Items are grouped by spri
 
 ---
 
-## Sprint 2
+## Sprint 2 — 5 November – 19 November 2026
 
 | ID | Item | Label | Owner | Status |
 |---|---|---|---|---|
-| SCRUM-14 | Build a baseline classifier | Fruit image classification | — | 🔲 To Do |
 | SCRUM-16 | Return predictions with uncertainty information | Fruit image classification | AI | 🔲 To Do |
-| SCRUM-20 | Support text-only requests | Backend | — | 🔲 To Do |
-| SCRUM-25 | Improve error handling and safe behavior | Evaluation, safety, and testing | — | 🔲 To Do |
-| SCRUM-32 | Create basic frontend functionality | Model integration and LLM | — | 🔲 To Do |
-| SCRUM-37 | Demonstrate an improved MCP integration | Backend | — | 🔲 To Do |
-| SCRUM-40 | Improved upload and analyze the fruit image | Backend | — | 🔲 To Do |
-| SCRUM-42 | Sprint 2 update the GitHub documentation, presentation, backlog | Course integration and documentation | — | 🔲 To Do |
+| SCRUM-25 | Improve error handling and safe behavior | Evaluation, safety, and testing | TM | 🔲 To Do |
+| SCRUM-20 | Support text-only requests | Backend | TM | 🔲 To Do |
+| SCRUM-32 | Improve frontend functionality | Model integration and LLM | TL | 🔲 To Do |
+| SCRUM-37 | Demonstrate an improved mcp integration | Backend | TM | 🔲 To Do |
+| SCRUM-40 | Improved upload and analyze the fruit image | Backend | TL | 🔲 To Do |
+| SCRUM-42 | Sprint 2 update the github documentation, presentation, backlog | Course integration and documentation | TA | 🔲 To Do |
+| SCRUM-44 | Improve model accuracy | Model integration and LLM | AI | 🔲 To Do |
+| SCRUM-45 | Expand the application to evaluate more fruits | Model integration and LLM | TA | 🔲 To Do |
+| SCRUM-46 | Create the unit test for backend and frontend | Backend | TM | 🔲 To Do |
 
-**Sprint 2 summary:** 8 items · all To Do
+**Sprint 2 summary:** 10 items · all To Do
 
 ---
 
