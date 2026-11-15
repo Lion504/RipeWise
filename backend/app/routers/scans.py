@@ -14,11 +14,13 @@ from fastapi import (
     status,
 )
 
+from typing import get_args
+
 from app.config import Settings, get_settings
 from app.db import delete_scan, get_scan, list_scans, save_scan
 from app.dependencies import get_db
 from app.errors import InvalidRequestError, NotFoundError
-from app.schemas import Scan, ScanHistoryResponse
+from app.schemas import Produce, Scan, ScanHistoryResponse
 from app.services.images import read_image_stream, validate_image
 from app.services.inference import run_inference
 
@@ -29,7 +31,7 @@ router = APIRouter(prefix="/api/v1/scans", tags=["Scans"])
     "",
     response_model=Scan,
     status_code=status.HTTP_200_OK,
-    summary="Upload banana photo for assessment",
+    summary="Upload produce photo for assessment",
     responses={
         200: {"description": "Saved scan assessment object."},
         413: {"description": "Image exceeds 10 MiB or 20M pixels."},
@@ -45,14 +47,15 @@ async def create_scan(
     ),
     expected_produce: str | None = Form(
         default=None,
-        description="Optional produce hint; initially accepts only 'banana'.",
+        description="Optional produce hint, e.g. 'banana' or 'apple'.",
     ),
     settings: Settings = Depends(get_settings),
     conn: sqlite3.Connection = Depends(get_db),
 ) -> Scan:
     """Analyze an uploaded produce photo and persist the resulting scan record."""
-    if expected_produce is not None and expected_produce != "banana":
-        raise InvalidRequestError("expected_produce currently only accepts 'banana'.")
+    if expected_produce is not None and expected_produce not in get_args(Produce):
+        supported = ", ".join(repr(p) for p in get_args(Produce))
+        raise InvalidRequestError(f"expected_produce must be one of {supported}.")
 
     # Securely stream upload with early-abort bounds check, then validate image
     image_bytes = await read_image_stream(image)

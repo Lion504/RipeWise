@@ -20,8 +20,8 @@ class Nutrients(BaseModel):
 
 
 class FactsSource(BaseModel):
-    provider: Literal["fruityvice"]
-    url: Literal["https://www.fruityvice.com/api/fruit/banana"]
+    provider: str = Field(min_length=1, max_length=64)
+    url: str = Field(min_length=1, max_length=256)
 
 
 class FactsPayload(BaseModel):

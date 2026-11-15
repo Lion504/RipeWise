@@ -86,9 +86,41 @@ def test_get_facts_live_and_cached(client: TestClient, monkeypatch):
     response2 = client.get("/api/v1/facts/banana")
     assert response2.status_code == 200
     data2 = response2.json()
+    assert data2["produce"] == "banana"
     assert data2["status"] == "cached"
+    assert data2["basis_g"] == 100
     assert data2["nutrients"] == data1["nutrients"]
+    assert data2["source"] == data1["source"]
     assert data2["fetched_at"] == data1["fetched_at"]
+    assert data2["expires_at"] == data1["expires_at"]
+
+
+def test_get_facts_apple_live(client: TestClient, monkeypatch):
+    apple_response = {
+        "name": "Apple",
+        "id": 6,
+        "nutritions": {
+            "calories": 52.0,
+            "fat": 0.4,
+            "sugar": 10.3,
+            "carbohydrates": 11.4,
+            "protein": 0.3,
+        },
+    }
+
+    async def mock_get(*args, **kwargs):
+        req = httpx.Request("GET", "https://www.fruityvice.com/api/fruit/apple")
+        return httpx.Response(200, json=apple_response, request=req)
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", mock_get)
+
+    response = client.get("/api/v1/facts/apple")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["produce"] == "apple"
+    assert data["status"] == "live"
+    assert data["nutrients"]["energy_kcal"] == 52.0
+    assert data["source"]["url"] == "https://www.fruityvice.com/api/fruit/apple"
 
 
 def test_get_facts_stale_fallback(

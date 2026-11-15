@@ -43,6 +43,17 @@ def test_get_guide_banana_success(client: TestClient):
     assert "url" in data["sources"][0]
 
 
+def test_get_guide_apple_success(client: TestClient):
+    response = client.get("/api/v1/guides/apple")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["id"] == "apple-selection"
+    assert data["produce"] == "apple"
+    assert data["version"] == "1"
+    assert len(data["points"]) == 7
+    assert data["title"] == "Choosing apples by visible appearance and condition"
+
+
 def test_get_guide_unsupported_produce(client: TestClient):
     response = client.get("/api/v1/guides/watermelon")
     assert response.status_code == 404

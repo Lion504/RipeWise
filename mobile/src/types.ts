@@ -3,11 +3,12 @@ export type Settings = { mode: AppMode; backendUrl: string };
 export type Ripeness = "unripe" | "turning" | "ripe" | "overripe";
 export type Condition =
   "no_obvious_defects" | "minor_defects" | "major_defects" | "possible_decay";
+export type Produce = "banana" | "apple";
 export type Scan = {
   id: string;
   created_at: string;
   status: "assessed" | "unclear" | "unsupported";
-  produce: "banana" | null;
+  produce: string | null;
   ripeness: Ripeness | null;
   visible_condition: Condition | null;
   observations: string[];
@@ -33,7 +34,7 @@ export type Photo = {
   mimeType?: "image/jpeg" | "image/png";
 };
 export type Facts = {
-  produce: "banana";
+  produce: string;
   status: "live" | "cached" | "stale" | "unavailable";
   basis_g: 100;
   nutrients: {
@@ -50,7 +51,7 @@ export type Facts = {
 export type Guide = {
   id: string;
   version: string;
-  produce: "banana";
+  produce: string;
   title: string;
   points: string[];
   sources: { title: string; url: string; accessed_at: string }[];

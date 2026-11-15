@@ -123,8 +123,8 @@ def test_upgrade_preserves_assessment_cache_and_guide_reference(tmp_path):
                 "guide_points",
             )
         }
-        assert migrate(conn) == 2
-        assert migrate(conn) == 2
+        assert migrate(conn) == 3
+        assert migrate(conn) == 3
         for table, rows in before.items():
             assert [
                 tuple(row) for row in conn.execute(f"SELECT * FROM {table}")
@@ -132,9 +132,10 @@ def test_upgrade_preserves_assessment_cache_and_guide_reference(tmp_path):
         assert get_scan(conn, "real_scan") == stored
         assert get_cached_facts(conn, "banana").nutrients.energy_kcal == 96
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
-        assert seed_guides(conn) == 1
+        assert seed_guides(conn) == 2
         assert seed_guides(conn) == 0
         assert get_latest_guide(conn, "banana-selection").version == "2"
+        assert get_latest_guide(conn, "apple-selection").version == "1"
         assert get_scan(conn, "real_scan").guide.version == "1"
         with pytest.raises(sqlite3.IntegrityError):
             with conn:
@@ -168,9 +169,14 @@ def test_null_identity_rejected_on_fresh_and_upgraded_database(
 
 @pytest.mark.parametrize("table", ["scans", "facts_cache"])
 def test_invalid_legacy_identity_rolls_back_upgrade_without_data_loss(tmp_path, table):
-    conn = legacy_database(tmp_path / "invalid-legacy.db")
+    conn = legacy_database(tmp_path / f"invalid-legacy-{table}.db")
     try:
-        seed_guides(conn)
+        legacy_seeds = tmp_path / f"legacy-seeds-{table}"
+        legacy_seeds.mkdir(exist_ok=True)
+        (legacy_seeds / "banana-selection-v1.json").write_text(
+            (GUIDES_DIR / "banana-selection-v1.json").read_text()
+        )
+        seed_guides(conn, legacy_seeds)
         save_scan(conn, assessment(), scan_id="keep_me")
         insert_raw_cache(conn)
         insert_null_key(conn, table)

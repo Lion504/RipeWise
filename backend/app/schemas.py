@@ -4,7 +4,7 @@ from typing import Literal, get_args
 
 from pydantic import BaseModel, Field, model_validator
 
-Produce = Literal["banana"]
+Produce = Literal["banana", "apple"]
 Status = Literal["assessed", "unclear", "unsupported"]
 Ripeness = Literal["unripe", "turning", "ripe", "overripe"]
 VisibleCondition = Literal[

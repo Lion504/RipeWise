@@ -97,7 +97,8 @@ export function parseScan(value: unknown): Scan {
   const r = record(value),
     inference = record(r.inference);
   const status = member(r.status, ["assessed", "unclear", "unsupported"]);
-  const produce = r.produce === null ? null : member(r.produce, ["banana"]);
+  const produce =
+    r.produce === null ? null : member(r.produce, ["banana", "apple"]);
   const ripeness =
     r.ripeness === null
       ? null
@@ -123,7 +124,7 @@ export function parseScan(value: unknown): Scan {
     invalid();
   if (
     status === "assessed" &&
-    (produce !== "banana" || (ripeness === null && visible_condition === null))
+    (produce === null || (ripeness === null && visible_condition === null))
   )
     invalid();
   if (
@@ -174,7 +175,8 @@ export function parseFacts(value: unknown): Facts {
   const r = record(value),
     source = record(r.source);
   const status = member(r.status, ["live", "cached", "stale", "unavailable"]);
-  if (r.produce !== "banana" || r.basis_g !== 100) invalid();
+  const produce = member(r.produce, ["banana", "apple"]);
+  if (r.basis_g !== 100) invalid();
   let nutrients: Facts["nutrients"] = null,
     fetched_at: string | null = null,
     expires_at: string | null = null;
@@ -195,7 +197,7 @@ export function parseFacts(value: unknown): Facts {
     if (Date.parse(expires_at) <= Date.parse(fetched_at)) invalid();
   }
   return {
-    produce: "banana",
+    produce,
     basis_g: 100,
     status,
     nutrients,
@@ -206,11 +208,12 @@ export function parseFacts(value: unknown): Facts {
 }
 export function parseGuide(value: unknown): Guide {
   const r = record(value);
-  if (r.produce !== "banana" || !Array.isArray(r.sources)) invalid();
+  const produce = member(r.produce, ["banana", "apple"]);
+  if (!Array.isArray(r.sources)) invalid();
   return {
     id: text(r.id),
     version: text(r.version),
-    produce: "banana",
+    produce,
     title: text(r.title),
     points: strings(r.points),
     sources: (r.sources as unknown[]).map((value) => {

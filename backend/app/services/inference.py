@@ -31,6 +31,7 @@ from app.schemas import (
     Status,
     VisibleCondition,
 )
+from app.services.images import prepare_for_model
 from app.tools import SCAN_TOOL_NAMES, make_database_tools
 
 logger = logging.getLogger("ripewise.inference")
@@ -70,36 +71,33 @@ SYSTEM_PROMPT = """You are an expert produce quality and ripeness assessor for R
 Your task is to analyze the provided produce photo and produce an accurate visual assessment.
 
 Guidelines:
-1. Target Produce: Initially only bananas are supported.
-   - If the photo clearly shows a banana, set status to 'assessed'.
+1. Target Produce: RipeWise supports bananas and apples.
+   - If the photo clearly shows a supported produce item (banana or apple), set status to 'assessed' and set 'produce' to that item.
    - If the photo is too blurry, dark, obstructed, or ambiguous to determine, set status to 'unclear'.
-   - If the photo clearly contains no banana (e.g. car, person, shoe), set status to 'unsupported'.
+   - If the photo clearly contains none of the supported produce (e.g. car, person, shoe), set status to 'unsupported'.
 
 2. Assessment Vocabulary (docs/BANANA_LABELS.md):
    - Ripeness: 'unripe', 'turning', 'ripe', 'overripe', or null
    - Visible Condition: 'no_obvious_defects', 'minor_defects', 'major_defects', 'possible_decay', or null
 
-3. Tool Usage:
-   - When you assess a banana's ripeness stage, you MUST invoke the `get_produce_guide` tool with the assessed stage (e.g. stage='ripe') to retrieve stored guidance points.
-   - If you are not sure the photo shows supported produce, you may call
-     `list_supported_produce`; anything it does not list is 'unsupported'.
-
-   Describe visible appearance only. Do not give a freshness percentage, food-safety
-   verdict, consumption-time recommendation, or automatic buy decision. Spotting
-   alone does not establish decay; a photo cannot establish internal quality.
+3. Produce Guidance & Efficiency:
+   - Describe visible appearance only. Do not give a freshness percentage, food-safety
+     verdict, consumption-time recommendation, or automatic buy decision. Spotting
+     or surface russeting alone does not establish decay; a photo cannot establish internal quality.
+   - You MUST assess the photo directly and output the final JSON in a single step without invoking tools, unless the produce is completely unrecognizable.
 
 4. Output Format:
-   Your final output MUST be a single valid JSON object adhering strictly to this schema:
+   Your output MUST be ONLY a single valid JSON object adhering strictly to this schema:
    {
      "status": "assessed" | "unclear" | "unsupported",
-     "produce": "banana" | null,
+     "produce": "banana" | "apple" | null,
      "ripeness": "unripe" | "turning" | "ripe" | "overripe" | null,
      "visible_condition": "no_obvious_defects" | "minor_defects" | "major_defects" | "possible_decay" | null,
      "observations": ["observation 1", "observation 2"],
      "selection_note": "A clear, helpful summary note explaining the visible evidence.",
      "limitations": ["Limitation note stating internal quality or firmness cannot be determined from a photo."]
    }
-   Do not include any text outside the JSON object.
+   Do not include any text outside the JSON object. Directly output the JSON.
 """
 
 
@@ -128,25 +126,42 @@ def extract_json_from_text(text: str) -> dict[str, Any]:
     return parsed
 
 
-def generate_mock_scan(conn: sqlite3.Connection, duration_ms: int = 150) -> ScanCreate:
-    """Produce a realistic mock banana assessment adhering to docs/API.md."""
-    latest_guide = get_latest_guide(conn, PRODUCE_GUIDE_KEYS["banana"])
+def generate_mock_scan(
+    conn: sqlite3.Connection,
+    produce: str = "banana",
+    duration_ms: int = 150,
+) -> ScanCreate:
+    """Produce a realistic mock produce assessment adhering to docs/API.md."""
+    target_produce = produce if produce in PRODUCE_GUIDE_KEYS else "banana"
+    latest_guide = get_latest_guide(conn, PRODUCE_GUIDE_KEYS[target_produce])
     guide_ref = (
         GuideRef(id=latest_guide.id, version=latest_guide.version)
         if latest_guide
         else None
     )
 
-    return ScanCreate(
-        status="assessed",
-        produce="banana",
-        ripeness="ripe",
-        visible_condition="minor_defects",
-        observations=[
+    if target_produce == "apple":
+        observations = [
+            "The skin exhibits vibrant red coloration with healthy taut texture.",
+            "No significant bruising, soft spots, or surface punctures are visible.",
+        ]
+        selection_note = "The visible taut skin and full color suggest a crisp, ripe apple."
+        condition = "no_obvious_defects"
+    else:
+        observations = [
             "The peel is predominantly yellow with minimal green remaining at the stem.",
             "Minor superficial scratches and light surface marks are visible on the outer curve.",
-        ],
-        selection_note="The visible yellow peel suggests a ripe banana with minor surface marks.",
+        ]
+        selection_note = "The visible yellow peel suggests a ripe banana with minor surface marks."
+        condition = "minor_defects"
+
+    return ScanCreate(
+        status="assessed",
+        produce=target_produce,
+        ripeness="ripe",
+        visible_condition=condition,
+        observations=observations,
+        selection_note=selection_note,
         limitations=[
             "Firmness, internal quality, smell, and spoilage cannot be assessed from this photo.",
         ],
@@ -181,18 +196,22 @@ async def execute_langchain_inference(
             model=settings.model_name,
             timeout=settings.model_timeout_seconds,
             max_retries=0,
-            temperature=0.2,
+            temperature=0.1,
+            max_tokens=250,
         )
 
     model_with_tools = llm.bind_tools(tools)
 
-    # Encode image to base64 data URL
-    b64_image = base64.b64encode(image_bytes).decode("utf-8")
+    # Shrink and prepare image for fast local vision inference
+    prepared_bytes = prepare_for_model(image_bytes, mime_type=image_mime_type)
+    b64_image = base64.b64encode(prepared_bytes).decode("utf-8")
     image_data_url = f"data:{image_mime_type};base64,{b64_image}"
 
-    prompt_text = "Assess this banana produce photo."
-    if expected_produce:
-        prompt_text += f" Expected produce hint: {expected_produce}."
+    prompt_text = (
+        f"Assess this {expected_produce} produce photo."
+        if expected_produce
+        else "Assess this produce photo."
+    )
 
     messages: list[Any] = [
         SystemMessage(content=SYSTEM_PROMPT),
@@ -295,7 +314,7 @@ def _scan_from_reply(
             guide=(
                 used_guide
                 if parsed_json["status"] != "unsupported"
-                and parsed_json["produce"] == "banana"
+                and parsed_json["produce"] in PRODUCE_GUIDE_KEYS
                 else None
             ),
             inference=Inference(
@@ -328,7 +347,9 @@ async def run_inference(
 
     if settings.model_mode == "mock":
         elapsed_ms = max(1, int((time.perf_counter() - start_time) * 1000))
-        return generate_mock_scan(conn, duration_ms=elapsed_ms)
+        return generate_mock_scan(
+            conn, produce=expected_produce or "banana", duration_ms=elapsed_ms
+        )
 
     try:
         with anyio.fail_after(settings.model_timeout_seconds):

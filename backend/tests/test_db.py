@@ -68,8 +68,8 @@ def scan(**overrides) -> ScanCreate:
 
 
 def test_migrate_sets_version_and_is_idempotent(conn):
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
-    assert migrate(conn) == 2
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+    assert migrate(conn) == 3
     assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
 
 

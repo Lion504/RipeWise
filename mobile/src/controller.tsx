@@ -90,6 +90,7 @@ export function AppProvider({ children }: React.PropsWithChildren) {
         ? preview
         : createApiService(settings.backendUrl, {
             platform: Platform.OS === "web" ? "web" : "native",
+            scanTimeoutMs: 180000,
           }),
     [preview, settings],
   );
