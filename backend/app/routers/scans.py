@@ -1,6 +1,7 @@
 """Scan history and assessment endpoints (docs/API.md)."""
 
 import sqlite3
+from typing import get_args
 
 from fastapi import (
     APIRouter,
@@ -13,8 +14,6 @@ from fastapi import (
     UploadFile,
     status,
 )
-
-from typing import get_args
 
 from app.config import Settings, get_settings
 from app.db import delete_scan, get_scan, list_scans, save_scan
@@ -31,7 +30,7 @@ router = APIRouter(prefix="/api/v1/scans", tags=["Scans"])
     "",
     response_model=Scan,
     status_code=status.HTTP_200_OK,
-    summary="Upload produce photo for assessment",
+    summary="Upload item photo for assessment",
     responses={
         200: {"description": "Saved scan assessment object."},
         413: {"description": "Image exceeds 10 MiB or 20M pixels."},
@@ -47,12 +46,12 @@ async def create_scan(
     ),
     expected_produce: str | None = Form(
         default=None,
-        description="Optional produce hint, e.g. 'banana' or 'apple'.",
+        description="Optional item hint, e.g. 'banana', 'apple', or 'tomato'.",
     ),
     settings: Settings = Depends(get_settings),
     conn: sqlite3.Connection = Depends(get_db),
 ) -> Scan:
-    """Analyze an uploaded produce photo and persist the resulting scan record."""
+    """Analyze an uploaded item photo and persist the resulting scan record."""
     if expected_produce is not None and expected_produce not in get_args(Produce):
         supported = ", ".join(repr(p) for p in get_args(Produce))
         raise InvalidRequestError(f"expected_produce must be one of {supported}.")
@@ -96,7 +95,7 @@ def get_scans(
     ),
     conn: sqlite3.Connection = Depends(get_db),
 ) -> ScanHistoryResponse:
-    """List saved banana scan history ordered newest first, with ID breaking timestamp ties."""
+    """List saved item scan history ordered newest first, with ID breaking timestamp ties."""
     items, total = list_scans(conn, limit=limit, offset=offset)
     return ScanHistoryResponse(
         items=items,

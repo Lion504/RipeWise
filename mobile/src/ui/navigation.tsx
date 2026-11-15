@@ -82,7 +82,7 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
               key={route.key}
               accessibilityRole="tab"
               accessibilityLabel={
-                route.name === "Facts" ? "Banana facts" : route.name
+                route.name === "Facts" ? "Nutrition facts" : route.name
               }
               accessibilityState={{ selected }}
               onPress={() => {

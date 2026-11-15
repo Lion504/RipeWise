@@ -123,6 +123,34 @@ def test_get_facts_apple_live(client: TestClient, monkeypatch):
     assert data["source"]["url"] == "https://www.fruityvice.com/api/fruit/apple"
 
 
+def test_get_facts_tomato_live(client: TestClient, monkeypatch):
+    tomato_response = {
+        "name": "Tomato",
+        "id": 5,
+        "nutritions": {
+            "calories": 18.0,
+            "fat": 0.2,
+            "sugar": 2.6,
+            "carbohydrates": 3.9,
+            "protein": 0.9,
+        },
+    }
+
+    async def mock_get(*args, **kwargs):
+        req = httpx.Request("GET", "https://www.fruityvice.com/api/fruit/tomato")
+        return httpx.Response(200, json=tomato_response, request=req)
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", mock_get)
+
+    response = client.get("/api/v1/facts/tomato")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["produce"] == "tomato"
+    assert data["status"] == "live"
+    assert data["nutrients"]["energy_kcal"] == 18.0
+    assert data["source"]["url"] == "https://www.fruityvice.com/api/fruit/tomato"
+
+
 def test_get_facts_stale_fallback(
     client: TestClient, db_conn: sqlite3.Connection, monkeypatch
 ):

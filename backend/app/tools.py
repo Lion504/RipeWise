@@ -35,7 +35,7 @@ COMPARED_FIELDS = ("status", "produce", "ripeness", "visible_condition")
 class ProduceGuideArgs(BaseModel):
     produce: Produce = Field(
         default="banana",
-        description="Produce type the guidance is for, e.g. 'banana'.",
+        description="Item type the guidance is for, e.g. 'banana'.",
     )
     stage: Ripeness = Field(
         description="Ripeness stage assessed from the photo, e.g. 'ripe'."
@@ -48,9 +48,7 @@ class ProduceGuideArgs(BaseModel):
 
 
 class NutritionArgs(BaseModel):
-    produce: Produce = Field(
-        default="banana", description="Produce type, e.g. 'banana'."
-    )
+    produce: Produce = Field(default="banana", description="Item type, e.g. 'banana'.")
 
 
 class CompareScansArgs(BaseModel):
@@ -79,7 +77,7 @@ class ScanHistoryArgs(BaseModel):
     status: Status | None = Field(
         default=None,
         description="Only scans with this status; 'unclear' means the photo could "
-        "not be assessed, 'unsupported' means no banana was found. Set it only "
+        "not be assessed, 'unsupported' means no supported item was found. Set it only "
         "when the user asks about unclear or unsupported scans.",
     )
     days: int | None = Field(
@@ -108,9 +106,9 @@ def make_database_tools(
     def get_produce_guide(
         stage: str, topic: str | None = None, produce: str = "banana"
     ) -> dict:
-        """Look up reviewed produce-selection guidance for a ripeness stage.
+        """Look up reviewed item-selection guidance for a ripeness stage.
 
-        Call this after assessing a produce photo to explain what the visible
+        Call this after assessing an item photo to explain what the visible
         stage means for the buyer. Use only the returned points and cite their
         sources; if none are returned, say that no reviewed guidance is stored.
         """
@@ -133,7 +131,7 @@ def make_database_tools(
         }
         if not points:
             result["message"] = (
-                f"No reviewed guidance is stored for produce={produce!r}, "
+                f"No reviewed guidance is stored for item={produce!r}, "
                 f"stage={stage!r}" + (f" and topic={topic!r}" if topic else "") + "."
             )
         return result
@@ -189,10 +187,10 @@ def make_database_tools(
 
     @tool("list_supported_produce")
     def list_supported_produce() -> dict:
-        """List the produce types RipeWise can assess from a photo.
+        """List the item types RipeWise can assess from a photo.
 
         Call this when unsure whether a photo or question is about supported
-        produce. Anything not listed is unsupported: say so instead of
+        items. Anything not listed is unsupported: say so instead of
         assessing it. Each entry says whether reviewed guidance is stored.
         """
         produce = []
@@ -210,11 +208,11 @@ def make_database_tools(
 
     @tool("get_nutrition_facts", args_schema=NutritionArgs)
     async def get_nutrition_facts(produce: str = "banana") -> dict:
-        """Look up reference nutrition facts per 100 g for a produce type.
+        """Look up reference nutrition facts per 100 g for an item type.
 
         Call this when the user asks about calories, sugar, carbohydrates, fat
         or protein. Values come from Fruityvice or a recent saved copy and
-        describe the produce in general, not the photographed fruit or its
+        describe the item in general, not the photographed fruit or its
         ripeness. Name the source and the status: 'stale' means an older saved
         copy, 'unavailable' means no values could be found.
         """
@@ -225,7 +223,7 @@ def make_database_tools(
     def compare_scans(first_scan_id: str, second_scan_id: str) -> dict:
         """Compare two saved scans by their IDs.
 
-        Call this when the user wants to compare two scanned bananas; get the
+        Call this when the user wants to compare two scanned items; get the
         IDs from get_scan_history first. The comparison uses the saved labels
         only: report the returned summary and do not add other differences.
         Records marked `sample: true` are demo data, not real assessments.

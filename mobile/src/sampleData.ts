@@ -32,7 +32,7 @@ export const sampleScans: Scan[] = [
     ripeness: null,
     visible_condition: null,
     observations: ["This example shows an unclear result."],
-    selection_note: "Take a clearer photo of one banana in even light.",
+    selection_note: "Take a clearer photo in even light.",
     limitations: ["Sample data only. No photo was analysed."],
     guide: null,
     inference: { mode: "mock", model: null, duration_ms: 0 },
@@ -46,7 +46,7 @@ export const sampleScans: Scan[] = [
     visible_condition: null,
     observations: ["This example shows an unsupported subject."],
     selection_note:
-      "RipeWise currently supports bananas. Try a photo of one banana.",
+      "RipeWise currently supports bananas, apples, and tomatoes. Try a photo of one supported item.",
     limitations: ["Sample data only. No photo was analysed."],
     guide: null,
     inference: { mode: "mock", model: null, duration_ms: 0 },

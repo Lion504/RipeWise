@@ -61,36 +61,36 @@ class ModelAssessment(BaseModel):
 ASSESSMENT_RESPONSE_FORMAT = {
     "type": "json_schema",
     "json_schema": {
-        "name": "banana_assessment",
+        "name": "item_assessment",
         "strict": True,
         "schema": ModelAssessment.model_json_schema(),
     },
 }
 
-SYSTEM_PROMPT = """You are an expert produce quality and ripeness assessor for RipeWise.
-Your task is to analyze the provided produce photo and produce an accurate visual assessment.
+SYSTEM_PROMPT = """You are an expert quality and ripeness assessor for RipeWise.
+Your task is to analyze the provided item photo and produce an accurate visual assessment.
 
 Guidelines:
-1. Target Produce: RipeWise supports bananas and apples.
-   - If the photo clearly shows a supported produce item (banana or apple), set status to 'assessed' and set 'produce' to that item.
+1. Target Items: RipeWise supports bananas, apples, and tomatoes.
+   - If the photo clearly shows a supported item (banana, apple, or tomato), set status to 'assessed' and set 'produce' to that item.
    - If the photo is too blurry, dark, obstructed, or ambiguous to determine, set status to 'unclear'.
-   - If the photo clearly contains none of the supported produce (e.g. car, person, shoe), set status to 'unsupported'.
+   - If the photo clearly contains none of the supported items (e.g. car, person, shoe), set status to 'unsupported'.
 
 2. Assessment Vocabulary (docs/BANANA_LABELS.md):
    - Ripeness: 'unripe', 'turning', 'ripe', 'overripe', or null
    - Visible Condition: 'no_obvious_defects', 'minor_defects', 'major_defects', 'possible_decay', or null
 
-3. Produce Guidance & Efficiency:
+3. Guidance & Efficiency:
    - Describe visible appearance only. Do not give a freshness percentage, food-safety
      verdict, consumption-time recommendation, or automatic buy decision. Spotting
      or surface russeting alone does not establish decay; a photo cannot establish internal quality.
-   - You MUST assess the photo directly and output the final JSON in a single step without invoking tools, unless the produce is completely unrecognizable.
+   - You MUST assess the photo directly and output the final JSON in a single step without invoking tools, unless the item is completely unrecognizable.
 
 4. Output Format:
    Your output MUST be ONLY a single valid JSON object adhering strictly to this schema:
    {
      "status": "assessed" | "unclear" | "unsupported",
-     "produce": "banana" | "apple" | null,
+     "produce": "banana" | "apple" | "tomato" | null,
      "ripeness": "unripe" | "turning" | "ripe" | "overripe" | null,
      "visible_condition": "no_obvious_defects" | "minor_defects" | "major_defects" | "possible_decay" | null,
      "observations": ["observation 1", "observation 2"],
@@ -131,7 +131,7 @@ def generate_mock_scan(
     produce: str = "banana",
     duration_ms: int = 150,
 ) -> ScanCreate:
-    """Produce a realistic mock produce assessment adhering to docs/API.md."""
+    """Produce a realistic mock assessment adhering to docs/API.md."""
     target_produce = produce if produce in PRODUCE_GUIDE_KEYS else "banana"
     latest_guide = get_latest_guide(conn, PRODUCE_GUIDE_KEYS[target_produce])
     guide_ref = (
@@ -145,14 +145,25 @@ def generate_mock_scan(
             "The skin exhibits vibrant red coloration with healthy taut texture.",
             "No significant bruising, soft spots, or surface punctures are visible.",
         ]
-        selection_note = "The visible taut skin and full color suggest a crisp, ripe apple."
+        selection_note = (
+            "The visible taut skin and full color suggest a crisp, ripe apple."
+        )
+        condition = "no_obvious_defects"
+    elif target_produce == "tomato":
+        observations = [
+            "The skin exhibits an even, glossy light-red to red color across the surface.",
+            "No radial growth cracks, blossom-end rot, or soft bruising are visible.",
+        ]
+        selection_note = "The visible uniform red skin suggests a ripe, firm tomato suitable for slicing."
         condition = "no_obvious_defects"
     else:
         observations = [
             "The peel is predominantly yellow with minimal green remaining at the stem.",
             "Minor superficial scratches and light surface marks are visible on the outer curve.",
         ]
-        selection_note = "The visible yellow peel suggests a ripe banana with minor surface marks."
+        selection_note = (
+            "The visible yellow peel suggests a ripe banana with minor surface marks."
+        )
         condition = "minor_defects"
 
     return ScanCreate(
@@ -208,9 +219,9 @@ async def execute_langchain_inference(
     image_data_url = f"data:{image_mime_type};base64,{b64_image}"
 
     prompt_text = (
-        f"Assess this {expected_produce} produce photo."
+        f"Assess this {expected_produce} Item photo."
         if expected_produce
-        else "Assess this produce photo."
+        else "Assess this Item photo."
     )
 
     messages: list[Any] = [
@@ -232,7 +243,7 @@ async def execute_langchain_inference(
     try:
         response: AIMessage = await model_with_tools.ainvoke(messages)
 
-        # Handle tool calling loop (if the model requests produce guide or history)
+        # Handle tool calling loop (if the model requests item guide or history)
         if response.tool_calls:
             messages.append(response)
             for call in response.tool_calls:

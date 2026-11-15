@@ -3,12 +3,12 @@ export type Settings = { mode: AppMode; backendUrl: string };
 export type Ripeness = "unripe" | "turning" | "ripe" | "overripe";
 export type Condition =
   "no_obvious_defects" | "minor_defects" | "major_defects" | "possible_decay";
-export type Produce = "banana" | "apple";
+export type Produce = "banana" | "apple" | "tomato";
 export type Scan = {
   id: string;
   created_at: string;
   status: "assessed" | "unclear" | "unsupported";
-  produce: string | null;
+  produce: Produce | null;
   ripeness: Ripeness | null;
   visible_condition: Condition | null;
   observations: string[];
@@ -34,7 +34,7 @@ export type Photo = {
   mimeType?: "image/jpeg" | "image/png";
 };
 export type Facts = {
-  produce: string;
+  produce: Produce;
   status: "live" | "cached" | "stale" | "unavailable";
   basis_g: 100;
   nutrients: {
@@ -51,7 +51,7 @@ export type Facts = {
 export type Guide = {
   id: string;
   version: string;
-  produce: string;
+  produce: Produce;
   title: string;
   points: string[];
   sources: { title: string; url: string; accessed_at: string }[];
@@ -67,8 +67,14 @@ export interface RipeWiseService {
   ): Promise<ScanPage>;
   getScan(id: string, signal?: AbortSignal): Promise<Scan>;
   deleteScan(id: string, signal?: AbortSignal): Promise<void>;
-  getFacts(produce?: string | AbortSignal, signal?: AbortSignal): Promise<Facts>;
-  getGuide(produce?: string | AbortSignal, signal?: AbortSignal): Promise<Guide>;
+  getFacts(
+    produce?: Produce | AbortSignal,
+    signal?: AbortSignal,
+  ): Promise<Facts>;
+  getGuide(
+    produce?: Produce | AbortSignal,
+    signal?: AbortSignal,
+  ): Promise<Guide>;
 }
 export interface StorageAdapter {
   getItem(key: string): Promise<string | null>;

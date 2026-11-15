@@ -400,9 +400,9 @@ export function HelpScreen({
             A clearer photo helps
           </Text>
         </View>
-        <Text style={styles.body}>One banana. Good, even light.</Text>
+        <Text style={styles.body}>One item. Good, even light.</Text>
         <Text style={styles.body}>
-          Keep the peel visible. If the result is unclear, follow its
+          Keep the surface visible. If the result is unclear, follow its
           explanation and retake the photo.
         </Text>
       </Card>
@@ -442,8 +442,8 @@ export function HelpScreen({
       <Card>
         <Text style={styles.heading}>Nutrition is a reference</Text>
         <Text style={styles.body}>
-          Banana nutrition is separate information per 100 g from Fruityvice. It
-          does not describe the photographed banana or indicate freshness.
+          Item nutrition is separate information per 100 g from Fruityvice. It
+          does not describe your photographed item or indicate freshness.
         </Text>
       </Card>
       <RowAction
@@ -463,7 +463,7 @@ export function HelpScreen({
         </Card>
       )}
       <RowAction
-        title="Banana appearance guide"
+        title="Item appearance guide"
         subtitle={
           mode === "preview"
             ? "Current draft · review pending"
@@ -482,16 +482,20 @@ export function GuideScreen({
 }: NativeStackScreenProps<RootRoutes, "Guide">) {
   const { service, mode } = useAppController();
   const reference = route.params?.reference;
-  const produce = reference?.id?.startsWith("apple") ? "apple" : "banana";
+  const produce =
+    route.params?.produce ||
+    (reference?.id?.startsWith("tomato")
+      ? "tomato"
+      : reference?.id?.startsWith("apple")
+        ? "apple"
+        : "banana");
   const load = useCallback(
     (signal: AbortSignal) => service.getGuide(produce, signal),
     [service, produce],
   );
   const resource = useResource(load);
-  const produceTitle =
-    resource.data?.produce === "apple" || produce === "apple"
-      ? "Apple guide"
-      : "Banana guide";
+  const pName = resource.data?.produce || produce;
+  const produceTitle = `${pName.charAt(0).toUpperCase() + pName.slice(1)} guide`;
   return (
     <Screen
       header={<Header title="RipeWise" back={() => navigation.goBack()} />}
@@ -576,7 +580,7 @@ export function AboutScreen({
       </View>
       <Text style={styles.body}>
         RipeWise helps you understand visible ripeness and condition so you can
-        make your own produce-selection decisions.
+        make your own item-selection decisions.
       </Text>
       <Card soft>
         <Icon name="leaf" size={36} />
@@ -594,7 +598,7 @@ export function AboutScreen({
         onPress={showHelp}
       />
       <RowAction
-        title="Current banana guide"
+        title="Item appearance guide"
         subtitle="Read the guide and source references"
         icon="leaf"
         onPress={() => navigation.navigate("Guide")}

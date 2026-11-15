@@ -3,7 +3,7 @@
 import io
 
 from fastapi import UploadFile
-from PIL import Image, ImageFilter, ImageOps, ImageStat
+from PIL import Image, ImageOps
 
 from app.errors import (
     ImageTooLargeError,

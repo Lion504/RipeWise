@@ -112,6 +112,17 @@ def test_post_scan_with_apple_expected_produce(client: TestClient):
     assert response.json()["produce"] == "apple"
 
 
+def test_post_scan_with_tomato_expected_produce(client: TestClient):
+    jpeg_bytes = make_test_image(fmt="JPEG")
+    response = client.post(
+        "/api/v1/scans",
+        files={"image": ("test.jpg", jpeg_bytes, "image/jpeg")},
+        data={"expected_produce": "tomato"},
+    )
+    assert response.status_code == 200
+    assert response.json()["produce"] == "tomato"
+
+
 def test_post_scan_invalid_expected_produce(client: TestClient):
     jpeg_bytes = make_test_image(fmt="JPEG")
     response = client.post(

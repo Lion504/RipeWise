@@ -132,10 +132,11 @@ def test_upgrade_preserves_assessment_cache_and_guide_reference(tmp_path):
         assert get_scan(conn, "real_scan") == stored
         assert get_cached_facts(conn, "banana").nutrients.energy_kcal == 96
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
-        assert seed_guides(conn) == 2
+        assert seed_guides(conn) == 3
         assert seed_guides(conn) == 0
         assert get_latest_guide(conn, "banana-selection").version == "2"
         assert get_latest_guide(conn, "apple-selection").version == "1"
+        assert get_latest_guide(conn, "tomato-selection").version == "1"
         assert get_scan(conn, "real_scan").guide.version == "1"
         with pytest.raises(sqlite3.IntegrityError):
             with conn:

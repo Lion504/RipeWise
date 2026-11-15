@@ -13,18 +13,18 @@ router = APIRouter(prefix="/api/v1/facts", tags=["Facts"])
 @router.get(
     "/{produce}",
     response_model=NutritionFactsResponse,
-    summary="Get produce nutrition facts",
+    summary="Get item nutrition facts",
     responses={
         200: {
             "description": "Nutrition card reference with status (live, cached, stale, unavailable)."
         },
-        404: {"description": "Unsupported produce."},
+        404: {"description": "Unsupported item."},
     },
 )
 async def get_facts(
     produce: str = Path(
         ...,
-        description="Target produce name, e.g. 'banana'.",
+        description="Target item name, e.g. 'banana', 'apple', or 'tomato'.",
         min_length=1,
         max_length=32,
         pattern=r"^[a-z]+$",

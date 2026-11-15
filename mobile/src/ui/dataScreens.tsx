@@ -14,7 +14,14 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppController } from "../controller";
 import { deletePhoto, photoUri } from "../photoStore";
-import type { Condition, Facts, Photo, Ripeness, Scan } from "../types";
+import type {
+  Condition,
+  Facts,
+  Photo,
+  Produce,
+  Ripeness,
+  Scan,
+} from "../types";
 import {
   Badge,
   Button,
@@ -81,10 +88,10 @@ function ResultContent({
       {scan.status === "unsupported" ? (
         <Card soft>
           <Icon name="info" size={32} />
-          <Text style={styles.heading}>No supported banana found</Text>
+          <Text style={styles.heading}>No supported item found</Text>
           <Text style={styles.body}>
-            RipeWise currently assesses bananas. Try a photo with one banana
-            clearly in view.
+            RipeWise currently assesses bananas, apples, and tomatoes. Try a
+            photo with one clearly in view.
           </Text>
         </Card>
       ) : (
@@ -119,7 +126,7 @@ function ResultContent({
                     style={{ width: 104, height: 104, borderRadius: 16 }}
                     accessibilityLabel={
                       sample
-                        ? "Generic banana illustration"
+                        ? "Generic item illustration"
                         : "Photo taken for this assessment"
                     }
                   />
@@ -226,7 +233,11 @@ function ResultContent({
       </Card>
       {scan.guide && (
         <RowAction
-          title={scan.produce === "apple" ? "Current apple guide" : "Current banana guide"}
+          title={
+            scan.produce
+              ? `Current ${scan.produce.charAt(0).toUpperCase() + scan.produce.slice(1)} guide`
+              : "Current item guide"
+          }
           subtitle={`This scan references guide ${scan.guide.id} · v${scan.guide.version}`}
           icon="leaf"
           onPress={() =>
@@ -620,13 +631,13 @@ export function HistoryScreen({
               label="Take a photo"
               action={showScan}
             >
-              Take a banana photo to start your history.
+              Take a photo to start your history.
             </EmptyState>
           )}
           {items.map((scan) => (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`${scan.status === "unsupported" ? "No supported banana" : scan.ripeness ? ripenessLabels[scan.ripeness] : "Could not assess"}, ${readableDate(scan.created_at)}${scan.inference.mode === "mock" ? ", Demo result" : ""}`}
+              accessibilityLabel={`${scan.status === "unsupported" ? "No supported item" : scan.ripeness ? ripenessLabels[scan.ripeness] : "Could not assess"}, ${readableDate(scan.created_at)}${scan.inference.mode === "mock" ? ", Demo result" : ""}`}
               key={scan.id}
               onPress={() =>
                 navigation.navigate("SavedResult", { id: scan.id })
@@ -658,7 +669,7 @@ export function HistoryScreen({
                 <View style={{ flex: 1, gap: 6 }}>
                   <Text style={[styles.body, { fontWeight: "700" }]}>
                     {scan.status === "unsupported"
-                      ? "No supported banana"
+                      ? "No supported item"
                       : scan.ripeness
                         ? ripenessLabels[scan.ripeness]
                         : "Could not assess"}
@@ -667,7 +678,7 @@ export function HistoryScreen({
                     {scan.status === "unclear"
                       ? "Clearer photo needed"
                       : scan.status === "unsupported"
-                        ? "Try a banana photo"
+                        ? "Try a photo of a supported item"
                         : scan.visible_condition
                           ? conditionLabels[scan.visible_condition]
                           : "Condition could not be assessed"}
@@ -722,7 +733,9 @@ function NutritionContent({ facts }: { facts: Facts }) {
     : [];
   return (
     <Card style={{ padding: 24 }}>
-      <Text style={styles.label}>BANANA NUTRITION / PER 100 G</Text>
+      <Text style={styles.label}>
+        {(facts.produce ?? "item").toUpperCase()} NUTRITION / PER 100 G
+      </Text>
       {mode === "preview" && <Badge>Sample values</Badge>}
       {facts.status === "stale" && (
         <Card soft>
@@ -789,13 +802,13 @@ function NutritionContent({ facts }: { facts: Facts }) {
 
 export function FactsScreen() {
   const { service, mode } = useAppController();
-  const [produce, setProduce] = useState<"banana" | "apple">("banana");
+  const [produce, setProduce] = useState<Produce>("banana");
   const load = useCallback(
     (signal: AbortSignal) => service.getFacts(produce, signal),
     [service, produce],
   );
   const resource = useResource(load);
-  const produceName = produce === "apple" ? "Apple" : "Banana";
+  const produceName = produce.charAt(0).toUpperCase() + produce.slice(1);
   return (
     <Screen
       header={
@@ -816,7 +829,7 @@ export function FactsScreen() {
         </Text>
       </View>
       <View style={{ flexDirection: "row", gap: 8, marginVertical: 4 }}>
-        {(["banana", "apple"] as const).map((p) => (
+        {(["banana", "apple", "tomato"] as const).map((p) => (
           <Pressable
             key={p}
             accessibilityRole="tab"
@@ -864,11 +877,7 @@ export function FactsScreen() {
             : "Ripeness and condition are different. View the current guide."
         }
         icon="leaf"
-        onPress={() =>
-          navigationRef.navigate("Guide", {
-            reference: { id: `${produce}-selection`, version: "1" },
-          })
-        }
+        onPress={() => navigationRef.navigate("Guide", { produce })}
       />
       <Text style={styles.secondary}>
         Reference nutrition per 100 g does not describe your photographed{" "}

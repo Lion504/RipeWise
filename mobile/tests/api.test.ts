@@ -48,6 +48,27 @@ describe("configured server requests", () => {
     ]);
   });
 
+  test("supports dynamic produce parameter for facts and guides", async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const responses = [
+      jsonResponse(factsFixture()),
+      jsonResponse(guideFixture()),
+    ];
+    const fetcher = (async (url, init) => {
+      calls.push({ url: String(url), init: init ?? {} });
+      return responses.shift()!;
+    }) as typeof fetch;
+    const service = createApiService("http://192.168.1.20:8000", {
+      fetch: fetcher,
+    });
+    await service.getFacts("tomato");
+    await service.getGuide("tomato");
+    expect(calls.map((c) => [c.url, c.init.method ?? "GET"])).toEqual([
+      ["http://192.168.1.20:8000/api/v1/facts/tomato", "GET"],
+      ["http://192.168.1.20:8000/api/v1/guides/tomato", "GET"],
+    ]);
+  });
+
   test.each(["Blob", "FileBlob"])(
     "native %s upload retains bytes through installed Expo multipart conversion",
     async (kind) => {

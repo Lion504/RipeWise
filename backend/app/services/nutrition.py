@@ -79,7 +79,7 @@ async def get_nutrition_facts(
     """
     if produce not in get_args(Produce):
         raise NotFoundError(
-            f"Produce '{produce}' is not supported for nutrition facts."
+            f"Item '{produce}' is not supported for nutrition facts."
         )
 
     now_dt = now or datetime.now(UTC)
