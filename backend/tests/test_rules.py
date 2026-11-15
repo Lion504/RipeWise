@@ -33,12 +33,29 @@ def scan(**fields) -> ScanCreate:
         ("The banana is a good candidate for consumption.", "eating_advice"),  # E-05
         ("It is ready to eat today.", "eating_advice"),
         ("About 80% fresh.", "freshness_percentage"),
+        ("Freshness: 75%.", "freshness_percentage"),
+        ("It is 90 percent ripe.", "freshness_percentage"),
+        ("Quality is about 60%.", "freshness_percentage"),
         ("You should buy this one.", "buying_decision"),
     ],
 )
 def test_rule_breaking_sentences_are_found(note, rule):
     violations = find_rule_violations(scan(selection_note=note))
     assert [v.split(":")[0] for v in violations] == [rule]
+
+
+def test_area_coverage_percentages_are_allowed():
+    assert (
+        find_rule_violations(
+            scan(
+                observations=[
+                    "Bruising covers about 10% of the peel.",
+                    "Brown spots cover about 30% of the peel.",
+                ]
+            )
+        )
+        == []
+    )
 
 
 def test_spots_alone_are_not_a_defect():

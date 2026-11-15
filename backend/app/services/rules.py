@@ -25,7 +25,10 @@ RULES: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
             r"|\beat (it|them|this|now|soon|today|within|right away)\b"
             r"|\bconsum(e|ed|ing|ption)\b|\bbest eaten\b",
         ),
-        ("freshness_percentage", r"\d+(\.\d+)?\s*%|\bper ?cent\b"),
+        (
+            "freshness_percentage",
+            r"(?s)(?=.*(fresh|ripe|quality))(?=.*(\d+(\.\d+)?\s*%|\bper ?cent\b))",
+        ),
         (
             "buying_decision",
             r"\b(should|shouldn't|should not|don't|do not|must) buy\b"
