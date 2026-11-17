@@ -322,7 +322,7 @@ export function SettingsScreen({
         )}
         <View style={local.titleRow}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.heading}>Bananas first.</Text>
+            <Text style={styles.heading}>Banana, apple and tomato.</Text>
             <Text style={styles.secondary}>
               Your observations, your choice.
             </Text>
@@ -575,7 +575,7 @@ export function AboutScreen({
       header={<Header title="RipeWise" back={() => navigation.goBack()} />}
     >
       <View style={local.titleRow}>
-        <Text style={styles.title}>Bananas first.</Text>
+        <Text style={styles.title}>Banana, apple and tomato.</Text>
         <Sprig />
       </View>
       <Text style={styles.body}>

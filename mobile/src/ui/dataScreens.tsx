@@ -13,6 +13,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppController } from "../controller";
+import { produceName } from "../compare";
 import { deletePhoto, photoUri } from "../photoStore";
 import type {
   Condition,
@@ -51,13 +52,13 @@ import {
 } from "./routes";
 import { colors, styles } from "./theme";
 
-const ripenessLabels: Record<Ripeness, string> = {
+export const ripenessLabels: Record<Ripeness, string> = {
   unripe: "Unripe",
   turning: "Turning ripe",
   ripe: "Ripe",
   overripe: "Overripe",
 };
-const conditionLabels: Record<Condition, string> = {
+export const conditionLabels: Record<Condition, string> = {
   no_obvious_defects: "No obvious visible defects",
   minor_defects: "Minor visible defects",
   major_defects: "Major visible defects",
@@ -88,10 +89,10 @@ function ResultContent({
       {scan.status === "unsupported" ? (
         <Card soft>
           <Icon name="info" size={32} />
-          <Text style={styles.heading}>No supported item found</Text>
+          <Text style={styles.heading}>This fruit isn’t supported yet</Text>
           <Text style={styles.body}>
-            RipeWise currently assesses bananas, apples, and tomatoes. Try a
-            photo with one clearly in view.
+            RipeWise currently supports: banana, apple and tomato. Try a photo
+            with one supported fruit clearly in view.
           </Text>
         </Card>
       ) : (
@@ -100,7 +101,10 @@ function ResultContent({
             <Text style={styles.heading}>We need a clearer photo</Text>
           )}
           <Card soft style={{ padding: 24 }}>
-            <Text style={styles.label}>VISIBLE RIPENESS</Text>
+            <Text style={styles.label}>
+              {scan.produce ? `${scan.produce.toUpperCase()} · ` : ""}VISIBLE
+              RIPENESS
+            </Text>
             <View
               style={{ flexDirection: "row", alignItems: "center", gap: 16 }}
             >
@@ -419,6 +423,16 @@ export function SavedResultScreen({
         {resource.data && (
           <>
             <ResultContent scan={resource.data} />
+            <RowAction
+              icon="history"
+              title="Compare scans ›"
+              subtitle="Pick this and another saved scan to see what changed."
+              onPress={() =>
+                navigation.popTo("HistoryHome", {
+                  compareWith: resource.data!.id,
+                })
+              }
+            />
             <Button onPress={showScan}>Take another photo</Button>
           </>
         )}
@@ -520,11 +534,40 @@ export function HistoryScreen({
   const [items, setItems] = useState<Scan[]>([]);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState<DisplayError>();
+  // Compare mode: the user picks two saved scans to compare.
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
   const request = useRef<AbortController | null>(null);
   useEffect(() => {
-    setItems(resource.data?.items ?? []);
+    const next = resource.data?.items ?? [];
+    setItems(next);
     setMoreError(undefined);
+    // History reloads on focus; keep picks (e.g. a pre-picked scan) that
+    // still exist once the reload has finished.
+    if (resource.data)
+      setPicked((previous) =>
+        previous.filter((id) => next.some((item) => item.id === id)),
+      );
   }, [resource.data]);
+  useEffect(() => {
+    const id = route.params?.compareWith;
+    if (!id) return;
+    setPicking(true);
+    setPicked([id]);
+    navigation.setParams({ compareWith: undefined });
+  }, [route.params?.compareWith, navigation]);
+  const stopPicking = () => {
+    setPicking(false);
+    setPicked([]);
+  };
+  const togglePick = (id: string) =>
+    setPicked((previous) =>
+      previous.includes(id)
+        ? previous.filter((value) => value !== id)
+        : previous.length < 2
+          ? [...previous, id]
+          : previous,
+    );
   useEffect(() => {
     navigation.setParams({ deleted: false });
   }, [service, navigation]);
@@ -625,6 +668,35 @@ export function HistoryScreen({
             </Text>
             <Text style={styles.secondary}>{resource.data.total} records</Text>
           </View>
+          {items.length >= 2 &&
+            (picking ? (
+              <Card soft>
+                <Text style={[styles.body, { fontWeight: "700" }]}>
+                  Pick 2 scans to compare
+                </Text>
+                <Text accessibilityLiveRegion="polite" style={styles.secondary}>
+                  {picked.length} of 2 selected
+                </Text>
+                <Button
+                  disabled={picked.length < 2}
+                  onPress={() => {
+                    const [first, second] = picked;
+                    if (!first || !second) return;
+                    stopPicking();
+                    navigation.navigate("Compare", { first, second });
+                  }}
+                >
+                  Compare
+                </Button>
+                <Button secondary onPress={stopPicking}>
+                  Cancel
+                </Button>
+              </Card>
+            ) : (
+              <Button secondary icon="history" onPress={() => setPicking(true)}>
+                Compare scans
+              </Button>
+            ))}
           {!items.length && (
             <EmptyState
               title="No scans yet"
@@ -634,66 +706,90 @@ export function HistoryScreen({
               Take a photo to start your history.
             </EmptyState>
           )}
-          {items.map((scan) => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${scan.status === "unsupported" ? "No supported item" : scan.ripeness ? ripenessLabels[scan.ripeness] : "Could not assess"}, ${readableDate(scan.created_at)}${scan.inference.mode === "mock" ? ", Demo result" : ""}`}
-              key={scan.id}
-              onPress={() =>
-                navigation.navigate("SavedResult", { id: scan.id })
-              }
-              style={({ pressed }) => [
-                local.historyCard,
-                pressed && { opacity: 0.65 },
-              ]}
-            >
-              <View
-                style={{ flexDirection: "row", gap: 14, alignItems: "center" }}
+          {items.map((scan) => {
+            const selected = picked.includes(scan.id);
+            return (
+              <Pressable
+                accessibilityRole={picking ? "checkbox" : "button"}
+                accessibilityState={picking ? { checked: selected } : undefined}
+                accessibilityLabel={`${scan.produce ? `${produceName(scan.produce)}, ` : ""}${scan.status === "unsupported" ? "No supported item" : scan.ripeness ? ripenessLabels[scan.ripeness] : "Could not assess"}, ${readableDate(scan.created_at)}${scan.inference.mode === "mock" ? ", Demo result" : ""}`}
+                key={scan.id}
+                onPress={() =>
+                  picking
+                    ? togglePick(scan.id)
+                    : navigation.navigate("SavedResult", { id: scan.id })
+                }
+                style={({ pressed }) => [
+                  local.historyCard,
+                  selected && local.historyCardPicked,
+                  pressed && { opacity: 0.65 },
+                ]}
               >
-                <HistoryThumb
-                  uri={photoUri(scan.id)}
-                  fallback={
-                    <View style={local.historyIcon}>
-                      <Icon
-                        name={
-                          scan.status === "unclear"
-                            ? "help"
-                            : scan.status === "unsupported"
-                              ? "info"
-                              : "check"
-                        }
-                      />
+                <View
+                  style={{
+                    flexDirection: "row",
+                    gap: 14,
+                    alignItems: "center",
+                  }}
+                >
+                  <HistoryThumb
+                    uri={photoUri(scan.id)}
+                    fallback={
+                      <View style={local.historyIcon}>
+                        <Icon
+                          name={
+                            scan.status === "unclear"
+                              ? "help"
+                              : scan.status === "unsupported"
+                                ? "info"
+                                : "check"
+                          }
+                        />
+                      </View>
+                    }
+                  />
+                  <View style={{ flex: 1, gap: 6 }}>
+                    <Text style={[styles.body, { fontWeight: "700" }]}>
+                      {scan.produce && scan.status !== "unsupported"
+                        ? `${produceName(scan.produce)} · `
+                        : ""}
+                      {scan.status === "unsupported"
+                        ? "No supported item"
+                        : scan.ripeness
+                          ? ripenessLabels[scan.ripeness]
+                          : "Could not assess"}
+                    </Text>
+                    <Text style={styles.secondary}>
+                      {scan.status === "unclear"
+                        ? "Clearer photo needed"
+                        : scan.status === "unsupported"
+                          ? "Try a photo of a supported item"
+                          : scan.visible_condition
+                            ? conditionLabels[scan.visible_condition]
+                            : "Condition could not be assessed"}
+                    </Text>
+                  </View>
+                  {picking ? (
+                    <View
+                      style={[local.pickBox, selected && local.pickBoxSelected]}
+                    >
+                      {selected && (
+                        <Icon name="check" size={18} color={colors.white} />
+                      )}
                     </View>
-                  }
-                />
-                <View style={{ flex: 1, gap: 6 }}>
-                  <Text style={[styles.body, { fontWeight: "700" }]}>
-                    {scan.status === "unsupported"
-                      ? "No supported item"
-                      : scan.ripeness
-                        ? ripenessLabels[scan.ripeness]
-                        : "Could not assess"}
-                  </Text>
-                  <Text style={styles.secondary}>
-                    {scan.status === "unclear"
-                      ? "Clearer photo needed"
-                      : scan.status === "unsupported"
-                        ? "Try a photo of a supported item"
-                        : scan.visible_condition
-                          ? conditionLabels[scan.visible_condition]
-                          : "Condition could not be assessed"}
-                  </Text>
+                  ) : (
+                    <Icon name="chevron" size={20} />
+                  )}
                 </View>
-                <Icon name="chevron" size={20} />
-              </View>
-              <View style={local.recordMeta}>
-                <Text style={[styles.secondary, { flexShrink: 1 }]}>
-                  {readableDate(scan.created_at)}
-                </Text>
-                {scan.inference.mode === "mock" && <Badge>Demo result</Badge>}
-              </View>
-            </Pressable>
-          ))}
+                <View style={local.recordMeta}>
+                  <Text style={[styles.secondary, { flexShrink: 1 }]}>
+                    {readableDate(scan.created_at)}
+                  </Text>
+                  {scan.inference.mode === "mock" && <Badge>Demo result</Badge>}
+                </View>
+              </Pressable>
+            );
+          })}
           {items.length < resource.data.total && !moreError && (
             <Button secondary busy={loadingMore} onPress={() => void more()}>
               Load more
@@ -910,6 +1006,23 @@ const local = StyleSheet.create({
     borderRadius: 24,
     padding: 20,
     gap: 18,
+  },
+  historyCardPicked: {
+    borderColor: colors.accent,
+    borderWidth: 2,
+  },
+  pickBox: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: colors.border,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  pickBoxSelected: {
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
   },
   historyPhoto: {
     width: 56,

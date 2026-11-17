@@ -13,6 +13,7 @@ import {
   ResultScreen,
   SavedResultScreen,
 } from "./dataScreens";
+import { CompareScreen } from "./compareScreen";
 import {
   AboutScreen,
   GuideScreen,
@@ -59,6 +60,7 @@ function HistoryStack() {
     >
       <History.Screen name="HistoryHome" component={HistoryScreen} />
       <History.Screen name="SavedResult" component={SavedResultScreen} />
+      <History.Screen name="Compare" component={CompareScreen} />
     </History.Navigator>
   );
 }

@@ -51,6 +51,25 @@ export const sampleScans: Scan[] = [
     guide: null,
     inference: { mode: "mock", model: null, duration_ms: 0 },
   },
+  {
+    // An earlier scan of the same sample banana, so preview mode can show
+    // Compare scans with a real change.
+    id: "sample-turning",
+    created_at: sampleTime(60 * 24 * 7),
+    status: "assessed",
+    produce: "banana",
+    ripeness: "turning",
+    visible_condition: "no_obvious_defects",
+    observations: ["The sample peel is a mix of green and yellow."],
+    selection_note:
+      "Example only: an earlier sample scan of the same banana, before it ripened.",
+    limitations: [
+      "This is sample data, not an assessment of your photo.",
+      "Firmness, internal quality and food safety cannot be established from a photo.",
+    ],
+    guide: { id: "banana-selection", version: "2" },
+    inference: { mode: "mock", model: null, duration_ms: 0 },
+  },
 ];
 let sequence = 0;
 export function newSampleScan(): Scan {
