@@ -1,4 +1,8 @@
-"""Inference coordination service supporting mock mode and LangChain model integration."""
+"""Inference coordination: mock mode and the two-pass ripeness add-on scan.
+
+execute_langchain_inference is the older single-call scan; only the experiment
+harness (app.eval_experiments) still uses it.
+"""
 
 import base64
 import json
@@ -10,6 +14,7 @@ from typing import Annotated, Any
 import anyio
 import httpx
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.utils.function_calling import convert_to_openai_tool
 from langchain_openai import ChatOpenAI
 from openai import APIConnectionError, APITimeoutError
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -31,7 +36,27 @@ from app.schemas import (
     Status,
     VisibleCondition,
 )
+from app.services.addon_prompts import (
+    GUIDE_SYSTEM,
+    GUIDE_TOOL_NAME,
+    GUIDE_USER,
+    LORA_IDS,
+    PASS1_ENUM,
+    PASS1_FORMAT,
+    PASS1_PROMPT,
+    PASS1_USER,
+    STAGE_ENUM,
+    STAGE_TO_RIPENESS,
+    STAGE_USER,
+    UNCLEAR_PHOTO_TEXTS,
+    UNCLEAR_STAGE_TEXTS,
+    UNSUPPORTED_TEXTS,
+    result_texts,
+    stage_format,
+    stage_prompt,
+)
 from app.services.images import prepare_for_model
+from app.tools import make_database_tools
 
 logger = logging.getLogger("ripewise.inference")
 
@@ -60,7 +85,7 @@ class ModelAssessment(BaseModel):
 ASSESSMENT_RESPONSE_FORMAT = {
     "type": "json_schema",
     "json_schema": {
-        "name": "banana_assessment",
+        "name": "item_assessment",
         "strict": True,
         "schema": ModelAssessment.model_json_schema(),
     },
@@ -302,7 +327,7 @@ async def execute_langchain_inference(
     if llm is None:
         llm = _build_chat_model(settings)
 
-    # Shrink the photo for the model, then encode it as a base64 data URL
+    # Shrink and prepare image for fast local vision inference
     prepared_bytes = prepare_for_model(image_bytes, mime_type=image_mime_type)
     b64_image = base64.b64encode(prepared_bytes).decode("utf-8")
     image_data_url = f"data:{image_mime_type};base64,{b64_image}"
@@ -403,6 +428,217 @@ def _with_stored_guide(conn: sqlite3.Connection, scan: ScanCreate) -> ScanCreate
     return scan
 
 
+ADDON_MODEL_LABEL = "qwen3.5-0.8b + ripeness add-ons r29"
+# One word or a short stage name: a small cap stops a looping model early.
+PASS_MAX_TOKENS = 64
+# The guide tool step gets its own short deadline, so a slow reply falls back
+# to the database lookup instead of using up the whole scan deadline.
+GUIDE_TOOL_TIMEOUT_SECONDS = 10.0
+
+
+def _pass_model(llm: Any, response_format: dict, lora_id: int) -> Any:
+    """Bind one pass: strict schema, thinking off, temperature 0, one add-on on."""
+    return llm.bind(
+        response_format=response_format,
+        temperature=0,
+        max_tokens=PASS_MAX_TOKENS,
+        extra_body={
+            "chat_template_kwargs": {"enable_thinking": False},
+            "lora": [{"id": lora_id, "scale": 1}],
+            # Sent raw as well: newer OpenAI clients rename the typed field to
+            # max_completion_tokens, which llama-server may not read.
+            "max_tokens": PASS_MAX_TOKENS,
+        },
+    )
+
+
+# Guide step: the plain model (every add-on at scale 0) calls get_produce_guide.
+GUIDE_TOOL_MAX_TOKENS = 128
+ALL_ADDONS_OFF = [{"id": i, "scale": 0} for i in sorted(LORA_IDS.values())]
+
+
+def _guide_tool_model(llm: Any, tool: Any) -> Any:
+    return llm.bind(
+        tools=[convert_to_openai_tool(tool)],
+        tool_choice="required",
+        temperature=0,
+        max_tokens=GUIDE_TOOL_MAX_TOKENS,
+        extra_body={
+            "chat_template_kwargs": {"enable_thinking": False},
+            # Explicit, so the plain model runs even if the server's scales are wrong.
+            "lora": ALL_ADDONS_OFF,
+            "max_tokens": GUIDE_TOOL_MAX_TOKENS,
+        },
+    )
+
+
+async def _guide_from_tool(
+    conn: sqlite3.Connection, llm: Any, fruit: str, ripeness: str
+) -> tuple[GuideRef | None, str]:
+    """Ask the plain model to call get_produce_guide and run the real tool.
+
+    Returns (guide, reason); guide is None with the reason when the caller should
+    use the database lookup. This step never raises for a model or tool problem.
+    """
+    try:
+        tool = next(t for t in make_database_tools(conn) if t.name == GUIDE_TOOL_NAME)
+        messages = [
+            SystemMessage(content=GUIDE_SYSTEM),
+            HumanMessage(content=GUIDE_USER.format(fruit=fruit, ripeness=ripeness)),
+        ]
+        response = None
+        with anyio.move_on_after(GUIDE_TOOL_TIMEOUT_SECONDS):
+            response = await _guide_tool_model(llm, tool).ainvoke(messages)
+        if response is None:
+            return None, f"no reply within {GUIDE_TOOL_TIMEOUT_SECONDS:g} s"
+        calls = response.tool_calls
+        if len(calls) != 1 or calls[0]["name"] != GUIDE_TOOL_NAME:
+            return None, "no single get_produce_guide call"
+        args = calls[0]["args"]
+        if args.get("produce") != fruit or args.get("stage") != ripeness:
+            return None, f"call arguments {args} do not match the scan"
+        result = tool.invoke(args)
+        guide = result["guide"]
+        if not guide:
+            return None, "tool returned no guide"
+        return GuideRef(id=guide["id"], version=guide["version"]), ""
+    except Exception as exc:
+        return None, f"{type(exc).__name__}: {exc}"
+
+
+async def _ask_pass(
+    model: Any, messages: list[Any], key: str, allowed: list[str]
+) -> str:
+    """Ask one pass; an invalid answer is retried once, then raises InvalidModelResponseError."""
+    for attempt in (1, 2):
+        response = await _ask_model(model, messages)
+        raw = response.content if isinstance(response.content, str) else ""
+        try:
+            value = extract_json_from_text(raw).get(key)
+        except InvalidModelResponseError:
+            value = None
+        if isinstance(value, str) and value in allowed:
+            return value
+        if attempt == 1:
+            logger.info("Model answer for %s was invalid; retrying once.", key)
+    logger.warning("Model answer for %s was invalid twice.", key)
+    raise InvalidModelResponseError()
+
+
+def _pass_messages(system_prompt: str, user_text: str, image_url: str) -> list[Any]:
+    return [
+        SystemMessage(content=system_prompt),
+        HumanMessage(
+            content=[
+                {"type": "text", "text": user_text},
+                {"type": "image_url", "image_url": {"url": image_url}},
+            ]
+        ),
+    ]
+
+
+def _addon_scan(
+    status: str,
+    produce: str | None,
+    ripeness: str | None,
+    texts: tuple[list[str], str, list[str]],
+    extra_limitations: list[str],
+    start_time: float,
+) -> ScanCreate:
+    observations, selection_note, limitations = texts
+    return ScanCreate(
+        status=status,
+        produce=produce,
+        ripeness=ripeness,
+        visible_condition=None,
+        observations=observations,
+        selection_note=selection_note,
+        limitations=[*limitations, *extra_limitations],
+        guide=None,
+        inference=Inference(
+            mode="model",
+            model=ADDON_MODEL_LABEL,
+            duration_ms=max(1, int((time.perf_counter() - start_time) * 1000)),
+        ),
+    )
+
+
+def _a(word: str) -> str:
+    return ("an " if word[0] in "aeiou" else "a ") + word
+
+
+async def execute_addon_inference(
+    conn: sqlite3.Connection,
+    image_bytes: bytes,
+    expected_produce: str | None,
+    settings: Settings,
+    *,
+    llm: Any = None,
+    image_mime_type: str = "image/jpeg",
+) -> ScanCreate:
+    """Assess a photo in two passes with the ripeness add-ons on llama-server.
+
+    Pass 1 names the fruit (banana, apple, tomato, none or unclear); pass 2 grades
+    that fruit's stage with its own add-on. The user's pick (expected_produce) is
+    never sent to the model; a different pick only adds a limitation. For an
+    assessed scan a third call lets the plain model fetch the stored guide with
+    the get_produce_guide tool; without a valid call the backend looks it up itself.
+    """
+    start_time = time.perf_counter()
+    if llm is None:
+        llm = _build_chat_model(settings)
+
+    prepared = prepare_for_model(image_bytes, mime_type=image_mime_type)
+    image_url = f"data:{image_mime_type};base64,{base64.b64encode(prepared).decode()}"
+
+    fruit = await _ask_pass(
+        _pass_model(llm, PASS1_FORMAT, LORA_IDS["pass1"]),
+        _pass_messages(PASS1_PROMPT, PASS1_USER, image_url),
+        "produce",
+        PASS1_ENUM,
+    )
+    if fruit == "none":
+        return _addon_scan("unsupported", None, None, UNSUPPORTED_TEXTS, [], start_time)
+    if fruit == "unclear":
+        return _addon_scan("unclear", None, None, UNCLEAR_PHOTO_TEXTS, [], start_time)
+
+    extra: list[str] = []
+    if expected_produce and expected_produce != fruit:
+        extra.append(
+            f"The photo looks like {_a(fruit)}, not the {expected_produce} you selected."
+        )
+
+    stage = await _ask_pass(
+        _pass_model(llm, stage_format(fruit), LORA_IDS[fruit]),
+        _pass_messages(stage_prompt(fruit), STAGE_USER, image_url),
+        "stage",
+        STAGE_ENUM[fruit],
+    )
+    if stage == "unclear":
+        return _addon_scan(
+            "unclear", fruit, None, UNCLEAR_STAGE_TEXTS, extra, start_time
+        )
+
+    ripeness = STAGE_TO_RIPENESS[fruit][stage]
+    scan = _addon_scan(
+        "assessed", fruit, ripeness, result_texts(fruit, ripeness), extra, start_time
+    )
+    # The stored guide is read after the answers are final, so a database error
+    # is never mistaken for an invalid model answer.
+    guide = None
+    if settings.model_scan_guide_tool:
+        guide, reason = await _guide_from_tool(conn, llm, fruit, ripeness)
+        if guide:
+            logger.info("Guide attached by tool call (%s, %s).", fruit, ripeness)
+        else:
+            logger.info("Guide attached by fallback lookup: %s", reason)
+    if guide is None:
+        points = find_guide_points(conn, PRODUCE_GUIDE_KEYS[fruit], stage=ripeness)
+        if points:
+            guide = points[0].guide
+    return scan.model_copy(update={"guide": guide}) if guide else scan
+
+
 async def run_inference(
     conn: sqlite3.Connection,
     image_bytes: bytes,
@@ -423,7 +659,7 @@ async def run_inference(
 
     try:
         with anyio.fail_after(settings.model_timeout_seconds):
-            return await execute_langchain_inference(
+            return await execute_addon_inference(
                 conn,
                 image_bytes,
                 expected_produce,

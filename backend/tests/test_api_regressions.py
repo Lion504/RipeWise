@@ -17,18 +17,14 @@ from app.db import get_latest_guide, init_db, insert_guide, seed_guides
 from app.db.guides import GuideIn
 from app.dependencies import get_db
 from app.main import create_app
-from app.services.inference import SCAN_RESPONSE_FORMAT
 
-MODEL_FIELDS = {
-    "status": "assessed",
-    "produce": "banana",
-    "ripeness": "ripe",
-    "visible_condition": "minor_defects",
-    "observations": ["Yellow peel with small surface marks."],
-    "selection_note": "The visible peel is yellow with surface marks.",
-    "limitations": ["Internal condition cannot be determined from the photo."],
-}
+PASS1 = {"produce": "banana"}
+STAGE = {"stage": "ripe"}
 PRIVATE = "MODEL_PRIVATE_MARKER"
+
+
+def ai(payload):
+    return AIMessage(content=json.dumps(payload))
 
 
 def image_bytes(fmt="JPEG"):
@@ -72,7 +68,12 @@ class BoundModel:
 def api(monkeypatch):
     conn = init_db(":memory:")
     seed_guides(conn)
-    settings = Settings(_env_file=None, model_mode="model", model_name="test-only")
+    settings = Settings(
+        _env_file=None,
+        model_mode="model",
+        model_name="test-only",
+        model_scan_guide_tool=False,
+    )
     app = create_app()
     app.dependency_overrides[get_settings] = lambda: settings
     app.dependency_overrides[get_db] = lambda: conn
@@ -101,20 +102,7 @@ def assert_no_scan(client):
     assert client.get("/api/v1/scans").json()["total"] == 0
 
 
-@pytest.mark.parametrize("missing", MODEL_FIELDS)
-def test_missing_model_field_is_retryable_502_and_never_saved(api, missing):
-    client, _, _, models, _ = api
-    payload = {k: v for k, v in MODEL_FIELDS.items() if k != missing}
-    model = Model([AIMessage(content=json.dumps(payload))] * 2)
-    models.append(model)
-    response = upload(client)
-    assert len(model.messages) == 2  # direct answer, then one schema retry
-    assert response.status_code == 502
-    assert response.json()["error"]["code"] == "INVALID_MODEL_RESPONSE"
-    assert response.json()["error"]["retryable"] is True
-    assert_no_scan(client)
-
-
+@pytest.mark.parametrize("pass_index", [0, 1])
 @pytest.mark.parametrize(
     "content",
     [
@@ -122,18 +110,20 @@ def test_missing_model_field_is_retryable_502_and_never_saved(api, missing):
         "[]",
         json.dumps(PRIVATE),
         PRIVATE + " is not JSON",
-        json.dumps({**MODEL_FIELDS, "selection_note": "  "}),
-        json.dumps({**MODEL_FIELDS, "observations": ["  "]}),
-        json.dumps({**MODEL_FIELDS, "limitations": ["  "]}),
-        json.dumps({**MODEL_FIELDS, "ripeness": PRIVATE}),
+        json.dumps({"other": "banana"}),
+        json.dumps({"produce": PRIVATE, "stage": PRIVATE}),
     ],
 )
-def test_invalid_model_output_has_safe_502_without_persistence(api, content):
+def test_invalid_model_output_has_safe_502_without_persistence(
+    api, content, pass_index
+):
     client, _, _, models, _ = api
-    model = Model([AIMessage(content=content)] * 2)
+    bad = AIMessage(content=content)
+    responses = [bad, bad] if pass_index == 0 else [ai(PASS1), bad, bad]
+    model = Model(responses)
     models.append(model)
     response = upload(client)
-    assert len(model.messages) == 2
+    assert len(model.messages) == len(responses)  # one retry in the failing pass
     assert response.status_code == 502
     error = response.json()["error"]
     assert error["code"] == "INVALID_MODEL_RESPONSE"
@@ -150,7 +140,7 @@ def test_truncated_jpeg_is_rejected_before_model_or_save(api):
     with Image.open(io.BytesIO(truncated)) as image:
         with pytest.raises(OSError):
             image.load()
-    model = Model([AIMessage(content=json.dumps(MODEL_FIELDS))])
+    model = Model([ai(PASS1)])
     models.append(model)
     response = upload(client, truncated)
     assert response.status_code == 422
@@ -162,59 +152,26 @@ def test_truncated_jpeg_is_rejected_before_model_or_save(api):
 def test_decoded_png_reaches_model_as_png_despite_declared_jpeg(api):
     client, conn, _, models, _ = api
     latest = get_latest_guide(conn, "banana-selection")
-    model = Model([AIMessage(content=json.dumps(MODEL_FIELDS))])
+    model = Model([ai(PASS1), ai(STAGE)])
     models.append(model)
     png = image_bytes("PNG")
     response = upload(client, png, mime="image/jpeg")
     assert response.status_code == 200
-    human = model.messages[0][1]
-    url = human.content[1]["image_url"]["url"]
-    prefix, encoded = url.split(",", 1)
-    assert prefix == "data:image/png;base64"
-    assert base64.b64decode(encoded) == png
+    for messages in model.messages:
+        url = messages[1].content[1]["image_url"]["url"]
+        prefix, encoded = url.split(",", 1)
+        assert prefix == "data:image/png;base64"
+        assert base64.b64decode(encoded) == png
     assert response.json()["guide"] == {"id": latest.id, "version": latest.version}
     assert (
         client.get(f"/api/v1/scans/{response.json()['id']}").json() == response.json()
     )
 
 
-@pytest.mark.parametrize(
-    "final_content,expected_status",
-    [
-        (json.dumps(MODEL_FIELDS), 200),
-        (PRIVATE + " is not JSON", 502),
-        (
-            json.dumps({k: v for k, v in MODEL_FIELDS.items() if k != "limitations"}),
-            502,
-        ),
-    ],
-    ids=["valid_answer", "malformed_answer", "missing_limitations"],
-)
-def test_answer_is_validated_before_persistence(api, final_content, expected_status):
-    client, conn, _, models, _ = api
-    guide = get_latest_guide(conn, "banana-selection")
-    model = Model([AIMessage(content=final_content)] * 2)
-    models.append(model)
-    response = upload(client)
-    assert response.status_code == expected_status
-    assert len(model.messages) == (1 if expected_status == 200 else 2)
-    assert model.response_formats == [SCAN_RESPONSE_FORMAT] * len(model.messages)
-    if expected_status == 200:
-        scan = response.json()
-        assert scan["guide"] == {"id": guide.id, "version": guide.version}
-        assert client.get(f"/api/v1/scans/{scan['id']}").json() == scan
-        assert client.get("/api/v1/scans").json()["total"] == 1
-    else:
-        assert response.json()["error"]["code"] == "INVALID_MODEL_RESPONSE"
-        assert response.json()["error"]["retryable"] is True
-        assert PRIVATE not in response.text
-        assert_no_scan(client)
-
-
 def test_guide_reflects_the_stored_version_when_the_answer_is_validated(api):
     client, conn, _, models, _ = api
 
-    async def answer(messages):
+    async def stage(messages):
         insert_guide(
             conn,
             GuideIn(
@@ -240,9 +197,9 @@ def test_guide_reflects_the_stored_version_when_the_answer_is_validated(api):
                 ],
             ),
         )
-        return AIMessage(content=json.dumps(MODEL_FIELDS))
+        return ai(STAGE)
 
-    models.append(Model([answer]))
+    models.append(Model([ai(PASS1), stage]))
     response = upload(client)
     assert response.status_code == 200
     assert response.json()["guide"]["version"] == "3"
@@ -254,56 +211,72 @@ def test_guide_reflects_the_stored_version_when_the_answer_is_validated(api):
 
 
 @pytest.mark.parametrize(
-    "status,produce,ripeness,expected_guide",
+    "answers,status,produce,ripeness,expected_guide",
     [
-        ("assessed", "banana", "ripe", True),
-        ("assessed", "banana", "unripe", True),
-        ("unclear", "banana", None, False),
-        ("unclear", None, None, False),
-        ("unsupported", None, None, False),
+        ([PASS1, STAGE], "assessed", "banana", "ripe", True),
+        ([PASS1, {"stage": "unripe"}], "assessed", "banana", "unripe", True),
+        (
+            [{"produce": "apple"}, {"stage": "semi-mature"}],
+            "assessed",
+            "apple",
+            "turning",
+            True,
+        ),
+        (
+            [{"produce": "tomato"}, {"stage": "ready"}],
+            "assessed",
+            "tomato",
+            "ripe",
+            True,
+        ),
+        ([PASS1, {"stage": "unclear"}], "unclear", "banana", None, False),
+        ([{"produce": "unclear"}], "unclear", None, None, False),
+        ([{"produce": "none"}], "unsupported", None, None, False),
     ],
 )
-def test_guide_follows_the_validated_assessment(
-    api, status, produce, ripeness, expected_guide
+def test_scan_follows_the_two_passes_and_saves(
+    api, answers, status, produce, ripeness, expected_guide
 ):
     client, _, _, models, _ = api
-    payload = {
-        **MODEL_FIELDS,
-        "status": status,
-        "produce": produce,
-        "ripeness": ripeness,
-    }
-    if status != "assessed":
-        payload.update(ripeness=None, visible_condition=None)
-    models.append(Model([AIMessage(content=json.dumps(payload))]))
+    model = Model([ai(a) for a in answers])
+    models.append(model)
     response = upload(client)
     assert response.status_code == 200
-    assert (response.json()["guide"] is not None) is expected_guide
-    assert client.get(f"/api/v1/scans/{response.json()['id']}").status_code == 200
+    body = response.json()
+    assert (body["status"], body["produce"], body["ripeness"]) == (
+        status,
+        produce,
+        ripeness,
+    )
+    assert body["visible_condition"] is None
+    assert (body["guide"] is not None) is expected_guide
+    assert body["inference"]["mode"] == "model"
+    assert len(model.messages) == len(answers)
+    assert client.get(f"/api/v1/scans/{body['id']}").json() == body
 
 
 def test_assessed_answer_without_stored_points_has_no_guide(api):
     client, conn, _, models, _ = api
     conn.execute("DELETE FROM guide_points")
     conn.commit()
-    models.append(Model([AIMessage(content=json.dumps(MODEL_FIELDS))]))
+    models.append(Model([ai(PASS1), ai(STAGE)]))
     response = upload(client)
     assert response.status_code == 200
     assert response.json()["guide"] is None
     assert client.get(f"/api/v1/scans/{response.json()['id']}").json()["guide"] is None
 
 
-def test_overall_deadline_covers_both_model_turns_and_does_not_save(api):
+def test_overall_deadline_covers_both_passes_and_does_not_save(api):
     client, _, settings, models, _ = api
     settings.model_timeout_seconds = 0.12
 
     async def first(messages):
         await anyio.sleep(0.08)
-        return AIMessage(content=PRIVATE + " is not JSON")
+        return ai(PASS1)
 
     async def second(messages):
         await anyio.sleep(0.08)
-        return AIMessage(content=json.dumps(MODEL_FIELDS))
+        return ai(STAGE)
 
     model = Model([first, second])
     models.append(model)
@@ -330,37 +303,30 @@ def test_connection_failure_has_one_model_attempt_and_no_sdk_retries(api):
     assert_no_scan(client)
 
 
-def test_valid_direct_answer_is_used_without_a_second_model_call(api):
+def test_the_users_pick_is_not_sent_and_a_mismatch_is_noted(api):
     client, _, _, models, _ = api
-    model = Model([AIMessage(content=json.dumps(MODEL_FIELDS))])
+    model = Model([ai({"produce": "apple"}), ai({"stage": "mature"})])
     models.append(model)
-    response = upload(client)
+    response = upload(client)  # the phone sends expected_produce=banana
     assert response.status_code == 200
-    assert len(model.messages) == 1
-    # The phone sends expected_produce=banana; the model must still get the plain prompt.
-    human = model.messages[0][1]
-    assert human.content[0]["text"] == "Assess this banana produce photo."
-    assert "hint" not in json.dumps(human.content)
-    assert model.bind_kwargs == [{"response_format": SCAN_RESPONSE_FORMAT}]
-    assert model.response_formats == [SCAN_RESPONSE_FORMAT]
-
-
-def test_invalid_direct_answer_is_retried_once_with_the_answer_schema(api):
-    client, conn, _, models, _ = api
-    latest = get_latest_guide(conn, "banana-selection")
-    # Sprint 1 failure: limitations written as text instead of a list.
-    broken = {**MODEL_FIELDS, "limitations": "Only the outside is visible."}
-    model = Model(
-        [
-            AIMessage(content=json.dumps(broken)),
-            AIMessage(content=json.dumps(MODEL_FIELDS)),
-        ]
+    assert response.json()["produce"] == "apple"
+    assert (
+        "The photo looks like an apple, not the banana you selected."
+        in response.json()["limitations"]
     )
+    for messages in model.messages:
+        assert "banana" not in json.dumps(messages[1].content)
+    assert [f["json_schema"]["name"] for f in model.response_formats] == [
+        "produce_id",
+        "apple_stage",
+    ]
+
+
+def test_an_invalid_pass_is_retried_once_with_the_same_request(api):
+    client, _, _, models, _ = api
+    model = Model([ai({"produce": "pear"}), ai(PASS1), ai(STAGE)])
     models.append(model)
     response = upload(client)
     assert response.status_code == 200
-    assert response.json()["limitations"] == MODEL_FIELDS["limitations"]
-    assert response.json()["guide"] == {"id": latest.id, "version": latest.version}
-    assert model.response_formats == [SCAN_RESPONSE_FORMAT, SCAN_RESPONSE_FORMAT]
-    assert model.messages[1] == model.messages[0]  # broken answer is not resent
-    assert client.get("/api/v1/scans").json()["total"] == 1
+    assert model.messages[1] == model.messages[0]
+    assert len(model.messages) == 3

@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     model_max_tokens: int = Field(default=2048, ge=1)
     model_thinking_budget: int | None = Field(default=512, ge=0)
     model_thinking: bool = True
+    model_scan_guide_tool: bool = True
     database_path: str = "backend/data/ripewise.db"
     expo_public_api_url: str = "http://192.168.1.100:8000"
     cors_origins: list[str] = ["*"]
