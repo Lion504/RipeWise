@@ -1,6 +1,9 @@
 set dotenv-load := true
 set dotenv-path := ".env"
 
+# Folder with Qwen3.5-0.8B-Q4_K_M.gguf and mmproj-BF16.gguf (set MODEL_DIR in .env to use another folder).
+model_dir := env_var_or_default("MODEL_DIR", justfile_directory() / "models/qwen3.5-0.8b-addons-r29")
+
 # List available commands without installing anything.
 default:
     @just --list
@@ -44,6 +47,23 @@ db-init *args:
 # Run the FastAPI development server.
 dev-backend:
     cd backend && uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+
+# Add-on ids follow the --lora order: 0 fruit naming, 1 banana, 2 apple, 3 tomato.
+# A background job waits for /health, then runs model-addons-off, so a request
+# without a "lora" field runs the plain model.
+# Serve the base model with the four round 29 add-ons (loaded off) on 127.0.0.1:8080.
+model-server:
+    (until curl -sf http://127.0.0.1:8080/health >/dev/null; do sleep 1; done; just model-addons-off >/dev/null) &
+    llama-server -m {{model_dir}}/Qwen3.5-0.8B-Q4_K_M.gguf --mmproj {{model_dir}}/mmproj-BF16.gguf \
+      --lora {{justfile_directory()}}/models/ripeness-addons/pass1_ep4.gguf \
+      --lora {{justfile_directory()}}/models/ripeness-addons/banana_ep6.gguf \
+      --lora {{justfile_directory()}}/models/ripeness-addons/apple_ep6.gguf \
+      --lora {{justfile_directory()}}/models/ripeness-addons/tomato_ep5.gguf \
+      --lora-init-without-apply --jinja -c 8192 --alias qwen3.5-0.8b --host 127.0.0.1 --port 8080
+
+# Switch all four add-ons off on a running model-server (run once after it starts).
+model-addons-off:
+    curl -sf -X POST http://127.0.0.1:8080/lora-adapters -H 'Content-Type: application/json' -d '[{"id":0,"scale":0},{"id":1,"scale":0},{"id":2,"scale":0},{"id":3,"scale":0}]'
 
 # Run backend tests.
 test-backend:
