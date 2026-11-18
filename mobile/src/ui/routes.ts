@@ -11,8 +11,9 @@ export type ScanRoutes = {
   Result: { scan: Scan; photo?: Photo; sample?: boolean };
 };
 export type HistoryRoutes = {
-  HistoryHome: { deleted?: boolean } | undefined;
+  HistoryHome: { deleted?: boolean; compareWith?: string } | undefined;
   SavedResult: { id: string };
+  Compare: { first: string; second: string };
 };
 export type TabRoutes = {
   Scan: NavigatorScreenParams<ScanRoutes> | undefined;
