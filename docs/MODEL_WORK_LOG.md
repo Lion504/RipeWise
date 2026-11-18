@@ -1172,3 +1172,185 @@ taken, before any request reached the backend (0 requests logged). The phone
 code is not part of this change, so this is an existing problem, tracked on its
 own. The Android emulator could not start, because its saved device folder is
 empty.
+
+## Round 25: one Qwen3.5-0.8B for banana, apple and tomato (18 November 2026)
+
+**Goal.** Teach the retrained banana model (B1) to also give apple stages
+(immature, semi-mature, mature) and tomato stages (not yet = green or half-ripe,
+ready = fully ripe), without losing banana. Gate on validation: banana at B1
+level, apple and tomato at least 90%, non-fruit photos still rejected. Test sets
+are only run once a checkpoint passes validation.
+
+**Setup.** Experiment-only answer format: the app's strict shape, with one
+ripeness list per fruit. llama.cpp accepted it and returned valid answers.
+Started from B1 and retrained the same 4 tensors (learning rate 1e-5, 2 passes of
+999 samples: 35% banana, 25% apple, 25% tomato, 15% non-fruit and darkened
+photos). Run P2 is the same as P1 except small crops are enlarged to at least
+256 px on the short side.
+
+**Result (validation: banana 58, apple 90, tomato 100, non-fruit 50, dark 18)**
+
+| Checkpoint | Banana | Apple (immature, semi, mature) | Tomato | Non-fruit rejected | Dark → unclear |
+| --- | --- | --- | --- | --- | --- |
+| B1 before training | 51 | 24 (24, 0, 0) | 84 | 46 | 18 |
+| P1 after 500 | 50 | 75 (24, 24, 27) | 85 | 47 | 18 |
+| P1 final | 54 | 64 (26, 12, 26) | 89 | 50 | 18 |
+| P2 after 1,500 | 52 | 58 (30, 1, 27) | **92** | 48 | 18 |
+| P2 final | 52 | 65 (28, 11, 26) | 87 | 50 | 18 |
+| P2 average of 1,500 and final | 54 | 65 (30, 9, 26) | 90 | 48 | 18 |
+
+**Findings.** Banana stayed at B1 level and non-fruit and dark photos were still
+handled. Tomato reached 87 to 92%, close to the gate. Apple failed: semi-mature
+jumped between 24 and 0 of 30 from one checkpoint to the next, and at the end 19
+of 30 semi-mature apples were called immature by a small margin. Enlarging the
+crops and averaging checkpoints did not fix it. No test set was run and no phone
+file was built.
+
+**Next.** Round 26 targets apple semi-mature: more weight on that stage, a lower
+learning rate (3e-6) with larger steps, and one more tensor (layer 23
+`mlp.up_proj`).
+
+## Round 26: steadier apple stages in the shared Qwen3.5-0.8B (18 November 2026)
+
+**Goal.** Fix the unstable apple semi-mature stage from round 25 while keeping
+banana, tomato and the rejection of non-fruit photos. Same validation sets and
+gate as round 25 (banana at least 52/58, apple at least 81/90 with semi-mature at
+least 24/30, tomato at least 90/100, non-fruit at least 48/50, dark 18/18).
+
+**Setup.** Started from B1 with enlarged small crops. Run P3: semi-mature
+counted twice in the apple share, learning rate 3e-6 with larger steps, and a
+fifth tensor (layer 23 `mlp.up_proj`). Apple still swung by more than 10 points
+early, so run P4 tried one alternative instead of more tuning: a short apple-only
+warm-up before the mixed training.
+
+**Result (validation)**
+
+| Checkpoint | Banana | Apple (immature, semi, mature) | Tomato | Non-fruit rejected | Dark → unclear |
+| --- | --- | --- | --- | --- | --- |
+| P3 after 1,000 | 54 | 68 (24, 18, 26) | 82 | 46 | 18 |
+| P3 after 1,500 | 53 | 70 (28, 18, 24) | 80 | 47 | 18 |
+| P3 final | 53 | 69 (26, 25, 18) | 72 | 45 | 18 |
+| P4 after apple warm-up | 39 | 77 (23, 28, 26) | 7 | 4 | 18 |
+| P4 after 900 | 52 | 75 (28, 21, 26) | 86 | 41 | 18 |
+| P4 after 1,400 | 53 | 69 (28, 17, 24) | 87 | 47 | 18 |
+| P4 final | 54 | 78 (28, 24, 26) | 73 | 43 | 18 |
+
+**Findings.** No checkpoint passed. Apple improved to 69 to 78 of 90, but each
+gain cost tomato (down to 72 to 73) and some non-fruit rejection. The warm-up
+taught apple quickly but wiped out tomato and banana until the mixed training
+brought them back. With only 5 small parts of the model being trained, the three
+fruits appear to compete for the same room. No test set was run and no phone
+file was built.
+
+**Next.** Either train more of the language model in a small, mergeable way
+(low-rank updates across all layers, merged back so the phone file stays the
+same size), or narrow the scope: one Qwen file for banana and tomato, with apple
+handled by its own small classifier (95.1% in round 22).
+
+## Round 27: can the model's image features tell the stages apart? (18 November 2026)
+
+**Goal.** Before training more of the language model, check whether the frozen
+image features of the retrained banana model (B1) already separate the apple
+stages. If they do not, no language-side training can reach the apple gate.
+
+**Setup.** Image features from B1's vision part (unchanged from the base model),
+averaged over each crop, with the same crop enlargement as rounds 25 and 26. A
+logistic regression was fitted on the training crops, with its strength chosen
+by 5-fold cross-validation, and scored on the same validation crops as before.
+Pass for apple: at least 81/90 with semi-mature at least 24/30.
+
+**Result (validation)**
+
+| Probe | Cross-validation on training crops | Validation | Per stage |
+| --- | --- | --- | --- |
+| Apple, final image features | 90.3% | 78/90 | immature 30/30, semi-mature 20/30, mature 28/30 |
+| Apple, before the last image layer | 90.1% | 77/90 | 30/30, 20/30, 27/30 |
+| Tomato (2 stages), final image features | 94.6% | 97/100 | not yet 59/60, ready 38/40 |
+| Tomato (2 stages), before the last image layer | 94.4% | 94/100 | 58/60, 36/40 |
+
+**Findings.** Apple failed the pass mark. The image features separate
+semi-mature from immature only partly, and 78/90 matches the best language-side
+run, so more language-side training would not help. The separate apple
+classifier reached about 95%, so the information is in the photos but not in
+this model's averaged image features. Tomato separates well (97/100), so the
+earlier tomato misses come from the language side and can be trained. No
+training run followed.
+
+**Decision.** Apple uses its own small classifier. The Qwen model is retrained
+for banana and tomato only.
+
+## Round 28: one Qwen3.5-0.8B for banana and tomato (18 November 2026)
+
+**Setup.** Retrained B1 for banana and tomato (not yet / ready) only, with apple
+photos taught as "not supported". Picked on validation, then tested once.
+
+**Result (test).** Banana 73/80, close to B1. Tomato 351/418 = 84.0%: 34 green
+and 7 half-ripe tomatoes were rejected as "not supported", because a green
+tomato crop looks like the green apples the model had just learned to reject.
+When it did answer, it was right on 351 of 377 (93%). Apple crops were all
+rejected (60/60), as trained.
+
+**Decision.** Rejected. Teaching one fruit as "not supported" harmed another,
+and the shared retrained tensors left no room for three fruits. Replaced by the
+two-pass design in round 29.
+
+## Round 29: two passes with one small add-on per fruit (18 November 2026)
+
+**Goal.** Banana, apple and tomato ripeness at 90% or above with the same
+Qwen3.5-0.8B, without the user naming the fruit.
+
+**Design.** Pass 1: the model names the fruit (banana, apple, tomato, none,
+unclear). Pass 2: a small add-on (low-rank adapter, about 13 MB) for that fruit
+gives the stage. llama-server loads all add-ons once and picks one per request;
+switching adds about 0.2 s. With the add-on at zero, answers are identical to the
+plain model (24 of 24 photos).
+
+**What changed from rounds 25 to 28.**
+- Each fruit has its own add-on, so training one cannot harm another.
+- All training photos used (for example all 1,353 apple crops), 8 passes
+  (fruit naming: 6), with flips, small turns, light and colour changes, blur and
+  new backgrounds, and class weights for the rarer stages.
+- Add-ons cover the 6 full-attention layers and the feed-forward part of all 24
+  layers (rank 16). The other 18 attention layers cannot be converted to the
+  phone format with the current tool.
+- The best epoch was picked on the full validation sets with real phone-format
+  answers, not a shortcut check on 90 to 100 photos.
+
+**Fruit naming before training.** The base model named the fruit correctly on
+67.9% of 962 test photos and B1 on 74.7%; most misses were fruit called "none" or
+"banana". The trained naming add-on (epoch 4) got 844 of 846 validation photos.
+
+**Validation (full sets, phone format)**
+
+| Add-on | Chosen epoch | Validation | Per stage |
+| --- | --- | --- | --- |
+| Apple | 6 | 278/304 = 91.4% | immature 133/138, semi-mature 46/62, mature 99/104 |
+| Tomato | 5 | 398/416 = 95.7% | not yet 336/352, ready 62/64 |
+| Banana | 6 | 57/58 | small set, so a weak choice |
+| Fruit naming | 4 | 844/846 | |
+
+**Test, run once.** End to end means the fruit and the stage are both right.
+
+| Test set | Photos | Fruit named right | Stage right (true fruit) | End to end | B1 stage, same photos |
+| --- | --- | --- | --- | --- | --- |
+| Apple | 304 | 304 | 292 | **292 (96.1%)** | |
+| Tomato (2 stages) | 418 | 415 | 392 | **389 (93.1%)** | |
+| Banana clean | 80 | 80 | 75 | **75 (93.8%)** | 73 |
+| Banana, procedural background | 160 | 160 | 147 | 147 | 141 |
+| Banana, real-photo background | 160 | 160 | 146 | 146 | 133 |
+| Banana, second real-photo background | 160 | 160 | 135 | 135 | 129 |
+| Banana, indoor light | 160 | 160 | 147 | 147 | 144 |
+| Banana, blur | 80 | 80 | 75 | 75 | 72 |
+| Banana, cut by frame edge | 80 | 72 | 68 | 60 | 62 |
+| Banana, small in frame | 80 | 52 | 52 | 37 | 41 |
+
+Non-fruit photos: 70 of 71 named "none". Dark photos: 20 of 20 named "unclear".
+
+**Speed (Mac, median).** Fruit naming about 0.3 s, stage about 0.27 s: about
+0.6 s per scan, against about 2 s for B1 and 8 s for the original setup.
+
+**Findings.** Apple and tomato passed 90% on test. The banana add-on beat B1 on
+every banana set except the two framing sets, where fruit naming fails on small
+or cut-off bananas. Weak stages: apple semi-mature (54/62 on test), tomato
+ready (59/64), banana turning on hard backgrounds. The banana validation set has
+only 58 photos, so its choice is less certain than apple or tomato.
