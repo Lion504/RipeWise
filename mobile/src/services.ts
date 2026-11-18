@@ -395,7 +395,7 @@ export function createApiService(
         produceOrSignal instanceof AbortSignal ? produceOrSignal : maybeSignal;
       return parseGuide(await request(`/api/v1/guides/${produce}`, {}, signal));
     },
-    analysePhoto: async (photo, signal) => {
+    analysePhoto: async (photo, signal, expectedProduce) => {
       if (
         !photo.uri ||
         !Number.isInteger(photo.width) ||
@@ -415,6 +415,7 @@ export function createApiService(
           "UNSUPPORTED_IMAGE_FORMAT",
           friendlyErrors.UNSUPPORTED_IMAGE_FORMAT!,
         );
+      const filename = mime === "image/png" ? "item.png" : "item.jpg";
       const body = new FormData();
       if (options.platform === "web") {
         const image = await fetcher(photo.uri, { signal });
@@ -424,11 +425,7 @@ export function createApiService(
             "IMAGE_TOO_LARGE",
             friendlyErrors.IMAGE_TOO_LARGE!,
           );
-        body.append(
-          "image",
-          blob,
-          mime === "image/png" ? "banana.png" : "banana.jpg",
-        );
+        body.append("image", blob, filename);
       } else {
         if (signal?.aborted)
           throw new AppError("CANCELLED", "Request cancelled.");
@@ -454,13 +451,11 @@ export function createApiService(
             "IMAGE_TOO_LARGE",
             friendlyErrors.IMAGE_TOO_LARGE!,
           );
-        body.append(
-          "image",
-          file,
-          mime === "image/png" ? "banana.png" : "banana.jpg",
-        );
+        body.append("image", file, filename);
       }
-      body.append("expected_produce", "banana");
+      if (expectedProduce) {
+        body.append("expected_produce", expectedProduce);
+      }
       return parseScan(
         await request("/api/v1/scans", { method: "POST", body }, signal, true),
       );
@@ -592,10 +587,10 @@ export function createPreviewService(
           JSON.stringify(scans.filter((scan) => scan.id !== id)),
         );
       }),
-    analysePhoto: async (_photo, signal) =>
+    analysePhoto: async (_photo, signal, expectedProduce) =>
       mutate(async () => {
         active(signal);
-        const scan = newSampleScan();
+        const scan = newSampleScan(expectedProduce);
         const scans = await read();
         await storage.setItem(
           PREVIEW_HISTORY_KEY,

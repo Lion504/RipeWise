@@ -59,7 +59,11 @@ export type Guide = {
 export type Health = { status: "ok"; model_mode: "mock" | "model" };
 export interface RipeWiseService {
   health(signal?: AbortSignal): Promise<Health>;
-  analysePhoto(photo: Photo, signal?: AbortSignal): Promise<Scan>;
+  analysePhoto(
+    photo: Photo,
+    signal?: AbortSignal,
+    expectedProduce?: Produce,
+  ): Promise<Scan>;
   getHistory(
     limit?: number,
     offset?: number,
