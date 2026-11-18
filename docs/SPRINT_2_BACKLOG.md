@@ -19,7 +19,7 @@ Build on the Sprint 1 baseline to deliver a multi-item ripeness assessment incre
 | Yongzhi Wang (TL) | Product Owner, Improve Model Accuracy | Product Owner / Developer |
 | Tamseela Mahmood (TM) | Scrum Master, Enhance application fruit and vegetable scope | Scrum Master / Developer |
 | Aroush Irfan (AI) | Model Evaluation, Improve frontend | Developer |
-| Taysa Abinader (TA) | Improve photo scan pipeline   | Developer |
+| Taysa Abinader (TA) | Improve photo scan pipeline, More tools implementation  | Developer |
 
 
 ---
