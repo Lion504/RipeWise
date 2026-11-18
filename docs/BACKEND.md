@@ -20,15 +20,15 @@ flowchart LR
 
 ### The 4-Step Scan Process
 
-1. **Upload**: You take a photo of a banana in the mobile app. The app uploads it to `POST /api/v1/scans`.
+1. **Upload**: You take a photo of a banana, apple or tomato in the mobile app. The app uploads it to `POST /api/v1/scans`.
 2. **Validation**: The backend checks JPEG/PNG format, a 10 MiB byte limit and a 20-million-pixel bound, then verifies that the raster fully decodes. The decoded format determines the MIME sent to the model.
 3. **Assessment**:
-   - In **Model Mode** (`MODEL_MODE=model`): The backend makes one model call with no tools. The user text is always "Assess this banana produce photo."; the `expected_produce` form field is still accepted but is not sent to the model. The request sends the strict assessment JSON schema as `response_format`, so llama.cpp can only produce JSON in that shape: status-consistent fields, and at most five observations or limitations of 400 characters each. Thinking is controlled by `MODEL_THINKING` (default on). When it is on, its budget is set by `MODEL_THINKING_BUDGET` (default 512 tokens) inside the output cap `MODEL_MAX_TOKENS` (default 2048). The budget must be below the cap. With `MODEL_THINKING=false` the request asks for thinking off and sends no budget; this is the setting for the retrained ripeness model. If the answer fails validation, the model is asked once more with the same request; a second invalid answer is an error. For an assessed banana with a ripeness, the backend then looks up the stored selection guide for that stage itself and attaches it. Other answers get a null guide reference. Inference has one aggregate deadline, default 75 seconds, with automatic client retries disabled. This does not include upload time or guarantee total HTTP duration below the phone's 90-second deadline.
+   - In **Model Mode** (`MODEL_MODE=model`): The backend asks the model two image questions with no tools. The model is Qwen3.5-0.8B on llama-server with four ripeness add-ons loaded and switched off; each request turns on one add-on with `"lora":[{"id":N,"scale":1}]`. Thinking is off, temperature is 0 and each answer is at most 64 tokens. Pass 1 (add-on 0) names the fruit: `banana`, `apple`, `tomato`, `none` or `unclear`. Pass 2 uses add-on 1 (banana), 2 (apple) or 3 (tomato) and gives that fruit's stage. The stage is mapped to the app's ripeness values (see [ASSESSMENT_LABELS.md](ASSESSMENT_LABELS.md#per-fruit-stages)). `none` gives status `unsupported`, `unclear` gives status `unclear`, and an `unclear` stage gives status `unclear` with the produce set. `visible_condition` is always `null`, and a limitation says condition is not checked. Observations, the selection note and limitations are fixed texts per fruit and stage. The `expected_produce` form field is not sent to the model; if it differs from the fruit the model names, a limitation says what the photo looks like. For an assessed scan there is a third call to the plain model (every add-on at scale 0, no image, `tool_choice` `required`, at most 128 tokens) that offers the `get_produce_guide` tool for the fruit and stage. If the reply is exactly one call with that fruit and stage, the backend runs the real tool and attaches the guide it returns. Otherwise (no call, other arguments, a tool or model error, a timeout) the backend looks up the stored selection guide itself, as before. This step never fails a scan and counts toward the same deadline. `MODEL_SCAN_GUIDE_TOOL=false` turns it off. `unclear` and `unsupported` scans make no third call. The log says whether the guide came from a tool call or the fallback. Each answer must be valid JSON in the strict schema; if it is not, the model is asked once more, and a second invalid answer is an error (502). A server that is down gives 503 and a timeout gives 504. Inference has one aggregate deadline (`MODEL_TIMEOUT_SECONDS`) with automatic client retries disabled. This does not include upload time or guarantee total HTTP duration below the phone's 90-second deadline. The scan result reports `inference.model` as `qwen3.5-0.8b + ripeness add-ons r29`.
    - In **Mock Mode** (`MODEL_MODE=mock`): The backend returns sample visible-appearance data marked `inference.mode=mock`, without model analysis.
 4. **History & Result**: The assessment is saved into SQLite history and returned as structured JSON to the phone.
 
 5. **Nutrition Facts** (`GET /api/v1/facts/banana`): Queries Fruityvice for nutrition facts and caches results in SQLite so repeated lookups are instant and offline-friendly.
-6. **MCP Tools** (`just mcp-client`): `scripts/mcp_guide_server.py` shares every read-only LangChain tool from `backend/app/tools.py` (see [DATABASE.md](DATABASE.md#model-tools)) as **Model Context Protocol** tools, so other AI assistants (Claude, Cursor, Antigravity) can query them directly. Names, arguments and results come from `backend/app/tools.py`, so the app and MCP cannot drift apart. The text assistant (`backend/app/model.py --mcp`) uses `langchain-mcp-adapters` to load these MCP tools into LangChain; its trace records `"tools_via": "mcp"`. The photo scan does not use these tools.
+6. **MCP Tools** (`just mcp-client`): `scripts/mcp_guide_server.py` shares every read-only LangChain tool from `backend/app/tools.py` (see [DATABASE.md](DATABASE.md#model-tools)) as **Model Context Protocol** tools, so other AI assistants (Claude, Cursor, Antigravity) can query them directly. Names, arguments and results come from `backend/app/tools.py`, so the app and MCP cannot drift apart. The text assistant (`backend/app/model.py --mcp`) uses `langchain-mcp-adapters` to load these MCP tools into LangChain; its trace records `"tools_via": "mcp"`. The photo scan uses only `get_produce_guide`, called directly rather than through MCP, after its two image questions.
 
 ---
 
@@ -108,8 +108,10 @@ MODEL_MODE=mock
 MODEL_BASE_URL=http://127.0.0.1:8080/v1
 MODEL_NAME=qwen3.5-0.8b
 MODEL_API_KEY=
-# Aggregate model budget: finite, greater than 0, below 90 seconds
-MODEL_TIMEOUT_SECONDS=75
+# Aggregate budget for all scan model calls: finite, greater than 0, below 90 seconds
+MODEL_TIMEOUT_SECONDS=85
+# The add-on scan ignores the three settings below (each pass is fixed: thinking off,
+# temperature 0, 64 tokens); only the older single-call experiment path uses them.
 # Largest number of tokens the model may produce for one answer.
 MODEL_MAX_TOKENS=2048
 # Thinking tokens per answer: a whole number below MODEL_MAX_TOKENS (a blank value is rejected).
@@ -118,6 +120,8 @@ MODEL_THINKING_BUDGET=512
 # (qwen3.5-0.8b-ripeness-b1), which is tuned and tested with thinking off;
 # the budget above is then not sent.
 MODEL_THINKING=true
+# Let the plain model fetch the guide with a tool call (falls back to a database lookup). Set false to skip.
+MODEL_SCAN_GUIDE_TOOL=true
 
 # SQLite database file path
 DATABASE_PATH=backend/data/ripewise.db
@@ -129,6 +133,8 @@ EXPO_PUBLIC_API_URL=http://192.168.1.100:8000
 CORS_ORIGINS=["*"]
 ```
 
-The model URL is laptop loopback for llama.cpp; the model name must match its served alias. Replace the mobile URL with the laptop's LAN address; phone loopback reaches the phone itself unless an explicit ADB reverse tunnel is configured. The launch command controls the backend's listening host and port: `just dev-backend` currently uses `0.0.0.0:8000`.
+The model URL is laptop loopback for llama.cpp; the model name must match its served alias.
+
+To serve the model, run `just model-server`. It loads the base Qwen3.5-0.8B Q4_K_M and `mmproj-BF16` files from the model folder (set with `MODEL_DIR`) and the four add-ons from `models/ripeness-addons/`, on port 8080 with the alias `qwen3.5-0.8b`. It then runs `just model-addons-off`, which sets every add-on scale to 0 so a request without a `lora` field runs the plain model. Run the backend with `MODEL_MODE=model`. Replace the mobile URL with the laptop's LAN address; phone loopback reaches the phone itself unless an explicit ADB reverse tunnel is configured. The launch command controls the backend's listening host and port: `just dev-backend` currently uses `0.0.0.0:8000`.
 
 Image formats/limits remain named API-contract constants in [images.py](../backend/app/services/images.py). The provider URL, cache lifetime and request timeout remain named constants in [nutrition.py](../backend/app/services/nutrition.py).
