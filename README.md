@@ -26,6 +26,18 @@ The end-of-course scope is a **reliable banana workflow plus up to two additiona
 
 ---
 
+## Sprint 1 baseline and Sprint 2 increment
+
+- **Sprint 1:** photograph a banana in the Android app → the backend asks a local Qwen vision model → the model looks up the reviewed guide in SQLite → the result is saved and shown, with history and Fruityvice nutrition facts.
+- **Sprint 2:** the app's tools are shared through an **MCP server**, and the assistant can load them through an **MCP client**. Three new tools: supported produce, nutrition facts and scan comparison. 140 backend unit tests. Photo checks, more fruits and a new UI are in open pull requests. See the [Sprint 2 Review](docs/SPRINT_2_REVIEW.md).
+
+**Two choices that differ from the course brief:**
+
+- **Interface: the Android app, not Streamlit.** RipeWise is a phone camera product and the Android app was already the working interface in Sprint 1.
+- **Model access: local llama.cpp, not Groq.** The goal is to run the model on the user's own hardware, and later on the phone. Groq is a hosted service.
+
+---
+
 ## Stack
 
 | Layer | Technology |
@@ -53,8 +65,20 @@ flowchart LR
 
 1. **Upload** — the mobile app sends a JPEG/PNG to `POST /api/v1/scans`.
 2. **Validate** — the backend checks format, byte limit (10 MiB) and pixel limit (20 MP).
-3. **Assess** — LangChain calls the vision model, which may look up the reviewed guide via `get_produce_guide` or browse scan history via `get_scan_history`.
+3. **Assess** — LangChain calls the vision model, which may look up the reviewed guide via `get_produce_guide` or the supported produce via `list_supported_produce`.
 4. **Store & return** — the structured scan is saved to SQLite and returned as JSON.
+
+Text questions ("Compare my last two scans") go to the assistant in `backend/app/model.py`, which can use all 5 tools: `get_produce_guide`, `get_scan_history`, `list_supported_produce`, `get_nutrition_facts` and `compare_scans`. With `--mcp` it gets them through MCP:
+
+```mermaid
+flowchart LR
+  Q[Question] --> M[Qwen on llama.cpp]
+  M -->|tool call| C[MCP client: app/model.py]
+  C -->|stdio| S[MCP server: scripts/mcp_guide_server.py]
+  S --> D[(SQLite, read-only)]
+  S --> F[Fruityvice API]
+  S -->|tool result| C --> M --> A[Answer]
+```
 
 ---
 
@@ -76,7 +100,10 @@ flowchart LR
 | [Sprint 1 evaluation](docs/SPRINT_1_EVALUATION.md) | Scenario tests and ripeness metrics |
 | [Sprint 1 deliverables](docs/sprint_deliverables/sprint1_deliverables.md) | Submission checklist and evidence |
 | [Sprint 1 review](docs/SPRINT_1_REVIEW.md) | Feedback from Sprint Review |
-| [Sprint 2 evaluation](docs/SPRINT_2_EVALUATION.md) | Text assistant and MCP scenarios E-01 to E-06, traces in `evaluation/traces/sprint2/` |
+| [Sprint 2 backlog](docs/SPRINT_2_BACKLOG.md) | Sprint goal, the 10 items, owners, status, evidence, risks |
+| [Sprint 2 evaluation](docs/SPRINT_2_EVALUATION.md) | Scenarios E-01 to E-10 (Sprint 1 reruns, MCP, photo checks), traces in `evaluation/traces/sprint2/` |
+| [Sprint 2 unit test results](docs/TEST_RESULTS.md#sprint-2-unit-test-run) | 140 backend tests, grouped by area |
+| [Sprint 2 review](docs/SPRINT_2_REVIEW.md) | What was done, feedback, retrospective |
 
 
 ---
@@ -102,6 +129,62 @@ just test-backend
 ```
 
 Run `just` to list all available commands. See [DEV.md](DEV.md#dependency-setup) for prerequisites and full setup instructions.
+
+---
+
+## Running with the real model
+
+> The commands below use the code on `main`. This `documentation` branch holds the documents and is older than `main`, so check out `main` to run them.
+
+Start these in order, each in its own terminal.
+
+**1. Model server (llama.cpp).** Serve Qwen3.5-0.8B with its matching vision file. The alias must match `MODEL_NAME` in `.env`:
+
+```sh
+llama-server -m <Qwen3.5-0.8B Q4_K_M .gguf> --mmproj <matching mmproj .gguf> \
+  --alias qwen3.5-0.8b --port 8080 --jinja
+```
+
+**2. Settings.** In `.env` set `MODEL_MODE=model`, `MODEL_BASE_URL=http://127.0.0.1:8080/v1` and `MODEL_NAME=qwen3.5-0.8b`. No API key is needed for a local server; never commit `.env`.
+
+**3. Backend:** `just dev-backend`.
+
+**4. Android app:** set `EXPO_PUBLIC_API_URL` in `.env` to the laptop's LAN address, then `just mobile-start` (see [mobile/README.md](mobile/README.md)).
+
+## MCP server and client
+
+The MCP server (`scripts/mcp_guide_server.py`) exposes the app's 5 tools, read-only. You do not start it yourself: the client starts it as a subprocess (stdio).
+
+```sh
+# Assistant using the tools through MCP (needs the model server from step 1)
+cd backend && uv run python -m app.model "Compare my last two scans" --mcp
+
+# Save the full tool-call trace
+cd backend && uv run python -m app.model "How much sugar is in a banana?" --mcp --trace trace.json
+
+# MCP client demo without the model: lists the tools and calls them directly
+just mcp-client
+```
+
+The trace shows `tools_via: mcp` when the tools came through MCP. This is the path tested in evaluation cases E-04 to E-06.
+
+## Tests and evaluation
+
+```sh
+just test-backend   # 140 backend unit tests, no model or network needed
+just test-mobile    # mobile type check and tests
+```
+
+- Unit test results: [TEST_RESULTS](docs/TEST_RESULTS.md#sprint-2-unit-test-run).
+- Assistant evaluation: [SPRINT_2_EVALUATION](docs/SPRINT_2_EVALUATION.md), traces in `evaluation/traces/sprint2/`.
+
+## Current limitations
+
+- The 0.8B model is slow on a laptop CPU (10–75 s per answer) and sometimes times out on photos.
+- Photo answers can be wrong: a ripe banana was called "turning", and an apple was saved as a banana (E-07, E-08).
+- A text question can still get a food-safety verdict (E-03).
+- The MCP path runs from the command line; the Android app's photo scan calls the tools directly.
+- Photo checks (#12), tomato and apple (#15) and the new UI (#17) are not on `main` yet.
 
 ---
 
