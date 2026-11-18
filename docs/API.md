@@ -46,7 +46,7 @@ Illustrative example, not a measured model result:
   "observations": [
     "The peel looks mostly yellow."
   ],
-  "selection_note": "The photo suggests a ripe banana, ready to eat.",
+  "selection_note": "The photo suggests a ripe banana.",
   "limitations": [
     "Visible condition (bruises, decay) is not checked by this model.",
     "Firmness, taste and inside quality cannot be judged from a photo."

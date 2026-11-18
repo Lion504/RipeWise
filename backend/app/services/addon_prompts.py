@@ -117,10 +117,10 @@ OBSERVATIONS = {
 }
 SELECTION_NOTES = {
     "banana": {
-        "unripe": "The photo suggests an unripe banana; it needs a few more days.",
+        "unripe": "The photo suggests an unripe banana.",
         "turning": "The photo suggests a banana that is turning ripe.",
-        "ripe": "The photo suggests a ripe banana, ready to eat.",
-        "overripe": "The photo suggests an overripe banana, best for baking.",
+        "ripe": "The photo suggests a ripe banana.",
+        "overripe": "The photo suggests an overripe banana.",
     },
     "apple": {
         "unripe": "The photo suggests an unripe apple.",
