@@ -35,14 +35,15 @@ COMPARED_FIELDS = ("status", "produce", "ripeness", "visible_condition")
 class ProduceGuideArgs(BaseModel):
     produce: Produce = Field(
         default="banana",
-        description="Item type: 'banana', 'apple', or 'tomato'.",
+        description="The item to look up: 'apple', 'banana', or 'tomato'.",
     )
     stage: Ripeness = Field(
+        default="ripe",
         description="Ripeness stage: 'unripe', 'turning', 'ripe', or 'overripe'.",
     )
     topic: GuideTopic | None = Field(
         default=None,
-        description="Optional subject: 'appearance', 'storage', 'uses' or 'defects'. Omit to get all topics.",
+        description="Optional subject: 'storage', 'appearance', 'uses', or 'defects'. Omit to get all topics.",
     )
 
 
@@ -105,12 +106,12 @@ def make_database_tools(
 
     @tool("get_produce_guide", args_schema=ProduceGuideArgs)
     def get_produce_guide(
-        stage: str, topic: str | None = None, produce: str = "banana"
+        produce: str = "banana", stage: str = "ripe", topic: str | None = None
     ) -> dict:
-        """Look up reviewed storage recommendations, defects, appearance, and ripeness guidance for an item.
+        """Look up official storage guidelines, refrigeration, defects, appearance, and ripeness guidance for an item.
 
-        Call this whenever asked how to store, choose, assess, or handle an item (banana, apple, or tomato)
-        at any ripeness stage. Use only the returned points and cite their sources; if none are returned,
+        Call this whenever asked how to store, keep, refrigerate, choose, assess, or handle produce (apple, banana, or tomato).
+        Never answer storage questions from memory; always retrieve the reviewed guide. If none are returned,
         say that no reviewed guidance is stored.
         """
         guide_key = PRODUCE_GUIDE_KEYS[produce]

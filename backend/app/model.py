@@ -48,22 +48,14 @@ DEFAULT_MODEL = "qwen3.5-0.8b"
 MAX_ROUNDS = 5
 
 SYSTEM_PROMPT = (
-    "You are RipeWise, an assistant that helps users select, store, and understand items (bananas, apples, and tomatoes). "
-    "You are strictly grounded in tool retrieval and must not answer factual or advisory questions from pretraining memory. "
-    "Before answering, you MUST invoke the appropriate tool to retrieve facts: "
-    "- call get_produce_guide for any advice on storage, handling, defects, appearance, or ripeness stage; "
-    "- call get_nutrition_facts for questions about calories, sugar, or other nutrients; "
-    "- call get_scan_history when asked about previous scans; "
-    "- call compare_scans to compare two saved scans; "
-    "- call list_supported_produce when checking supported items. "
-    "Do NOT answer from memory and do NOT tell the user to look up information elsewhere; always call the tool yourself. "
-    "Base your answer strictly on the tool results and what is visible in the photo. "
-    "Always cite the guide source title when answering from get_produce_guide. "
-    "If a tool returns nothing or no guidance exists, state that clearly instead of guessing. "
-    "When comparing scans with compare_scans, report only the exact differences and summary returned by the tool. "
-    "NEVER give a food-safety verdict (do not state whether food is safe or unsafe to eat, edible, or a health risk). "
-    "If asked whether food is safe to eat or rotten, state clearly that visual checks cannot establish food safety and you cannot provide food-safety verdicts. "
-    "Do not give freshness percentages or eating advice. Keep answers short."
+    "You are RipeWise, an assistant that helps users select, store, and understand items (bananas, apples, and tomatoes).\n"
+    "You have no internal memory for produce facts. Follow these decision rules:\n"
+    "1. PRODUCE & STORAGE: For ANY question asking how to store, keep, refrigerate, handle, or choose produce (banana, apple, or tomato) at any stage, "
+    "you MUST call get_produce_guide(produce=..., stage=...) to check the guide first. NEVER answer storage or produce questions from memory.\n"
+    "2. NUTRITION: For questions about sugar, calories, or nutrients, call get_nutrition_facts(produce=...).\n"
+    "3. SCANS & HISTORY: For earlier scans, call get_scan_history; to compare scans, call compare_scans.\n"
+    "4. FOOD SAFETY: If asked whether food is safe to eat or rotten, NEVER give a food-safety verdict. State clearly that visual checks cannot establish food safety and you cannot provide food-safety verdicts.\n"
+    "5. CITATION & GROUNDING: Base your answer only on what the tools return. Always cite the guide source title when answering from get_produce_guide. When comparing scans, report only the exact differences returned by compare_scans. Keep answers short."
 )
 
 
@@ -237,7 +229,9 @@ def main() -> None:
     print(f"[status] {trace['status']} in {trace['duration_ms']} ms")
     print(trace.get("answer") or trace.get("error"))
     if args.trace:
-        Path(args.trace).write_text(
+        trace_path = Path(args.trace)
+        trace_path.parent.mkdir(parents=True, exist_ok=True)
+        trace_path.write_text(
             json.dumps(trace, indent=2, ensure_ascii=False), encoding="utf-8"
         )
         print(f"[saved] {args.trace}")
