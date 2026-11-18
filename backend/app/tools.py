@@ -35,20 +35,21 @@ COMPARED_FIELDS = ("status", "produce", "ripeness", "visible_condition")
 class ProduceGuideArgs(BaseModel):
     produce: Produce = Field(
         default="banana",
-        description="Item type the guidance is for, e.g. 'banana'.",
+        description="Item type: 'banana', 'apple', or 'tomato'.",
     )
     stage: Ripeness = Field(
-        description="Ripeness stage assessed from the photo, e.g. 'ripe'."
+        description="Ripeness stage: 'unripe', 'turning', 'ripe', or 'overripe'.",
     )
     topic: GuideTopic | None = Field(
         default=None,
-        description="Optional subject: 'appearance', 'storage', 'uses' or "
-        "'defects'. Omit to get every topic.",
+        description="Optional subject: 'appearance', 'storage', 'uses' or 'defects'. Omit to get all topics.",
     )
 
 
 class NutritionArgs(BaseModel):
-    produce: Produce = Field(default="banana", description="Item type, e.g. 'banana'.")
+    produce: Produce = Field(
+        default="banana", description="Item type: 'banana', 'apple', or 'tomato'."
+    )
 
 
 class CompareScansArgs(BaseModel):
@@ -106,11 +107,11 @@ def make_database_tools(
     def get_produce_guide(
         stage: str, topic: str | None = None, produce: str = "banana"
     ) -> dict:
-        """Look up reviewed item-selection guidance for a ripeness stage.
+        """Look up reviewed storage recommendations, defects, appearance, and ripeness guidance for an item.
 
-        Call this after assessing an item photo to explain what the visible
-        stage means for the buyer. Use only the returned points and cite their
-        sources; if none are returned, say that no reviewed guidance is stored.
+        Call this whenever asked how to store, choose, assess, or handle an item (banana, apple, or tomato)
+        at any ripeness stage. Use only the returned points and cite their sources; if none are returned,
+        say that no reviewed guidance is stored.
         """
         guide_key = PRODUCE_GUIDE_KEYS[produce]
         points = find_guide_points(conn, guide_key, stage=stage, topic=topic)

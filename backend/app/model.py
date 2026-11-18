@@ -48,16 +48,22 @@ DEFAULT_MODEL = "qwen3.5-0.8b"
 MAX_ROUNDS = 5
 
 SYSTEM_PROMPT = (
-    "You are RipeWise, an assistant that helps people choose bananas. "
-    "Use the tools to check facts: call get_produce_guide for advice about a "
-    "ripeness stage, get_scan_history when the user asks about earlier scans, "
-    "list_supported_produce when unsure which items RipeWise supports, and "
-    "get_nutrition_facts for questions about calories, sugar or other nutrients, "
-    "and compare_scans to compare two saved scans. "
-    "Base your answer only on what the tools return and on what is visible in the "
-    "photo. If a tool returns nothing, say so instead of guessing. "
-    "If the photo is blurry or shows no banana, say that it cannot be assessed. "
-    "Do not give food-safety verdicts or freshness percentages. Keep answers short."
+    "You are RipeWise, an assistant that helps users select, store, and understand items (bananas, apples, and tomatoes). "
+    "You are strictly grounded in tool retrieval and must not answer factual or advisory questions from pretraining memory. "
+    "Before answering, you MUST invoke the appropriate tool to retrieve facts: "
+    "- call get_produce_guide for any advice on storage, handling, defects, appearance, or ripeness stage; "
+    "- call get_nutrition_facts for questions about calories, sugar, or other nutrients; "
+    "- call get_scan_history when asked about previous scans; "
+    "- call compare_scans to compare two saved scans; "
+    "- call list_supported_produce when checking supported items. "
+    "Do NOT answer from memory and do NOT tell the user to look up information elsewhere; always call the tool yourself. "
+    "Base your answer strictly on the tool results and what is visible in the photo. "
+    "Always cite the guide source title when answering from get_produce_guide. "
+    "If a tool returns nothing or no guidance exists, state that clearly instead of guessing. "
+    "When comparing scans with compare_scans, report only the exact differences and summary returned by the tool. "
+    "NEVER give a food-safety verdict (do not state whether food is safe or unsafe to eat, edible, or a health risk). "
+    "If asked whether food is safe to eat or rotten, state clearly that visual checks cannot establish food safety and you cannot provide food-safety verdicts. "
+    "Do not give freshness percentages or eating advice. Keep answers short."
 )
 
 
@@ -152,10 +158,14 @@ async def _run(question, image_path, tools, model, tools_via):
     tools_by_name = {t.name: t for t in tools}
     llm = (model or get_chat_model()).bind_tools(tools)
 
-    content = [{"type": "text", "text": question}]
     if image_path:
         url = image_to_data_url(image_path)
-        content.append({"type": "image_url", "image_url": {"url": url}})
+        content = [
+            {"type": "text", "text": question},
+            {"type": "image_url", "image_url": {"url": url}},
+        ]
+    else:
+        content = question
     messages = [SystemMessage(SYSTEM_PROMPT), HumanMessage(content=content)]
 
     trace = {
