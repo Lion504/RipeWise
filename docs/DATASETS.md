@@ -14,7 +14,7 @@ We use **BananaImageBD originals for banana ripeness**, the **Mendeley Tomato Ma
 
 ## Evaluation method
 
-Use the human-reviewed definitions and source mappings in [BANANA_LABELS](BANANA_LABELS.md). Product limitations are defined in [PLAN](PLAN.md#product-and-first-useful-result).
+Use the human-reviewed definitions and source mappings in [ASSESSMENT_LABELS](ASSESSMENT_LABELS.md). Product limitations are defined in [PLAN](PLAN.md#product-and-first-useful-result).
 
 Split by physical fruit/bunch, capture session and source before augmentation. Keep related photos in one split and reserve an untouched final test set.
 
@@ -34,4 +34,4 @@ Record the decision and observable evidence; confidence calibration needs a sepa
 
 Templates are in [data/labels.csv](../data/labels.csv) and [data/evaluation.csv](../data/evaluation.csv). They contain headers only. Keep actual results distinct from expected behaviour and illustrative examples.
 
-In `data/evaluation.csv`, status fields use `assessed`, `unclear` or `unsupported`; condition fields use [BANANA_LABELS](BANANA_LABELS.md). A blank expected condition means unannotated, not a negative example. A blank prediction means no label was returned; status and error fields distinguish abstention from technical failure.
+In `data/evaluation.csv`, status fields use `assessed`, `unclear` or `unsupported`; condition fields use [ASSESSMENT_LABELS](ASSESSMENT_LABELS.md). A blank expected condition means unannotated, not a negative example. A blank prediction means no label was returned; status and error fields distinguish abstention from technical failure.

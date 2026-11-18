@@ -12,7 +12,7 @@ from openai import APIConnectionError, APITimeoutError
 from PIL import Image
 
 from app.config import Settings, get_settings
-from app.db import init_db, seed_guides
+from app.db import init_db, save_scan, seed_guides
 from app.dependencies import get_db
 from app.errors import (
     InvalidModelResponseError,
@@ -20,7 +20,12 @@ from app.errors import (
     ModelUnavailableError,
 )
 from app.main import create_app
-from app.schemas import CONDITION_LABELS, RIPENESS_LABELS, STATUSES
+from app.schemas import (
+    CONDITION_LABELS,
+    PRODUCE_GUIDE_KEYS,
+    RIPENESS_LABELS,
+    STATUSES,
+)
 from app.services.inference import (
     ASSESSMENT_RESPONSE_FORMAT,
     MAX_ITEMS,
@@ -125,6 +130,17 @@ def test_generate_mock_scan(db_conn: sqlite3.Connection):
     assert scan.guide.id == "banana-selection"
 
 
+@pytest.mark.parametrize("produce", ["banana", "apple", "tomato"])
+def test_generate_mock_scan_per_item(db_conn: sqlite3.Connection, produce: str):
+    scan = generate_mock_scan(db_conn, produce=produce)
+    assert scan.status == "assessed"
+    assert scan.produce == produce
+    assert scan.inference.mode == "mock"
+    assert scan.guide is not None
+    assert scan.guide.id == PRODUCE_GUIDE_KEYS[produce]
+    assert save_scan(db_conn, scan).guide.id == PRODUCE_GUIDE_KEYS[produce]
+
+
 @pytest.mark.anyio
 async def test_execute_langchain_inference_direct_response(db_conn: sqlite3.Connection):
     settings = Settings(model_mode="model", model_name="qwen3.5-0.8b")
@@ -193,6 +209,88 @@ async def test_execute_langchain_inference_with_tool_call(db_conn: sqlite3.Conne
     assert scan.status == "assessed"
     assert scan.ripeness == "ripe"
     assert len(fake_llm.invocations) == 2  # Verified tool calling loop executed
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("produce", ["banana", "apple", "tomato"])
+async def test_matching_guide_is_kept_so_scan_saves(
+    db_conn: sqlite3.Connection, produce: str
+):
+    settings = Settings(model_mode="model", model_name="qwen3.5-0.8b")
+    tool_request = AIMessage(
+        content="",
+        tool_calls=[
+            {
+                "name": "get_produce_guide",
+                "args": {"stage": "ripe", "produce": produce},
+                "id": "call_guide_1",
+            }
+        ],
+    )
+    final_output = AIMessage(
+        content=json.dumps(
+            {
+                "status": "assessed",
+                "produce": produce,
+                "ripeness": "ripe",
+                "visible_condition": "no_obvious_defects",
+                "observations": ["Even color with no visible bruising."],
+                "selection_note": "The visible skin looks firm and even.",
+                "limitations": ["Visual only."],
+            }
+        )
+    )
+    fake_llm = MockLLM(responses=[tool_request, final_output])
+
+    scan = await execute_langchain_inference(
+        db_conn, make_test_image_bytes(), None, settings, llm=fake_llm
+    )
+
+    assert scan.produce == produce
+    assert scan.guide is not None
+    assert scan.guide.id == PRODUCE_GUIDE_KEYS[produce]
+    saved = save_scan(db_conn, scan)
+    assert saved.guide.id == PRODUCE_GUIDE_KEYS[produce]
+
+
+@pytest.mark.anyio
+async def test_mismatched_guide_is_dropped_so_scan_saves(
+    db_conn: sqlite3.Connection,
+):
+    settings = Settings(model_mode="model", model_name="qwen3.5-0.8b")
+    # The tool defaults to the banana guide, but the model answers "apple".
+    tool_request = AIMessage(
+        content="",
+        tool_calls=[
+            {
+                "name": "get_produce_guide",
+                "args": {"stage": "ripe"},
+                "id": "call_guide_1",
+            }
+        ],
+    )
+    final_output = AIMessage(
+        content=json.dumps(
+            {
+                "status": "assessed",
+                "produce": "apple",
+                "ripeness": "ripe",
+                "visible_condition": "no_obvious_defects",
+                "observations": ["Red skin with no visible bruising."],
+                "selection_note": "The visible skin looks firm and even.",
+                "limitations": ["Visual only."],
+            }
+        )
+    )
+    fake_llm = MockLLM(responses=[tool_request, final_output])
+
+    scan = await execute_langchain_inference(
+        db_conn, make_test_image_bytes(), None, settings, llm=fake_llm
+    )
+
+    assert scan.produce == "apple"
+    assert scan.guide is None
+    assert save_scan(db_conn, scan).produce == "apple"
 
 
 @pytest.mark.anyio

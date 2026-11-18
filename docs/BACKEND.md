@@ -34,7 +34,7 @@ flowchart LR
 
 ## 2. Implemented Endpoints
 
-All endpoints conform to the contract defined in [API.md](API.md) and use the shared vocabulary defined in [BANANA_LABELS.md](BANANA_LABELS.md).
+All endpoints conform to the contract defined in [API.md](API.md) and use the shared vocabulary defined in [ASSESSMENT_LABELS.md](ASSESSMENT_LABELS.md).
 
 | Method   | Path                       | Description                                                                                   | Response status                    |
 | :------- | :------------------------- | :-------------------------------------------------------------------------------------------- | :--------------------------------- |

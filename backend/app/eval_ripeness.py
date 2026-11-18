@@ -29,7 +29,7 @@ IMAGE_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}
 
 
 def label_for_folder(name: str) -> str | None:
-    """Map BananaImageBD folder names to our labels (docs/BANANA_LABELS.md)."""
+    """Map BananaImageBD folder names to our labels (docs/ASSESSMENT_LABELS.md)."""
     name = name.lower().replace("_", " ").replace("-", " ")
     if "semi" in name:
         return "turning"

@@ -79,7 +79,7 @@ Guidelines:
    - If the photo is too blurry, dark, obstructed, or ambiguous to determine, set 'status' to 'unclear' and 'produce' to null.
    - If the photo clearly contains none of the supported items (e.g. car, person, shoe, other fruit), set 'status' to 'unsupported' and 'produce' to null.
 
-2. Assessment Vocabulary (docs/BANANA_LABELS.md):
+2. Assessment Vocabulary (docs/ASSESSMENT_LABELS.md):
    - Ripeness: 'unripe', 'turning', 'ripe', 'overripe', or null
    - Visible Condition: 'no_obvious_defects', 'minor_defects', 'major_defects', 'possible_decay', or null
 
@@ -336,6 +336,8 @@ def _scan_from_reply(
                 used_guide
                 if parsed_json["status"] != "unsupported"
                 and parsed_json["produce"] in PRODUCE_GUIDE_KEYS
+                and used_guide is not None
+                and used_guide.id == PRODUCE_GUIDE_KEYS[parsed_json["produce"]]
                 else None
             ),
             inference=Inference(

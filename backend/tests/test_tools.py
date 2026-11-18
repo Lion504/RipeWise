@@ -164,6 +164,9 @@ def test_guide_takes_a_supported_produce_type(tools):
     assert result["guide"] == {"id": "banana-selection", "version": "1"}
     # Omitting produce keeps the earlier banana behaviour.
     assert guide.invoke({"stage": "ripe"})["points"] == result["points"]
+    # Omitting stage falls back to the ripe guidance.
+    assert properties["stage"]["default"] == "ripe"
+    assert guide.invoke({})["filters"]["stage"] == "ripe"
 
 
 def test_guide_rejects_unsupported_produce_with_a_message(tools):

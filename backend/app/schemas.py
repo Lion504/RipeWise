@@ -1,4 +1,4 @@
-"""Shared result shapes from docs/API.md and docs/BANANA_LABELS.md."""
+"""Shared result shapes from docs/API.md and docs/ASSESSMENT_LABELS.md."""
 
 from typing import Literal, get_args
 

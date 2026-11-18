@@ -53,6 +53,8 @@ describe("configured server requests", () => {
     const responses = [
       jsonResponse(factsFixture()),
       jsonResponse(guideFixture()),
+      jsonResponse(factsFixture()),
+      jsonResponse(guideFixture()),
     ];
     const fetcher = (async (url, init) => {
       calls.push({ url: String(url), init: init ?? {} });
@@ -61,9 +63,13 @@ describe("configured server requests", () => {
     const service = createApiService("http://192.168.1.20:8000", {
       fetch: fetcher,
     });
+    await service.getFacts("apple");
+    await service.getGuide("apple");
     await service.getFacts("tomato");
     await service.getGuide("tomato");
     expect(calls.map((c) => [c.url, c.init.method ?? "GET"])).toEqual([
+      ["http://192.168.1.20:8000/api/v1/facts/apple", "GET"],
+      ["http://192.168.1.20:8000/api/v1/guides/apple", "GET"],
       ["http://192.168.1.20:8000/api/v1/facts/tomato", "GET"],
       ["http://192.168.1.20:8000/api/v1/guides/tomato", "GET"],
     ]);
