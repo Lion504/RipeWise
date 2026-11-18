@@ -102,6 +102,9 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
               style={({ pressed }) => [local.tab, pressed && { opacity: 0.65 }]}
             >
               <View
+                // Remount when selection changes: on Android, a background
+                // added to an existing view is drawn without rounded corners.
+                key={selected ? "selected" : "idle"}
                 style={[
                   local.tabIcon,
                   selected && { backgroundColor: colors.leaf },
