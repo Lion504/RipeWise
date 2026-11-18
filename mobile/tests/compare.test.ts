@@ -59,6 +59,45 @@ describe("compareScans", () => {
     );
   });
 
+  test("counts ripeness steps within the fruit's own stages", () => {
+    const run = (
+      produce: Scan["produce"],
+      a: Scan["ripeness"],
+      b: Scan["ripeness"],
+    ) =>
+      compareScans(
+        scan({ produce, ripeness: a, created_at: "2026-11-07T10:00:00.000Z" }),
+        scan({ produce, ripeness: b, created_at: "2026-11-14T10:00:00.000Z" }),
+      ).ripeness;
+    expect(run("tomato", "unripe", "ripe")).toBe(
+      "The newer scan is 1 stage riper.",
+    );
+    expect(run("apple", "unripe", "ripe")).toBe(
+      "The newer scan is 2 stages riper.",
+    );
+    expect(run("banana", "unripe", "overripe")).toBe(
+      "The newer scan is 3 stages riper.",
+    );
+  });
+
+  test("does not count ripeness stages across different fruits", () => {
+    const result = compareScans(
+      scan({ produce: "tomato", ripeness: "unripe" }),
+      scan({ produce: "banana", ripeness: "ripe" }),
+    );
+    expect(result.ripeness).toBe(
+      "Ripeness is not compared across different fruits.",
+    );
+  });
+
+  test("says condition was not checked when a scan has no condition", () => {
+    const result = compareScans(
+      scan({ visible_condition: null }),
+      scan({ visible_condition: null }),
+    );
+    expect(result.condition).toBe("Condition was not checked in both scans.");
+  });
+
   test("flags scans of different fruits", () => {
     const result = compareScans(
       scan({ produce: "banana" }),

@@ -6,6 +6,7 @@ import {
   parseHistory,
   parseScan,
 } from "../src/services";
+import { stagesFor } from "../src/stages";
 import { factsFixture, guideFixture, scanFixture } from "./fixtures";
 
 describe("scan response contract", () => {
@@ -77,6 +78,25 @@ describe("scan response contract", () => {
       };
       expect(parseScan(raw).status).toBe(status);
     }
+  });
+
+  test("accepts a model scan with ripeness set and condition not checked", () => {
+    const parsed = parseScan({
+      ...scanFixture(),
+      produce: "tomato",
+      ripeness: "unripe",
+      visible_condition: null,
+      limitations: ["Visible condition is not checked."],
+    });
+    expect(parsed.ripeness).toBe("unripe");
+    expect(parsed.visible_condition).toBeNull();
+  });
+
+  test("lists each fruit's own ripeness stages", () => {
+    expect(stagesFor("banana")).toHaveLength(4);
+    expect(stagesFor("apple")).toEqual(["unripe", "turning", "ripe"]);
+    expect(stagesFor("tomato")).toEqual(["unripe", "ripe"]);
+    expect(stagesFor(null)).toHaveLength(4);
   });
 
   test("requires inference fields and valid model/mock combinations", () => {
