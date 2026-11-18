@@ -48,6 +48,33 @@ describe("configured server requests", () => {
     ]);
   });
 
+  test("supports dynamic produce parameter for facts and guides", async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const responses = [
+      jsonResponse(factsFixture()),
+      jsonResponse(guideFixture()),
+      jsonResponse(factsFixture()),
+      jsonResponse(guideFixture()),
+    ];
+    const fetcher = (async (url, init) => {
+      calls.push({ url: String(url), init: init ?? {} });
+      return responses.shift()!;
+    }) as typeof fetch;
+    const service = createApiService("http://192.168.1.20:8000", {
+      fetch: fetcher,
+    });
+    await service.getFacts("apple");
+    await service.getGuide("apple");
+    await service.getFacts("tomato");
+    await service.getGuide("tomato");
+    expect(calls.map((c) => [c.url, c.init.method ?? "GET"])).toEqual([
+      ["http://192.168.1.20:8000/api/v1/facts/apple", "GET"],
+      ["http://192.168.1.20:8000/api/v1/guides/apple", "GET"],
+      ["http://192.168.1.20:8000/api/v1/facts/tomato", "GET"],
+      ["http://192.168.1.20:8000/api/v1/guides/tomato", "GET"],
+    ]);
+  });
+
   test.each(["Blob", "FileBlob"])(
     "native %s upload retains bytes through installed Expo multipart conversion",
     async (kind) => {
@@ -69,7 +96,7 @@ describe("configured server requests", () => {
             : ({
                 size: blob.size,
                 type: blob.type,
-                name: "banana.png",
+                name: "item.png",
                 bytes: async () => new Uint8Array(await blob.arrayBuffer()),
               } as unknown as Blob);
         let calls = 0;
@@ -80,14 +107,14 @@ describe("configured server requests", () => {
           expect(new Headers(init?.headers).has("Content-Type")).toBe(false);
           const form = init?.body as FormData;
           expect(form.get("image")).toBe(image);
-          expect(form.get("expected_produce")).toBe("banana");
+          expect(form.get("expected_produce")).toBeNull();
           const encoded = await convertFormDataAsync(form, "test-boundary");
           const multipart = new TextDecoder().decode(encoded.body);
           expect(encoded.boundary).toBe("test-boundary");
-          expect(multipart).toContain('name="image"; filename="banana.png"');
+          expect(multipart).toContain('name="image"; filename="item.png"');
           expect(multipart).toContain("content-type: image/png");
           expect(multipart).toContain("synthetic-photo-bytes");
-          expect(multipart).toContain('name="expected_produce"\r\n\r\nbanana');
+          expect(multipart).not.toContain('name="expected_produce"');
           expect(multipart).not.toContain("file:///");
           return jsonResponse(scanFixture());
         }) as typeof fetch;
@@ -114,7 +141,7 @@ describe("configured server requests", () => {
         oldBody.append("image", {
           uri: "file:///temp/photo.png",
           type: "image/png",
-          name: "banana.png",
+          name: "item.png",
         });
         await expect(
           convertFormDataAsync(oldBody as unknown as FormData),
@@ -124,6 +151,30 @@ describe("configured server requests", () => {
       }
     },
   );
+
+  test("native upload appends expected_produce when provided", async () => {
+    let capturedProduce: FormDataEntryValue | null = null;
+    const service = createApiService("http://localhost:8000", {
+      platform: "native",
+      nativeFile: () => new Blob(["bytes"]),
+      fetch: (async (_url, init) => {
+        const form = init?.body as FormData;
+        capturedProduce = form.get("expected_produce");
+        return jsonResponse(scanFixture());
+      }) as typeof fetch,
+    });
+    await service.analysePhoto(
+      {
+        uri: "file:///photo.jpg",
+        width: 400,
+        height: 300,
+        mimeType: "image/jpeg",
+      },
+      undefined,
+      "tomato",
+    );
+    expect(capturedProduce).toBe("tomato");
+  });
 
   test.each([
     [0, "INVALID_REQUEST"],

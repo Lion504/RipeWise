@@ -39,7 +39,7 @@ def save_scan(
         if row is None:
             raise ValueError(f"unknown guide {scan.guide.id} v{scan.guide.version}")
         if row["produce"] != scan.produce:
-            raise ValueError("guide produce does not match the assessed produce")
+            raise ValueError("guide item does not match the assessed item")
         guide_id = row["id"]
 
     stored = Scan(

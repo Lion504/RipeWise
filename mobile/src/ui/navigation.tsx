@@ -13,6 +13,7 @@ import {
   ResultScreen,
   SavedResultScreen,
 } from "./dataScreens";
+import { CompareScreen } from "./compareScreen";
 import {
   AboutScreen,
   GuideScreen,
@@ -59,6 +60,7 @@ function HistoryStack() {
     >
       <History.Screen name="HistoryHome" component={HistoryScreen} />
       <History.Screen name="SavedResult" component={SavedResultScreen} />
+      <History.Screen name="Compare" component={CompareScreen} />
     </History.Navigator>
   );
 }
@@ -82,7 +84,7 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
               key={route.key}
               accessibilityRole="tab"
               accessibilityLabel={
-                route.name === "Facts" ? "Banana facts" : route.name
+                route.name === "Facts" ? "Nutrition facts" : route.name
               }
               accessibilityState={{ selected }}
               onPress={() => {
@@ -100,6 +102,9 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
               style={({ pressed }) => [local.tab, pressed && { opacity: 0.65 }]}
             >
               <View
+                // Remount when selection changes: on Android, a background
+                // added to an existing view is drawn without rounded corners.
+                key={selected ? "selected" : "idle"}
                 style={[
                   local.tabIcon,
                   selected && { backgroundColor: colors.leaf },

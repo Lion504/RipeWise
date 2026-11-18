@@ -67,7 +67,10 @@ def test_model_sees_allowed_values(tools):
         "stage"
     ]
     assert stage["enum"] == ["unripe", "turning", "ripe", "overripe"]
-    assert "Search the user's saved banana scans" in history.description
+    assert (
+        "Search the user's saved scans (bananas, apples, and tomatoes)"
+        in history.description
+    )
     assert "\n    " not in history.description
 
 
@@ -153,7 +156,7 @@ def test_guide_takes_a_supported_produce_type(tools):
     properties = convert_to_openai_tool(guide)["function"]["parameters"]["properties"]
     produce = properties["produce"]
     # One allowed value is shown as "const"; several become an "enum".
-    assert produce.get("enum", [produce.get("const")]) == ["banana"]
+    assert produce.get("enum", [produce.get("const")]) == ["banana", "apple", "tomato"]
     assert properties["produce"]["default"] == "banana"
 
     result = guide.invoke({"produce": "banana", "stage": "ripe"})
@@ -161,11 +164,14 @@ def test_guide_takes_a_supported_produce_type(tools):
     assert result["guide"] == {"id": "banana-selection", "version": "1"}
     # Omitting produce keeps the earlier banana behaviour.
     assert guide.invoke({"stage": "ripe"})["points"] == result["points"]
+    # Omitting stage falls back to the ripe guidance.
+    assert properties["stage"]["default"] == "ripe"
+    assert guide.invoke({})["filters"]["stage"] == "ripe"
 
 
 def test_guide_rejects_unsupported_produce_with_a_message(tools):
     guide, _ = tools
-    reply = call(guide, {"produce": "apple", "stage": "ripe"})
+    reply = call(guide, {"produce": "mango", "stage": "ripe"})
     assert reply.status == "error"
     assert "produce" in reply.content
 
@@ -174,7 +180,11 @@ def test_one_shared_produce_list():
     from app.routers import guides
     from app.schemas import PRODUCE_GUIDE_KEYS
 
-    assert PRODUCE_GUIDE_KEYS == {"banana": "banana-selection"}
+    assert PRODUCE_GUIDE_KEYS == {
+        "banana": "banana-selection",
+        "apple": "apple-selection",
+        "tomato": "tomato-selection",
+    }
     assert guides.PRODUCE_GUIDE_KEYS is PRODUCE_GUIDE_KEYS
 
 
@@ -184,9 +194,11 @@ def test_list_supported_produce_reports_guides():
     tools = {t.name: t for t in make_database_tools(conn)}
     result = tools["list_supported_produce"].invoke({})
     assert result == {
-        "count": 1,
+        "count": 3,
         "produce": [
-            {"produce": "banana", "guide": {"id": "banana-selection", "version": "2"}}
+            {"produce": "banana", "guide": {"id": "banana-selection", "version": "2"}},
+            {"produce": "apple", "guide": {"id": "apple-selection", "version": "1"}},
+            {"produce": "tomato", "guide": {"id": "tomato-selection", "version": "1"}},
         ],
     }
     conn.execute("DELETE FROM guide_points")

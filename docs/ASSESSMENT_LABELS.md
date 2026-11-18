@@ -1,6 +1,6 @@
-# Banana label definitions
+# Assessment label definitions
 
-Version 1 annotation and API vocabulary. These are project guidelines for visible appearance, not validated measures of freshness or safety. We assess ripeness and visible condition separately and leave unsupported judgments as `null`.
+Version 1 annotation and API vocabulary, used for every supported item (banana, apple, tomato). These are project guidelines for visible appearance, not validated measures of freshness or safety. We assess ripeness and visible condition separately and leave unsupported judgments as `null`.
 
 ## Ripeness
 

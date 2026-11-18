@@ -30,20 +30,24 @@ def connect(path: str | Path | None = None) -> sqlite3.Connection:
 
 def migrate(conn: sqlite3.Connection) -> int:
     """Apply pending migrations in order; returns the resulting schema version."""
+    conn.execute("PRAGMA foreign_keys = OFF")
     current = conn.execute("PRAGMA user_version").fetchone()[0]
-    for migration in sorted(MIGRATIONS_DIR.glob("*.sql")):
-        version = int(migration.name.split("_", 1)[0])
-        if version <= current:
-            continue
-        try:
-            conn.executescript(
-                f"BEGIN;\n{migration.read_text(encoding='utf-8')}\nPRAGMA user_version = {version};\n"
-                "COMMIT;"
-            )
-        except sqlite3.Error:
-            conn.rollback()
-            raise
-        current = version
+    try:
+        for migration in sorted(MIGRATIONS_DIR.glob("*.sql")):
+            version = int(migration.name.split("_", 1)[0])
+            if version <= current:
+                continue
+            try:
+                conn.executescript(
+                    f"BEGIN;\n{migration.read_text(encoding='utf-8')}\nPRAGMA user_version = {version};\n"
+                    "COMMIT;"
+                )
+            except sqlite3.Error:
+                conn.rollback()
+                raise
+            current = version
+    finally:
+        conn.execute("PRAGMA foreign_keys = ON")
     return current
 
 

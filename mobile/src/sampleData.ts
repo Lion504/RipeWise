@@ -1,4 +1,4 @@
-import type { Facts, Guide, Scan } from "./types";
+import type { Facts, Guide, Produce, Scan } from "./types";
 
 // Explicit preview fixtures. They never represent analysis of the user's photo.
 const sampleTime = (minutesAgo: number) =>
@@ -32,7 +32,7 @@ export const sampleScans: Scan[] = [
     ripeness: null,
     visible_condition: null,
     observations: ["This example shows an unclear result."],
-    selection_note: "Take a clearer photo of one banana in even light.",
+    selection_note: "Take a clearer photo in even light.",
     limitations: ["Sample data only. No photo was analysed."],
     guide: null,
     inference: { mode: "mock", model: null, duration_ms: 0 },
@@ -46,21 +46,66 @@ export const sampleScans: Scan[] = [
     visible_condition: null,
     observations: ["This example shows an unsupported subject."],
     selection_note:
-      "RipeWise currently supports bananas. Try a photo of one banana.",
+      "RipeWise currently supports bananas, apples, and tomatoes. Try a photo of one supported item.",
     limitations: ["Sample data only. No photo was analysed."],
     guide: null,
     inference: { mode: "mock", model: null, duration_ms: 0 },
   },
+  {
+    // An earlier scan of the same sample banana, so preview mode can show
+    // Compare scans with a real change.
+    id: "sample-turning",
+    created_at: sampleTime(60 * 24 * 7),
+    status: "assessed",
+    produce: "banana",
+    ripeness: "turning",
+    visible_condition: "no_obvious_defects",
+    observations: ["The sample peel is a mix of green and yellow."],
+    selection_note:
+      "Example only: an earlier sample scan of the same banana, before it ripened.",
+    limitations: [
+      "This is sample data, not an assessment of your photo.",
+      "Firmness, internal quality and food safety cannot be established from a photo.",
+    ],
+    guide: { id: "banana-selection", version: "2" },
+    inference: { mode: "mock", model: null, duration_ms: 0 },
+  },
 ];
 let sequence = 0;
-export function newSampleScan(): Scan {
+export function newSampleScan(expectedProduce?: Produce): Scan {
   sequence += 1;
+  const base =
+    expectedProduce === "apple"
+      ? {
+          ...sampleScans[0]!,
+          produce: "apple" as const,
+          observations: [
+            "The sample skin shows bright red color with light russeting.",
+            "Surface is firm with no major bruises in this example.",
+          ],
+          selection_note:
+            "Example only: ripe apple showing good color and visible firmness.",
+          guide: { id: "apple-selection", version: "1" },
+        }
+      : expectedProduce === "tomato"
+        ? {
+            ...sampleScans[0]!,
+            produce: "tomato" as const,
+            observations: [
+              "The sample skin shows full red color across the surface.",
+              "Smooth skin with no deep cracks or visible lesions.",
+            ],
+            selection_note:
+              "Example only: red tomato showing uniform color and intact skin.",
+            guide: { id: "tomato-selection", version: "1" },
+          }
+        : sampleScans[0]!;
   return {
-    ...sampleScans[0]!,
+    ...base,
     id: `preview-${Date.now()}-${sequence}-${Math.random().toString(36).slice(2, 8)}`,
     created_at: new Date().toISOString(),
-    observations: [...sampleScans[0]!.observations],
-    limitations: [...sampleScans[0]!.limitations],
+    observations: [...base.observations],
+    limitations: [...base.limitations],
   };
 }
 export const sampleFacts: Facts = {

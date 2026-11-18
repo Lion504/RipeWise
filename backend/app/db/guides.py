@@ -1,4 +1,4 @@
-"""Reviewed produce guides: versioned points with their sources."""
+"""Reviewed item guides: versioned points with their sources."""
 
 import sqlite3
 

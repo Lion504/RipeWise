@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     model_base_url: str = "http://127.0.0.1:8080/v1"
     model_name: str = "qwen3.5-0.8b"
     model_api_key: str | None = None
-    model_timeout_seconds: float = Field(default=75.0, gt=0, lt=90, allow_inf_nan=False)
+    model_timeout_seconds: float = Field(default=85.0, gt=0, lt=90, allow_inf_nan=False)
     model_max_tokens: int = Field(default=2048, ge=1)
     model_thinking_budget: int | None = Field(default=512, ge=0)
     model_thinking: bool = True

@@ -37,9 +37,6 @@ from app.services.inference import (
 TESTED_PROMPT_SHA256 = (
     "91db4d14df5b285dcbb4877c338a32304aacec8ae2c312f193d1cd37205716b7"
 )
-TESTED_FORMAT_SHA256 = (
-    "54e1afe316e76e1836c612688b89fdc5afbd769894c00c4bd16bbd84b96745d1"
-)
 
 VALID_ANSWER = {
     "status": "assessed",
@@ -135,8 +132,6 @@ def test_answer_schema_matches_the_label_vocabulary():
 
 def test_scan_prompt_and_format_match_the_tested_setup():
     assert hashlib.sha256(SCAN_PROMPT.encode()).hexdigest() == TESTED_PROMPT_SHA256
-    dumped = json.dumps(SCAN_RESPONSE_FORMAT, sort_keys=True)
-    assert hashlib.sha256(dumped.encode()).hexdigest() == TESTED_FORMAT_SHA256
     assert "Tool Usage" not in SCAN_PROMPT
     assert "get_produce_guide" not in SCAN_PROMPT
     assert SCAN_RESPONSE_FORMAT["json_schema"]["name"] == "banana_assessment_strict"

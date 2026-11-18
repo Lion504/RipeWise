@@ -31,6 +31,7 @@ from app.schemas import (
     Status,
     VisibleCondition,
 )
+from app.services.images import prepare_for_model
 
 logger = logging.getLogger("ripewise.inference")
 
@@ -196,25 +197,53 @@ def extract_json_from_text(text: str) -> dict[str, Any]:
     return parsed
 
 
-def generate_mock_scan(conn: sqlite3.Connection, duration_ms: int = 150) -> ScanCreate:
-    """Produce a realistic mock banana assessment adhering to docs/API.md."""
-    latest_guide = get_latest_guide(conn, PRODUCE_GUIDE_KEYS["banana"])
+def generate_mock_scan(
+    conn: sqlite3.Connection,
+    produce: str = "banana",
+    duration_ms: int = 150,
+) -> ScanCreate:
+    """Produce a realistic mock assessment adhering to docs/API.md."""
+    target_produce = produce if produce in PRODUCE_GUIDE_KEYS else "banana"
+    latest_guide = get_latest_guide(conn, PRODUCE_GUIDE_KEYS[target_produce])
     guide_ref = (
         GuideRef(id=latest_guide.id, version=latest_guide.version)
         if latest_guide
         else None
     )
 
-    return ScanCreate(
-        status="assessed",
-        produce="banana",
-        ripeness="ripe",
-        visible_condition="minor_defects",
-        observations=[
+    if target_produce == "apple":
+        observations = [
+            "The skin exhibits vibrant red coloration with healthy taut texture.",
+            "No significant bruising, soft spots, or surface punctures are visible.",
+        ]
+        selection_note = (
+            "The visible taut skin and full color suggest a crisp, ripe apple."
+        )
+        condition = "no_obvious_defects"
+    elif target_produce == "tomato":
+        observations = [
+            "The skin exhibits an even, glossy light-red to red color across the surface.",
+            "No radial growth cracks, blossom-end rot, or soft bruising are visible.",
+        ]
+        selection_note = "The visible uniform red skin suggests a ripe, firm tomato suitable for slicing."
+        condition = "no_obvious_defects"
+    else:
+        observations = [
             "The peel is predominantly yellow with minimal green remaining at the stem.",
             "Minor superficial scratches and light surface marks are visible on the outer curve.",
-        ],
-        selection_note="The visible yellow peel suggests a ripe banana with minor surface marks.",
+        ]
+        selection_note = (
+            "The visible yellow peel suggests a ripe banana with minor surface marks."
+        )
+        condition = "minor_defects"
+
+    return ScanCreate(
+        status="assessed",
+        produce=target_produce,
+        ripeness="ripe",
+        visible_condition=condition,
+        observations=observations,
+        selection_note=selection_note,
         limitations=[
             "Firmness, internal quality, smell, and spoilage cannot be assessed from this photo.",
         ],
@@ -273,8 +302,9 @@ async def execute_langchain_inference(
     if llm is None:
         llm = _build_chat_model(settings)
 
-    # Encode image to base64 data URL
-    b64_image = base64.b64encode(image_bytes).decode("utf-8")
+    # Shrink the photo for the model, then encode it as a base64 data URL
+    prepared_bytes = prepare_for_model(image_bytes, mime_type=image_mime_type)
+    b64_image = base64.b64encode(prepared_bytes).decode("utf-8")
     image_data_url = f"data:{image_mime_type};base64,{b64_image}"
 
     # expected_produce is accepted for API compatibility but never sent to the
@@ -387,7 +417,9 @@ async def run_inference(
 
     if settings.model_mode == "mock":
         elapsed_ms = max(1, int((time.perf_counter() - start_time) * 1000))
-        return generate_mock_scan(conn, duration_ms=elapsed_ms)
+        return generate_mock_scan(
+            conn, produce=expected_produce or "banana", duration_ms=elapsed_ms
+        )
 
     try:
         with anyio.fail_after(settings.model_timeout_seconds):

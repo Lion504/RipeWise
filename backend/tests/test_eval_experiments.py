@@ -810,7 +810,7 @@ def test_visual_rubric_prompt_forwarding_and_identity(experiment, variant, enabl
     directory, _ = run()
     prompt = ev.effective_prompt(variant, enabled)
     visual = (
-        (ev.ROOT / "docs/BANANA_LABELS.md")
+        (ev.ROOT / "docs/ASSESSMENT_LABELS.md")
         .read_text()
         .split("## Ripeness\n", 1)[1]
         .split("## Dataset mapping", 1)[0]

@@ -1,0 +1,65 @@
+{
+    "guide_key": "tomato-selection",
+    "version": "1",
+    "produce": "tomato",
+    "title": "Choosing tomatoes by visible color stage and condition",
+    "sources": [
+        {
+            "ref": "usda_tomato_standards",
+            "title": "USDA United States Standards for Grades of Fresh Tomatoes",
+            "url": "https://www.ams.usda.gov/grades-standards/tomato-grades-standards",
+            "accessed_at": "2026-11-15"
+        },
+        {
+            "ref": "usda_tomato_storage",
+            "title": "USDA Agricultural Research Service: Tomato Postharvest Quality and Temperature Management",
+            "url": "https://www.ars.usda.gov/research/publications/publication/?seqNo115=247854",
+            "accessed_at": "2026-11-15"
+        }
+    ],
+    "points": [
+        {
+            "stage": "unripe",
+            "topic": "appearance",
+            "text": "Green tomatoes show a completely green surface varying from light to dark green, with firm flesh and no red or pink coloration.",
+            "source": "usda_tomato_standards"
+        },
+        {
+            "stage": "turning",
+            "topic": "appearance",
+            "text": "Breaker to turning tomatoes display the first break in green color, showing yellowish, pink, or red coloration over 10% to 30% of the surface.",
+            "source": "usda_tomato_standards"
+        },
+        {
+            "stage": "ripe",
+            "topic": "appearance",
+            "text": "Ripe tomatoes show full pink to red coloration over more than 90% of the surface, with smooth taut skin yielding slightly to gentle pressure.",
+            "source": "usda_tomato_standards"
+        },
+        {
+            "stage": "overripe",
+            "topic": "appearance",
+            "text": "Overripe tomatoes exhibit very deep red to dull coloration, skin wrinkling, excessive softness, and water-soaked areas vulnerable to rapid breakdown.",
+            "source": "usda_tomato_standards"
+        },
+        {
+            "stage": "any",
+            "topic": "defects",
+            "text": "Minor radial growth cracks near the stem or superficial scars are acceptable; avoid tomatoes with soft rot, mold, deep punctures, or blossom-end rot.",
+            "source": "usda_tomato_standards"
+        },
+        {
+            "stage": "any",
+            "topic": "storage",
+            "text": "Store ripe tomatoes stem-side down at room temperature (55°F–70°F / 13°C–21°C) out of direct sunlight; avoid refrigeration which impairs flavor and causes mealiness.",
+            "source": "usda_tomato_storage"
+        },
+        {
+            "stage": "any",
+            "topic": "uses",
+            "text": "Firm ripe tomatoes are best for slicing, salads, and fresh sandwiches; softer fully ripe tomatoes are ideal for sauces, soups, and roasting.",
+            "source": "usda_tomato_standards"
+        }
+    ]
+}
+

@@ -69,13 +69,13 @@ SIMPLE_RESPONSE_FORMAT = SCAN_RESPONSE_FORMAT
 def effective_prompt(variant, label_rubric=False):
     prompt = SIMPLE_PROMPT if variant == "simple" else SYSTEM_PROMPT
     if label_rubric:
-        definitions = (ROOT / "docs/BANANA_LABELS.md").read_text(encoding="utf-8")
+        definitions = (ROOT / "docs/ASSESSMENT_LABELS.md").read_text(encoding="utf-8")
         # Include only visual definitions, never dataset mappings or evaluation labels.
         rubric = definitions.split("## Ripeness\n", 1)[1].split(
             "## Dataset mapping", 1
         )[0]
         prompt += (
-            "\n\nProject visual label rubric (docs/BANANA_LABELS.md):\n## Ripeness\n"
+            "\n\nProject visual label rubric (docs/ASSESSMENT_LABELS.md):\n## Ripeness\n"
             + rubric
         )
     return prompt

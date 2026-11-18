@@ -3,11 +3,12 @@ export type Settings = { mode: AppMode; backendUrl: string };
 export type Ripeness = "unripe" | "turning" | "ripe" | "overripe";
 export type Condition =
   "no_obvious_defects" | "minor_defects" | "major_defects" | "possible_decay";
+export type Produce = "banana" | "apple" | "tomato";
 export type Scan = {
   id: string;
   created_at: string;
   status: "assessed" | "unclear" | "unsupported";
-  produce: "banana" | null;
+  produce: Produce | null;
   ripeness: Ripeness | null;
   visible_condition: Condition | null;
   observations: string[];
@@ -33,7 +34,7 @@ export type Photo = {
   mimeType?: "image/jpeg" | "image/png";
 };
 export type Facts = {
-  produce: "banana";
+  produce: Produce;
   status: "live" | "cached" | "stale" | "unavailable";
   basis_g: 100;
   nutrients: {
@@ -50,7 +51,7 @@ export type Facts = {
 export type Guide = {
   id: string;
   version: string;
-  produce: "banana";
+  produce: Produce;
   title: string;
   points: string[];
   sources: { title: string; url: string; accessed_at: string }[];
@@ -58,7 +59,11 @@ export type Guide = {
 export type Health = { status: "ok"; model_mode: "mock" | "model" };
 export interface RipeWiseService {
   health(signal?: AbortSignal): Promise<Health>;
-  analysePhoto(photo: Photo, signal?: AbortSignal): Promise<Scan>;
+  analysePhoto(
+    photo: Photo,
+    signal?: AbortSignal,
+    expectedProduce?: Produce,
+  ): Promise<Scan>;
   getHistory(
     limit?: number,
     offset?: number,
@@ -66,8 +71,14 @@ export interface RipeWiseService {
   ): Promise<ScanPage>;
   getScan(id: string, signal?: AbortSignal): Promise<Scan>;
   deleteScan(id: string, signal?: AbortSignal): Promise<void>;
-  getFacts(signal?: AbortSignal): Promise<Facts>;
-  getGuide(signal?: AbortSignal): Promise<Guide>;
+  getFacts(
+    produce?: Produce | AbortSignal,
+    signal?: AbortSignal,
+  ): Promise<Facts>;
+  getGuide(
+    produce?: Produce | AbortSignal,
+    signal?: AbortSignal,
+  ): Promise<Guide>;
 }
 export interface StorageAdapter {
   getItem(key: string): Promise<string | null>;

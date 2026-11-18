@@ -3,7 +3,7 @@ import {
   StackActions,
   type NavigatorScreenParams,
 } from "@react-navigation/native";
-import type { Photo, Scan } from "../types";
+import type { Photo, Produce, Scan } from "../types";
 
 export type ScanRoutes = {
   Capture: undefined;
@@ -11,8 +11,9 @@ export type ScanRoutes = {
   Result: { scan: Scan; photo?: Photo; sample?: boolean };
 };
 export type HistoryRoutes = {
-  HistoryHome: { deleted?: boolean } | undefined;
+  HistoryHome: { deleted?: boolean; compareWith?: string } | undefined;
   SavedResult: { id: string };
+  Compare: { first: string; second: string };
 };
 export type TabRoutes = {
   Scan: NavigatorScreenParams<ScanRoutes> | undefined;
@@ -23,7 +24,9 @@ export type RootRoutes = {
   Main: NavigatorScreenParams<TabRoutes> | undefined;
   Settings: undefined;
   Help: undefined;
-  Guide: { reference?: { id: string; version: string } } | undefined;
+  Guide:
+    | { produce?: Produce; reference?: { id: string; version: string } }
+    | undefined;
   About: undefined;
 };
 

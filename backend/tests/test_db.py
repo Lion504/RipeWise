@@ -30,12 +30,12 @@ def conn():
     conn.close()
 
 
-def guide(version: str = "1") -> GuideIn:
+def guide(version: str = "1", produce: str = "banana") -> GuideIn:
     return GuideIn(
-        guide_key="banana-selection",
+        guide_key=f"{produce}-selection",
         version=version,
-        produce="banana",
-        title="Choosing bananas",
+        produce=produce,
+        title=f"Choosing {produce}s",
         sources=[
             {
                 "ref": "a",
@@ -68,8 +68,8 @@ def scan(**overrides) -> ScanCreate:
 
 
 def test_migrate_sets_version_and_is_idempotent(conn):
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
-    assert migrate(conn) == 2
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+    assert migrate(conn) == 3
     assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
 
 
@@ -158,6 +158,42 @@ def test_scan_guide_reference_is_resolved_and_protected(conn):
             conn.execute("DELETE FROM produce_guides")
     with pytest.raises(ValueError, match="unknown guide"):
         save_scan(conn, scan(guide={"id": "banana-selection", "version": "2"}))
+
+
+ITEMS = ["banana", "apple", "tomato"]
+
+
+@pytest.mark.parametrize("produce", ITEMS)
+def test_scan_keeps_item_and_guide_round_trip(conn, produce):
+    insert_guide(conn, guide(produce=produce))
+    stored = save_scan(
+        conn,
+        scan(produce=produce, guide={"id": f"{produce}-selection", "version": "1"}),
+    )
+    loaded = get_scan(conn, stored.id)
+    assert loaded.produce == produce
+    assert loaded.guide.id == f"{produce}-selection"
+    assert loaded.guide.version == "1"
+    listed, total = list_scans(conn)
+    assert total == 1
+    assert listed[0].produce == produce
+    assert listed[0].guide.id == f"{produce}-selection"
+
+
+@pytest.mark.parametrize(
+    ("produce", "guide_of"),
+    [("banana", "apple"), ("apple", "tomato"), ("tomato", "banana")],
+)
+def test_scan_rejects_guide_of_another_item(conn, produce, guide_of):
+    insert_guide(conn, guide(produce=guide_of))
+    with pytest.raises(ValueError, match="does not match"):
+        save_scan(
+            conn,
+            scan(
+                produce=produce, guide={"id": f"{guide_of}-selection", "version": "1"}
+            ),
+        )
+    assert list_scans(conn)[1] == 0
 
 
 def test_guide_points_must_cite_known_sources(conn):

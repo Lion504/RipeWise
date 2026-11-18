@@ -77,6 +77,26 @@ def test_mcp_get_produce_guide_banana_topic(mcp_module):
     assert all(point["topic"] == "storage" for point in result["points"])
 
 
+@pytest.mark.parametrize("produce", ["apple", "tomato"])
+def test_mcp_get_produce_guide_other_items(mcp_module, produce):
+    result = mcp_module.get_produce_guide(produce=produce, stage="ripe")
+    assert result["filters"]["produce"] == produce
+    assert result["guide"]["id"] == f"{produce}-selection"
+    assert result["points"]
+    assert all(p["stage"] in {"ripe", "any"} for p in result["points"])
+    assert all(p["source_url"].startswith("https://") for p in result["points"])
+
+
+def test_mcp_list_supported_produce_lists_every_item(mcp_module):
+    result = mcp_module.list_supported_produce()
+    assert result["count"] == 3
+    by_name = {entry["produce"]: entry["guide"] for entry in result["produce"]}
+    assert set(by_name) == {"banana", "apple", "tomato"}
+    for name, guide in by_name.items():
+        assert guide is not None
+        assert guide["id"] == f"{name}-selection"
+
+
 def test_mcp_rejects_unsupported_produce(mcp_module):
     async def call():
         await mcp_module.mcp.call_tool(
