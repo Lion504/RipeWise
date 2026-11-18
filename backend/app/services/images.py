@@ -22,9 +22,9 @@ CHUNK_SIZE: int = 64 * 1024  # 64 KiB buffer chunks for safe streaming
 Image.MAX_IMAGE_PIXELS = MAX_DECODED_PIXELS
 
 
-# Photos are shrunk before the model sees them: 512 px photos took about 8 s per
-# scan in team testing, while a full-size 1254 px photo stalled a CPU model.
-MODEL_IMAGE_MAX_SIDE = 512
+# Photos are shrunk before the model sees them: 224 px keeps CPU vision inference
+# fast and within the gateway timeout deadline.
+MODEL_IMAGE_MAX_SIDE = 224
 
 
 def prepare_for_model(image_bytes: bytes, mime_type: str = "image/jpeg") -> bytes:

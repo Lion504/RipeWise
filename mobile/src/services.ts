@@ -415,19 +415,8 @@ export function createApiService(
           "UNSUPPORTED_IMAGE_FORMAT",
           friendlyErrors.UNSUPPORTED_IMAGE_FORMAT!,
         );
+      const filename = mime === "image/png" ? "item.png" : "item.jpg";
       const body = new FormData();
-      const filename =
-        expectedProduce === "apple"
-          ? mime === "image/png"
-            ? "apple.png"
-            : "apple.jpg"
-          : expectedProduce === "tomato"
-            ? mime === "image/png"
-              ? "tomato.png"
-              : "tomato.jpg"
-            : mime === "image/png"
-              ? "banana.png"
-              : "banana.jpg";
       if (options.platform === "web") {
         const image = await fetcher(photo.uri, { signal });
         const blob = await image.blob();
@@ -464,7 +453,9 @@ export function createApiService(
           );
         body.append("image", file, filename);
       }
-      body.append("expected_produce", expectedProduce ?? "banana");
+      if (expectedProduce) {
+        body.append("expected_produce", expectedProduce);
+      }
       return parseScan(
         await request("/api/v1/scans", { method: "POST", body }, signal, true),
       );

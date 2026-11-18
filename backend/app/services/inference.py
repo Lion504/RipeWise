@@ -72,9 +72,12 @@ Your task is to analyze the provided item photo and produce an accurate visual a
 
 Guidelines:
 1. Target Items: RipeWise supports bananas, apples, and tomatoes.
-   - If the photo clearly shows a supported item (banana, apple, or tomato), set status to 'assessed' and set 'produce' to that item.
-   - If the photo is too blurry, dark, obstructed, or ambiguous to determine, set status to 'unclear'.
-   - If the photo clearly contains none of the supported items (e.g. car, person, shoe), set status to 'unsupported'.
+   - Visually inspect the photo to classify the item:
+     * If the photo clearly shows a banana, set 'produce' to 'banana' and 'status' to 'assessed'.
+     * If the photo clearly shows an apple, set 'produce' to 'apple' and 'status' to 'assessed'.
+     * If the photo clearly shows a tomato, set 'produce' to 'tomato' and 'status' to 'assessed'.
+   - If the photo is too blurry, dark, obstructed, or ambiguous to determine, set 'status' to 'unclear' and 'produce' to null.
+   - If the photo clearly contains none of the supported items (e.g. car, person, shoe, other fruit), set 'status' to 'unsupported' and 'produce' to null.
 
 2. Assessment Vocabulary (docs/BANANA_LABELS.md):
    - Ripeness: 'unripe', 'turning', 'ripe', 'overripe', or null
@@ -209,6 +212,7 @@ async def execute_langchain_inference(
             timeout=settings.model_timeout_seconds,
             max_retries=0,
             temperature=0.1,
+            max_tokens=250,
         )
 
     model_with_tools = llm.bind_tools(tools)
@@ -221,19 +225,13 @@ async def execute_langchain_inference(
     if expected_produce:
         prompt_text = (
             f"Assess this item photo (user hint: {expected_produce}). "
-            "Visually inspect and identify the item: "
-            "if it is an apple, set produce to 'apple'; "
-            "if it is a tomato, set produce to 'tomato'; "
-            "if it is a banana, set produce to 'banana'; "
-            "if it is none of these, set status to 'unsupported'."
+            "Visually inspect the image to determine whether the item is a banana, an apple, or a tomato "
+            "(or unsupported if none of these), and assess its ripeness and visible condition."
         )
     else:
         prompt_text = (
-            "Assess this item photo. Visually inspect and identify the item: "
-            "if it is an apple, set produce to 'apple'; "
-            "if it is a tomato, set produce to 'tomato'; "
-            "if it is a banana, set produce to 'banana'; "
-            "if it is none of these, set status to 'unsupported'."
+            "Assess this item photo. Visually inspect the image to determine whether the item is a "
+            "banana, an apple, or a tomato (or unsupported if none of these), and assess its ripeness and visible condition."
         )
 
     messages: list[Any] = [
