@@ -3,6 +3,7 @@ import type {
   Guide,
   Health,
   Photo,
+  Produce,
   RipeWiseService,
   Scan,
   ScanPage,
@@ -97,7 +98,10 @@ export function parseScan(value: unknown): Scan {
   const r = record(value),
     inference = record(r.inference);
   const status = member(r.status, ["assessed", "unclear", "unsupported"]);
-  const produce = r.produce === null ? null : member(r.produce, ["banana"]);
+  const produce =
+    r.produce === null
+      ? null
+      : member(r.produce, ["banana", "apple", "tomato"]);
   const ripeness =
     r.ripeness === null
       ? null
@@ -123,7 +127,7 @@ export function parseScan(value: unknown): Scan {
     invalid();
   if (
     status === "assessed" &&
-    (produce !== "banana" || (ripeness === null && visible_condition === null))
+    (produce === null || (ripeness === null && visible_condition === null))
   )
     invalid();
   if (
@@ -174,7 +178,8 @@ export function parseFacts(value: unknown): Facts {
   const r = record(value),
     source = record(r.source);
   const status = member(r.status, ["live", "cached", "stale", "unavailable"]);
-  if (r.produce !== "banana" || r.basis_g !== 100) invalid();
+  const produce = member(r.produce, ["banana", "apple", "tomato"]);
+  if (r.basis_g !== 100) invalid();
   let nutrients: Facts["nutrients"] = null,
     fetched_at: string | null = null,
     expires_at: string | null = null;
@@ -195,7 +200,7 @@ export function parseFacts(value: unknown): Facts {
     if (Date.parse(expires_at) <= Date.parse(fetched_at)) invalid();
   }
   return {
-    produce: "banana",
+    produce,
     basis_g: 100,
     status,
     nutrients,
@@ -206,11 +211,12 @@ export function parseFacts(value: unknown): Facts {
 }
 export function parseGuide(value: unknown): Guide {
   const r = record(value);
-  if (r.produce !== "banana" || !Array.isArray(r.sources)) invalid();
+  const produce = member(r.produce, ["banana", "apple", "tomato"]);
+  if (!Array.isArray(r.sources)) invalid();
   return {
     id: text(r.id),
     version: text(r.version),
-    produce: "banana",
+    produce,
     title: text(r.title),
     points: strings(r.points),
     sources: (r.sources as unknown[]).map((value) => {
@@ -369,11 +375,27 @@ export function createApiService(
         signal,
       );
     },
-    getFacts: async (signal) =>
-      parseFacts(await request("/api/v1/facts/banana", {}, signal)),
-    getGuide: async (signal) =>
-      parseGuide(await request("/api/v1/guides/banana", {}, signal)),
-    analysePhoto: async (photo, signal) => {
+    getFacts: async (
+      produceOrSignal?: Produce | AbortSignal,
+      maybeSignal?: AbortSignal,
+    ) => {
+      const produce =
+        typeof produceOrSignal === "string" ? produceOrSignal : "banana";
+      const signal =
+        produceOrSignal instanceof AbortSignal ? produceOrSignal : maybeSignal;
+      return parseFacts(await request(`/api/v1/facts/${produce}`, {}, signal));
+    },
+    getGuide: async (
+      produceOrSignal?: Produce | AbortSignal,
+      maybeSignal?: AbortSignal,
+    ) => {
+      const produce =
+        typeof produceOrSignal === "string" ? produceOrSignal : "banana";
+      const signal =
+        produceOrSignal instanceof AbortSignal ? produceOrSignal : maybeSignal;
+      return parseGuide(await request(`/api/v1/guides/${produce}`, {}, signal));
+    },
+    analysePhoto: async (photo, signal, expectedProduce) => {
       if (
         !photo.uri ||
         !Number.isInteger(photo.width) ||
@@ -393,6 +415,7 @@ export function createApiService(
           "UNSUPPORTED_IMAGE_FORMAT",
           friendlyErrors.UNSUPPORTED_IMAGE_FORMAT!,
         );
+      const filename = mime === "image/png" ? "item.png" : "item.jpg";
       const body = new FormData();
       if (options.platform === "web") {
         const image = await fetcher(photo.uri, { signal });
@@ -402,11 +425,7 @@ export function createApiService(
             "IMAGE_TOO_LARGE",
             friendlyErrors.IMAGE_TOO_LARGE!,
           );
-        body.append(
-          "image",
-          blob,
-          mime === "image/png" ? "banana.png" : "banana.jpg",
-        );
+        body.append("image", blob, filename);
       } else {
         if (signal?.aborted)
           throw new AppError("CANCELLED", "Request cancelled.");
@@ -432,13 +451,11 @@ export function createApiService(
             "IMAGE_TOO_LARGE",
             friendlyErrors.IMAGE_TOO_LARGE!,
           );
-        body.append(
-          "image",
-          file,
-          mime === "image/png" ? "banana.png" : "banana.jpg",
-        );
+        body.append("image", file, filename);
       }
-      body.append("expected_produce", "banana");
+      if (expectedProduce) {
+        body.append("expected_produce", expectedProduce);
+      }
       return parseScan(
         await request("/api/v1/scans", { method: "POST", body }, signal, true),
       );
@@ -570,10 +587,10 @@ export function createPreviewService(
           JSON.stringify(scans.filter((scan) => scan.id !== id)),
         );
       }),
-    analysePhoto: async (_photo, signal) =>
+    analysePhoto: async (_photo, signal, expectedProduce) =>
       mutate(async () => {
         active(signal);
-        const scan = newSampleScan();
+        const scan = newSampleScan(expectedProduce);
         const scans = await read();
         await storage.setItem(
           PREVIEW_HISTORY_KEY,
@@ -581,12 +598,115 @@ export function createPreviewService(
         );
         return scan;
       }),
-    getFacts: async (signal) => {
+    getFacts: async (
+      produceOrSignal?: Produce | AbortSignal,
+      maybeSignal?: AbortSignal,
+    ) => {
+      const signal =
+        produceOrSignal instanceof AbortSignal ? produceOrSignal : maybeSignal;
       active(signal);
+      const produce =
+        typeof produceOrSignal === "string" ? produceOrSignal : "banana";
+      if (produce === "apple") {
+        return parseFacts({
+          produce: "apple",
+          basis_g: 100,
+          status: "cached",
+          nutrients: {
+            energy_kcal: 52,
+            fat_g: 0.4,
+            sugars_g: 10.3,
+            carbohydrates_g: 11.4,
+            protein_g: 0.3,
+          },
+          source: {
+            provider: "fruityvice",
+            url: "https://www.fruityvice.com/api/fruit/apple",
+          },
+          fetched_at: "2026-11-15T00:00:00Z",
+          expires_at: "2026-11-16T00:00:00Z",
+        });
+      }
+      if (produce === "tomato") {
+        return parseFacts({
+          produce: "tomato",
+          basis_g: 100,
+          status: "cached",
+          nutrients: {
+            energy_kcal: 18,
+            fat_g: 0.2,
+            sugars_g: 2.6,
+            carbohydrates_g: 3.9,
+            protein_g: 0.9,
+          },
+          source: {
+            provider: "fruityvice",
+            url: "https://www.fruityvice.com/api/fruit/tomato",
+          },
+          fetched_at: "2026-11-15T00:00:00Z",
+          expires_at: "2026-11-16T00:00:00Z",
+        });
+      }
       return parseFacts(sampleFacts);
     },
-    getGuide: async (signal) => {
+    getGuide: async (
+      produceOrSignal?: Produce | AbortSignal,
+      maybeSignal?: AbortSignal,
+    ) => {
+      const signal =
+        produceOrSignal instanceof AbortSignal ? produceOrSignal : maybeSignal;
       active(signal);
+      const produce =
+        typeof produceOrSignal === "string" ? produceOrSignal : "banana";
+      if (produce === "apple") {
+        return parseGuide({
+          id: "apple-selection",
+          version: "1",
+          produce: "apple",
+          title: "Choosing apples by visible appearance and condition",
+          points: [
+            "Unripe apples often display a dull green ground color.",
+            "Ground color shifts from green to pale yellow-green with developing blush.",
+            "Ripe apples show vibrant, full varietal coloration with bright, taut skin.",
+            "Overripe apples exhibit skin wrinkling or soft mealy texture.",
+            "Minor superficial russeting is cosmetic; large soft bruises indicate decay.",
+            "Store apples in refrigerator crisper at 0°C–4°C with high humidity.",
+            "Crisp ripe apples are ideal for fresh eating; softer apples for baking.",
+          ],
+          sources: [
+            {
+              title: "USDA United States Standards for Grades of Apples",
+              url: "https://www.ams.usda.gov/grades-standards/apple-grades-standards",
+              accessed_at: "2026-11-15",
+            },
+          ],
+        });
+      }
+      if (produce === "tomato") {
+        return parseGuide({
+          id: "tomato-selection",
+          version: "1",
+          produce: "tomato",
+          title: "Choosing tomatoes by visible color stage and condition",
+          points: [
+            "Green tomatoes show a completely green surface with firm flesh.",
+            "Breaker to turning tomatoes display first break in color over 10% to 30% of surface.",
+            "Ripe tomatoes show full pink to red coloration over more than 90% of surface.",
+            "Overripe tomatoes exhibit very deep red color, skin wrinkling, and softness.",
+            "Minor radial growth cracks are acceptable; avoid tomatoes with soft rot or mold.",
+            "Store ripe tomatoes stem-side down at room temperature (13°C–21°C); avoid refrigeration.",
+            "Firm ripe tomatoes are best for slicing and salads; softer tomatoes for sauces.",
+          ],
+          sources: [
+            {
+              title:
+                "USDA United States Standards for Grades of Fresh Tomatoes",
+              url: "https://www.ams.usda.gov/grades-standards/tomato-grades-standards",
+              accessed_at: "2026-11-15",
+            },
+          ],
+        });
+      }
       return parseGuide(sampleGuide);
     },
     reset: async () =>

@@ -3,7 +3,7 @@
 import logging
 import sqlite3
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import Literal, get_args
 
 import httpx
 from pydantic import BaseModel, model_validator
@@ -21,7 +21,8 @@ from app.schemas import Produce
 
 logger = logging.getLogger("ripewise.nutrition")
 
-FRUITYVICE_BANANA_URL = "https://www.fruityvice.com/api/fruit/banana"
+FRUITYVICE_BASE_URL = "https://www.fruityvice.com/api/fruit"
+FRUITYVICE_BANANA_URL = f"{FRUITYVICE_BASE_URL}/banana"
 CACHE_TTL_HOURS = 24
 REQUEST_TIMEOUT_SECONDS = 5.0
 
@@ -76,10 +77,8 @@ async def get_nutrition_facts(
     3. stale: Provider lookup failed; returned expired cache data.
     4. unavailable: Provider lookup failed; no cache data exists.
     """
-    if produce != "banana":
-        raise NotFoundError(
-            f"Produce '{produce}' is not supported for nutrition facts."
-        )
+    if produce not in get_args(Produce):
+        raise NotFoundError(f"Item '{produce}' is not supported for nutrition facts.")
 
     now_dt = now or datetime.now(UTC)
     now_str = utc_timestamp(now_dt)
@@ -98,15 +97,16 @@ async def get_nutrition_facts(
         )
 
     # Missing or expired: attempt refresh from Fruityvice
-    source = FactsSource(provider="fruityvice", url=FRUITYVICE_BANANA_URL)
+    fruit_url = f"{FRUITYVICE_BASE_URL}/{produce}"
+    source = FactsSource(provider="fruityvice", url=fruit_url)
     try:
         if client is not None:
-            res = await client.get(FRUITYVICE_BANANA_URL)
+            res = await client.get(fruit_url)
         else:
             async with httpx.AsyncClient(
                 timeout=REQUEST_TIMEOUT_SECONDS
             ) as default_client:
-                res = await default_client.get(FRUITYVICE_BANANA_URL)
+                res = await default_client.get(fruit_url)
 
         res.raise_for_status()
         raw = res.json()
@@ -125,7 +125,7 @@ async def get_nutrition_facts(
         expires_at = utc_timestamp(now_dt + timedelta(hours=CACHE_TTL_HOURS))
 
         new_entry = FactsCacheEntry(
-            produce="banana",
+            produce=produce,
             basis_g=100,
             nutrients=nutrients,
             source=source,
@@ -140,7 +140,7 @@ async def get_nutrition_facts(
             logger.warning("Could not cache nutrition facts for %s: %s", produce, exc)
 
         return NutritionFactsResponse(
-            produce="banana",
+            produce=produce,
             status="live",
             basis_g=100,
             nutrients=new_entry.nutrients,
@@ -167,7 +167,7 @@ async def get_nutrition_facts(
 
         # Fallback to unavailable
         return NutritionFactsResponse(
-            produce="banana",
+            produce=produce,
             status="unavailable",
             basis_g=100,
             nutrients=None,

@@ -1,4 +1,4 @@
-"""Reviewed produce guidance endpoints (docs/API.md)."""
+"""Reviewed item guidance endpoints (docs/API.md)."""
 
 import sqlite3
 
@@ -15,26 +15,26 @@ router = APIRouter(prefix="/api/v1/guides", tags=["Guides"])
 @router.get(
     "/{produce}",
     response_model=Guide,
-    summary="Get reviewed produce guidance",
+    summary="Get reviewed item guidance",
     responses={
         200: {"description": "Latest reviewed guidance object."},
-        404: {"description": "Produce or guide not found."},
+        404: {"description": "Item or guide not found."},
     },
 )
 def get_guide(
     produce: str = Path(
         ...,
-        description="Target produce, e.g. 'banana'.",
+        description="Target item, e.g. 'banana', 'apple', or 'tomato'.",
         min_length=1,
         max_length=32,
         pattern=r"^[a-z]+$",
     ),
     conn: sqlite3.Connection = Depends(get_db),
 ) -> Guide:
-    """Return the latest version of reviewed selection guidance for a supported produce."""
+    """Return the latest version of reviewed selection guidance for a supported item."""
     guide_key = PRODUCE_GUIDE_KEYS.get(produce)
     if guide_key is None:
-        raise NotFoundError(f"Produce '{produce}' is not supported.")
+        raise NotFoundError(f"Item '{produce}' is not supported.")
 
     guide = get_latest_guide(conn, guide_key)
     if guide is None:

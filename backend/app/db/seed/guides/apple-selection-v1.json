@@ -1,0 +1,65 @@
+{
+    "guide_key": "apple-selection",
+    "version": "1",
+    "produce": "apple",
+    "title": "Choosing apples by visible appearance and condition",
+    "sources": [
+        {
+            "ref": "usda_apple_standards",
+            "title": "USDA United States Standards for Grades of Apples",
+            "url": "https://www.ams.usda.gov/grades-standards/apple-grades-standards",
+            "accessed_at": "2026-11-15"
+        },
+        {
+            "ref": "usda_apple_storage",
+            "title": "USDA Food and Nutrition Service: Proper Storage of Fresh Apples",
+            "url": "https://www.fna.usda.gov/fs/produce-safety/storage-apples",
+            "accessed_at": "2026-11-15"
+        }
+    ],
+    "points": [
+        {
+            "stage": "unripe",
+            "topic": "appearance",
+            "text": "Unripe apples often display a dull green ground color, lack characteristic varietal redness, and feel excessively hard.",
+            "source": "usda_apple_standards"
+        },
+        {
+            "stage": "turning",
+            "topic": "appearance",
+            "text": "Ground color shifts from green to pale yellow-green with developing blush, indicating transitioning starch to sugars.",
+            "source": "usda_apple_standards"
+        },
+        {
+            "stage": "ripe",
+            "topic": "appearance",
+            "text": "Ripe apples show vibrant, full varietal coloration with bright, taut skin and no wrinkling or surface dullness.",
+            "source": "usda_apple_standards"
+        },
+        {
+            "stage": "overripe",
+            "topic": "appearance",
+            "text": "Overripe apples often exhibit dull or yellowing ground color, skin wrinkling, or soft mealy texture. Severe softening or dark sunken spots suggest internal breakdown.",
+            "source": "usda_apple_standards"
+        },
+        {
+            "stage": "any",
+            "topic": "defects",
+            "text": "Minor superficial russeting or limb rubs are cosmetic; large soft bruises, puncture cuts, or dark sunken water-soaked areas indicate damage or decay.",
+            "source": "usda_apple_standards"
+        },
+        {
+            "stage": "any",
+            "topic": "storage",
+            "text": "Store apples in the refrigerator crisper drawer at 32°F–39°F (about 0°C–4°C) with high humidity; keep away from strong-smelling items.",
+            "source": "usda_apple_storage"
+        },
+        {
+            "stage": "any",
+            "topic": "uses",
+            "text": "Crisp ripe apples are ideal for fresh eating and salads; slightly softer or turning apples can be used for baking, cooking, or applesauce.",
+            "source": "usda_apple_standards"
+        }
+    ]
+}
+

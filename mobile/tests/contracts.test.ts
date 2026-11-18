@@ -112,6 +112,14 @@ describe("scan response contract", () => {
     };
     expect(parseScan(raw)).toEqual(scanFixture());
   });
+
+  test("accepts all supported produce types in scans, guides, and nutrition facts", () => {
+    for (const produce of ["banana", "apple", "tomato"] as const) {
+      expect(parseScan({ ...scanFixture(), produce }).produce).toBe(produce);
+      expect(parseFacts({ ...factsFixture(), produce }).produce).toBe(produce);
+      expect(parseGuide({ ...guideFixture(), produce }).produce).toBe(produce);
+    }
+  });
 });
 
 describe("history, guide and health response contracts", () => {

@@ -40,7 +40,7 @@ const SAMPLE_PHOTO: Photo = {
   mimeType: "image/png",
 };
 const CAMERA_PERMISSION_DENIED =
-  "Camera access is off. Enable access to photograph a banana.";
+  "Camera access is off. Enable access to photograph an item.";
 
 export function BananaIllustration({ small = false }: { small?: boolean }) {
   return (
@@ -158,7 +158,7 @@ export function CaptureScreen({
         <Text style={styles.label}>SEE YOUR FRUIT DIFFERENTLY</Text>
         <Text style={styles.title}>A closer look.</Text>
         <Text style={[styles.body, { color: colors.muted }]}>
-          Start with one banana in good light.
+          Start with one item in good light.
         </Text>
       </View>
       {live ? (
@@ -222,7 +222,7 @@ export function CaptureScreen({
           <Icon name="camera" size={36} />
           <Text style={styles.heading}>Camera access is off</Text>
           <Text style={styles.body}>
-            Enable camera access in your phone settings to take a banana photo.
+            Enable camera access in your phone settings to take a photo.
           </Text>
         </Card>
       ) : (
@@ -235,7 +235,7 @@ export function CaptureScreen({
         </View>
         <View style={local.tip}>
           <Icon name="eye" size={20} />
-          <Text style={styles.secondary}>Peel clearly visible</Text>
+          <Text style={styles.secondary}>Surface clearly visible</Text>
         </View>
       </View>
       {message && (

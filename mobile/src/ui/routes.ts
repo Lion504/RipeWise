@@ -3,7 +3,7 @@ import {
   StackActions,
   type NavigatorScreenParams,
 } from "@react-navigation/native";
-import type { Photo, Scan } from "../types";
+import type { Photo, Produce, Scan } from "../types";
 
 export type ScanRoutes = {
   Capture: undefined;
@@ -23,7 +23,9 @@ export type RootRoutes = {
   Main: NavigatorScreenParams<TabRoutes> | undefined;
   Settings: undefined;
   Help: undefined;
-  Guide: { reference?: { id: string; version: string } } | undefined;
+  Guide:
+    | { produce?: Produce; reference?: { id: string; version: string } }
+    | undefined;
   About: undefined;
 };
 

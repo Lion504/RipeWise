@@ -3,7 +3,7 @@
 import io
 
 from fastapi import UploadFile
-from PIL import Image
+from PIL import Image, ImageOps
 
 from app.errors import (
     ImageTooLargeError,
@@ -20,6 +20,43 @@ CHUNK_SIZE: int = 64 * 1024  # 64 KiB buffer chunks for safe streaming
 
 # Harden Pillow against decompression bombs (pixel flood attacks)
 Image.MAX_IMAGE_PIXELS = MAX_DECODED_PIXELS
+
+
+# Photos are shrunk before the model sees them: 224 px keeps CPU vision inference
+# fast and within the gateway timeout deadline.
+MODEL_IMAGE_MAX_SIDE = 224
+
+
+def prepare_for_model(image_bytes: bytes, mime_type: str = "image/jpeg") -> bytes:
+    """Shrink a validated photo to a compact image for fast local vision inference.
+
+    Applies the camera's EXIF rotation and preserves the target MIME format.
+    """
+    target_format = "PNG" if mime_type == "image/png" else "JPEG"
+    with Image.open(io.BytesIO(image_bytes)) as img:
+        img = ImageOps.exif_transpose(img)
+        if target_format == "PNG":
+            rgb = (
+                img.convert("RGBA")
+                if img.mode in ("RGBA", "LA", "P")
+                else img.convert("RGB")
+            )
+        else:
+            if img.mode in ("RGBA", "LA", "P"):
+                rgba = img.convert("RGBA")
+                rgb = Image.new("RGB", rgba.size, (255, 255, 255))
+                rgb.paste(rgba, mask=rgba.getchannel("A"))
+            else:
+                rgb = img.convert("RGB")
+    rgb.thumbnail(
+        (MODEL_IMAGE_MAX_SIDE, MODEL_IMAGE_MAX_SIDE), Image.Resampling.LANCZOS
+    )
+    buffer = io.BytesIO()
+    if target_format == "JPEG":
+        rgb.save(buffer, format="JPEG", quality=85)
+    else:
+        rgb.save(buffer, format="PNG")
+    return buffer.getvalue()
 
 
 async def read_image_stream(upload_file: UploadFile) -> bytes:
