@@ -371,6 +371,40 @@ async def test_chat_model_gets_token_cap_and_thinking_budget(
 
 
 @pytest.mark.anyio
+async def test_chat_model_sends_thinking_off_without_budget(
+    db_conn: sqlite3.Connection, monkeypatch
+):
+    constructed: list[dict[str, Any]] = []
+
+    def factory(**kwargs):
+        constructed.append(kwargs)
+        return MockLLM(responses=[answer()])
+
+    monkeypatch.setattr("app.services.inference.ChatOpenAI", factory)
+    settings = Settings(
+        _env_file=None,
+        model_mode="model",
+        model_thinking=False,
+        model_thinking_budget=256,
+    )
+
+    await execute_langchain_inference(db_conn, make_test_image_bytes(), None, settings)
+
+    kwargs = constructed[0]
+    assert kwargs["extra_body"] == {"chat_template_kwargs": {"enable_thinking": False}}
+    assert "thinking_budget_tokens" not in kwargs["extra_body"]
+
+
+def test_settings_thinking_defaults_on():
+    assert Settings(_env_file=None).model_thinking is True
+
+
+def test_settings_parse_model_thinking_from_env(monkeypatch):
+    monkeypatch.setenv("MODEL_THINKING", "false")
+    assert Settings(_env_file=None).model_thinking is False
+
+
+@pytest.mark.anyio
 async def test_chat_model_has_no_extra_body_without_thinking_budget(
     db_conn: sqlite3.Connection, monkeypatch
 ):

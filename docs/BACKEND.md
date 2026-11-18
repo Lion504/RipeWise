@@ -23,7 +23,7 @@ flowchart LR
 1. **Upload**: You take a photo of a banana in the mobile app. The app uploads it to `POST /api/v1/scans`.
 2. **Validation**: The backend checks JPEG/PNG format, a 10 MiB byte limit and a 20-million-pixel bound, then verifies that the raster fully decodes. The decoded format determines the MIME sent to the model.
 3. **Assessment**:
-   - In **Model Mode** (`MODEL_MODE=model`): The backend makes one model call with no tools. The user text is always "Assess this banana produce photo."; the `expected_produce` form field is still accepted but is not sent to the model. The request sends the strict assessment JSON schema as `response_format`, so llama.cpp can only produce JSON in that shape: status-consistent fields, and at most five observations or limitations of 400 characters each. Thinking is on, with its budget set by `MODEL_THINKING_BUDGET` (default 512 tokens) inside the output cap `MODEL_MAX_TOKENS` (default 2048). The budget must be below the cap. If the answer fails validation, the model is asked once more with the same request; a second invalid answer is an error. For an assessed banana with a ripeness, the backend then looks up the stored selection guide for that stage itself and attaches it. Other answers get a null guide reference. Inference has one aggregate deadline, default 75 seconds, with automatic client retries disabled. This does not include upload time or guarantee total HTTP duration below the phone's 90-second deadline.
+   - In **Model Mode** (`MODEL_MODE=model`): The backend makes one model call with no tools. The user text is always "Assess this banana produce photo."; the `expected_produce` form field is still accepted but is not sent to the model. The request sends the strict assessment JSON schema as `response_format`, so llama.cpp can only produce JSON in that shape: status-consistent fields, and at most five observations or limitations of 400 characters each. Thinking is controlled by `MODEL_THINKING` (default on). When it is on, its budget is set by `MODEL_THINKING_BUDGET` (default 512 tokens) inside the output cap `MODEL_MAX_TOKENS` (default 2048). The budget must be below the cap. With `MODEL_THINKING=false` the request asks for thinking off and sends no budget; this is the setting for the retrained ripeness model. If the answer fails validation, the model is asked once more with the same request; a second invalid answer is an error. For an assessed banana with a ripeness, the backend then looks up the stored selection guide for that stage itself and attaches it. Other answers get a null guide reference. Inference has one aggregate deadline, default 75 seconds, with automatic client retries disabled. This does not include upload time or guarantee total HTTP duration below the phone's 90-second deadline.
    - In **Mock Mode** (`MODEL_MODE=mock`): The backend returns sample visible-appearance data marked `inference.mode=mock`, without model analysis.
 4. **History & Result**: The assessment is saved into SQLite history and returned as structured JSON to the phone.
 
@@ -114,6 +114,10 @@ MODEL_TIMEOUT_SECONDS=75
 MODEL_MAX_TOKENS=2048
 # Thinking tokens per answer: a whole number below MODEL_MAX_TOKENS (a blank value is rejected).
 MODEL_THINKING_BUDGET=512
+# Thinking on or off. Set false for the retrained ripeness model
+# (qwen3.5-0.8b-ripeness-b1), which is tuned and tested with thinking off;
+# the budget above is then not sent.
+MODEL_THINKING=true
 
 # SQLite database file path
 DATABASE_PATH=backend/data/ripewise.db

@@ -228,7 +228,11 @@ def generate_mock_scan(conn: sqlite3.Connection, duration_ms: int = 150) -> Scan
 
 
 def _build_chat_model(settings: Settings) -> ChatOpenAI:
-    """Create the llama.cpp chat client, with the token cap and thinking budget."""
+    """Create the llama.cpp chat client, with the token cap and thinking mode.
+
+    With MODEL_THINKING=false the request asks for thinking off and sends no
+    budget. With it on, the budget (if set) turns thinking on as before.
+    """
     kwargs: dict[str, Any] = {
         "base_url": settings.model_base_url,
         "api_key": settings.model_api_key or "not-needed",
@@ -238,7 +242,9 @@ def _build_chat_model(settings: Settings) -> ChatOpenAI:
         "temperature": 0.2,
         "max_tokens": settings.model_max_tokens,
     }
-    if settings.model_thinking_budget is not None:
+    if not settings.model_thinking:
+        kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
+    elif settings.model_thinking_budget is not None:
         kwargs["extra_body"] = {
             "chat_template_kwargs": {"enable_thinking": True},
             "thinking_budget_tokens": settings.model_thinking_budget,
