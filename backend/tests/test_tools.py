@@ -67,7 +67,10 @@ def test_model_sees_allowed_values(tools):
         "stage"
     ]
     assert stage["enum"] == ["unripe", "turning", "ripe", "overripe"]
-    assert "Search the user's saved banana scans" in history.description
+    assert (
+        "Search the user's saved scans (bananas, apples, and tomatoes)"
+        in history.description
+    )
     assert "\n    " not in history.description
 
 

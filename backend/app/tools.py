@@ -146,10 +146,10 @@ def make_database_tools(
         days: int | None = None,
         limit: int = 5,
     ) -> dict:
-        """Search the user's saved banana scans, newest first.
+        """Search the user's saved scans (bananas, apples, and tomatoes), newest first.
 
         Call this when the user asks about previous scans, e.g. "show my
-        overripe bananas from this week" means ripeness='overripe' and days=7
+        overripe scans from this week" means ripeness='overripe' and days=7
         and nothing else. Every filter is optional and filters combine, so
         set only the filters the user asked for: an extra filter hides scans
         that match the question. Report only the returned records; records
