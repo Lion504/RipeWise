@@ -426,3 +426,749 @@ guide attached; scan 5 was deleted before this could be checked.
   show. The prompt asks for visible appearance only, but this small model
   sometimes goes beyond it.
 - Scan 5's time was not kept, because that scan was deleted in a later test.
+
+---
+
+## Round 9: small ripeness classifier, first run (17 November 2026)
+
+**Change under test.** A separate image classifier that picks only the ripeness
+stage, trained on BananaImageBD photos. Code in `experiments/classifier/`, not
+yet committed. It does not change the app.
+
+**Data split.** One fixed split for all training work:
+
+| Part | Photos | Notes |
+| --- | --- | --- |
+| Test | 80 | The same 80 held-out photos as rounds 3 to 8 (20 per stage) |
+| Validation | 58 | Used to choose settings |
+| Training | 652 | |
+| Excluded | 30 | Near copies of test photos (image-similarity check); never used |
+
+The augmented folder of the dataset is not used, because it contains altered
+copies of the test photos.
+
+**Result, validation (58 photos), used to choose**
+
+| Setting | Validation correct |
+| --- | --- |
+| Colour histogram + logistic regression | 56 / 58 |
+| MobileNetV3-Large | 56 / 58 |
+| EfficientNet-B0 | 54 / 58 |
+| MobileNetV3-Large, ordinal label smoothing | 55 / 58 |
+| **MobileNetV3-Small (chosen)** | **57 / 58** |
+
+**Result, test (80 photos), chosen setting run once**
+
+| Model | Ripeness correct | Unripe / Turning / Ripe / Overripe | Macro F1 | Size | CPU time, 1 thread |
+| --- | --- | --- | --- | --- | --- |
+| Qwen3.5-0.8B, `simple`, thinking cap 512 (round 3) | 46 / 80 (57.5%) | 17 / 6 / 16 / 7 | 0.56 | 533 MB + 207 MB | about 8 s |
+| **MobileNetV3-Small** | **69 / 80 (86.3%)** | 19 / 13 / 17 / 20 | 0.86 | 1.5 M parameters, 6.1 MB ONNX | 4.3 ms (ONNX Runtime) |
+| Colour histogram + logistic regression | 79 / 80 (98.8%) | 20 / 20 / 19 / 20 | | | |
+
+The ONNX file gives the same answers as the training checkpoint on all 80 photos.
+Five-fold cross-validation on training plus validation (710 photos): 94.65% for
+both the classifier and the colour histogram.
+
+Confusion for MobileNetV3-Small (rows are dataset labels):
+
+| Label | Unripe | Turning | Ripe | Overripe |
+| --- | --- | --- | --- | --- |
+| unripe | 19 | 1 | 0 | 0 |
+| turning | 0 | 13 | 6 | 1 |
+| ripe | 0 | 2 | 17 | 1 |
+| overripe | 0 | 0 | 0 | 20 |
+
+**Robustness, same 80 test photos, altered**
+
+| Change | Correct |
+| --- | --- |
+| None | 69 / 80 |
+| Darker (x0.65) | 67 / 80 |
+| Brighter (x1.35) | 68 / 80 |
+| Centre crop 70% | 73 / 80 |
+| Shrunk to 70% on a random plain background | **37 / 80** |
+
+**Findings**
+
+- The classifier clears the 80% target on the test photos, at about 1/100 of the
+  model's size and far faster.
+- A plain colour histogram scores even higher (79 / 80). This suggests the test
+  photos are easy and similar to the training photos (same bananas or sessions),
+  so neither number is a real-world accuracy.
+- Accuracy falls to 37 / 80 when the background changes. Real phone photos have
+  varied backgrounds, so this is the main weakness.
+- Remaining mistakes are mostly turning read as ripe.
+- **Limits of this test.** Folder labels are unreviewed; the near-copy check does
+  not catch the same banana photographed from another angle; no real phone photo
+  was tested.
+
+---
+
+## Round 10: classifier trained for new backgrounds (17 November 2026)
+
+**Change under test.** The round 9 classifier was weak when the background
+changed. Training now pastes the banana photo, shrunk, onto random backgrounds.
+Code in `experiments/classifier/`, not yet committed.
+
+**Harder test versions.** Fixed, seeded copies of the same photos (validation
+and test), saved outside the repository with a manifest:
+
+| Version | What changes | Test photos |
+| --- | --- | --- |
+| Clean | nothing | 80 |
+| Background | photo shrunk to 50-80% on brown, beige, yellow, white, dark grey, wood-stripe or noise backgrounds (2 copies) | 160 |
+| White balance | warm and cool colour cast (indoor light) | 160 |
+| Blur | blur plus JPEG quality 50 | 80 |
+
+**Result, validation (58 photos per version), used to choose**
+
+| Setting | Clean | Background | White balance | Blur | Mean |
+| --- | --- | --- | --- | --- | --- |
+| Colour histogram + logistic regression | 0.95 | 0.32 | 0.42 | 0.95 | 0.66 |
+| MobileNetV3-Small, no background training | 0.98 | 0.75 | 0.76 | 0.98 | 0.87 |
+| MobileNetV3-Small, background training | 0.98 | 0.96 | 0.83 | 0.95 | 0.93 |
+| **MobileNetV3-Large, background training, 224 px (chosen)** | 0.97 | 0.94 | 0.95 | 0.95 | 0.95 |
+| MobileNetV3-Large, background training, 288 px | 0.98 | 0.96 | 0.96 | 0.93 | 0.96 |
+
+Over three training seeds the 224 px and 288 px settings tie (mean 0.940 and
+0.944), so the cheaper 224 px one was chosen, with the seed that scored best on
+validation (seed 0).
+
+**Result, test**
+
+| Model | Clean / 80 | Background / 160 | White balance / 160 | Blur / 80 |
+| --- | --- | --- | --- | --- |
+| Qwen3.5-0.8B (round 3) | 46 (57.5%) | not run | not run | not run |
+| Round 9 classifier (no background training) | 69 (86.3%) | 106 (66.3%) | 119 (74.4%) | 71 (88.8%) |
+| Colour histogram + logistic regression | 75 (93.8%) | 42 (26.3%) | 65 (40.6%) | 75 (93.8%) |
+| **MobileNetV3-Large, background training, seed 0** | **73 (91.3%)** | **144 (90.0%)** | **145 (90.6%)** | **74 (92.5%)** |
+| Same setting, seed 1 | 76 (95.0%) | 145 (90.6%) | 149 (93.1%) | 73 (91.3%) |
+| Same setting, seed 2 | 76 (95.0%) | 149 (93.1%) | 146 (91.3%) | 73 (91.3%) |
+
+Seeds 1 and 2 are shown for spread only; they were not chosen, because the
+choice is made on validation. Seed 0 per stage, clean: unripe 19, turning 16,
+ripe 18, overripe 20 (of 20). Remaining mistakes are turning against ripe.
+
+Size and speed: 4.2 M parameters, 16.8 MB as ONNX, 6.4 ms per photo on one CPU
+thread (ONNX Runtime). The ONNX file gives the same answers on every version.
+
+**Findings**
+
+- **The chosen model is above 90% on the clean photos and on every harder
+  version.**
+- The colour histogram looks good on clean photos but collapses when the
+  background or light changes (26% and 41%), as expected from measuring the
+  whole photo.
+- **Limits of this test.** The training backgrounds come from the same family as
+  the background test, so that version is not fully new to the model. Some
+  similar photos of the same bananas may remain across training and test.
+  No real phone photo was tested.
+
+---
+
+## Round 11: Qwen3.5-0.8B with four tensors retrained (17 November 2026)
+
+**Idea.** A published edit raised the model's maths scores by changing only two
+tensors. Here the same idea is applied to banana ripeness: find the tensors that
+matter most for ripeness and retrain only those, so the model keeps exactly the
+same size and layout. Code in `experiments/qwen_tune/`, not yet committed.
+
+**How**
+
+- Tensor ranking: gradient size for the ripeness answer on 80 training photos.
+  Top of the list: language layer 0 `linear_attn.out_proj`, the vision patch
+  embedding, layer 23 `mlp.down_proj`, layer 7 `self_attn.o_proj`, layer 14
+  `mlp.down_proj`. The vision-to-language projector did not rank.
+- Retrained only the 4 language tensors in layers 0, 7, 14 and 23 (11.4 M
+  numbers, changed by 0.5-0.7% on average), on 120 training photos, with the
+  loss on the ripeness word only. Vision tensors are unchanged, so the existing
+  vision file is reused.
+- Chosen on validation (58 photos, thinking off, answer start forced): base
+  37 / 58; after epoch 1, 45; epoch 2, 51 (chosen); epoch 3, 51; epoch 4, 47.
+- Test: merged, converted to GGUF with llama.cpp `9a532ae`, quantised to Q4_K_M,
+  served by `llama-server`, run once through the experiment runner (`simple`).
+
+**Result, 80 test bananas plus 2 non-bananas**
+
+| Model | Thinking | Valid | Ripeness correct | Unripe / Turning / Ripe / Overripe | Macro F1 | Non-bananas rejected | Median | p95 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Original (round 3) | cap 512 | 82 / 82 | 46 / 80 (57.5%) | 17 / 6 / 16 / 7 | 0.56 | 2 / 2 | 8.1 s | 9.3 s |
+| **Four tensors retrained** | **cap 512** | **82 / 82** | **56 / 80 (70.0%)** | 16 / 11 / 14 / 15 | 0.72 | 2 / 2 | 7.4 s | 8.1 s |
+| Original (round 3) | off | 82 / 82 | 19 / 80 (23.8%) | 11 / 7 / 0 / 1 | 0.21 | 0 / 2 | 3.1 s | 5.2 s |
+| Four tensors retrained | off | 82 / 82 | 33 / 80 (41.3%) | 0 / 12 / 17 / 4 | 0.44 | 2 / 2 | 2.3 s | 3.6 s |
+
+**Findings**
+
+- Changing 4 tensors, with no change in model size, adds 10 correct photos with
+  thinking on. Turning (6 to 11) and overripe (7 to 15) improve most.
+- With thinking off, the model answered "unclear" or "unsupported" for 18 green
+  and 15 overripe bananas, so they got no ripeness at all. Of the 47 it did
+  assess, 33 were right. Training never touched the status field, so the model
+  still doubts that very green or very dark bananas are bananas.
+- The validation score was optimistic, because it forced the answer to
+  "assessed".
+- **Limits of this test.** The original model was not run through the same
+  conversion path, so the comparison mixes in a different Q4 export (the round 3
+  file). Only 2 non-banana photos.
+
+---
+
+## Round 12: find the banana, then measure its colour (17 November 2026)
+
+**Idea.** Ripeness is mostly how much of the peel is green, yellow or spotted. An
+earlier colour count failed because it measured the whole photo, table
+included. So this round first finds the banana, then measures only inside it.
+Code in `experiments/classifier/`, not yet committed.
+
+**How**
+
+- **Banana outline.** The dataset has no outlines, so a large COCO-trained
+  Mask R-CNN (COCO includes "banana") drew them on this computer only. It
+  missed 106 of 790 photos (13%; 90 of them overripe, almost black), which got a
+  simple border-colour outline instead. Spot check: 20 / 20 Mask R-CNN outlines
+  right; about 17 of 21 fallback outlines clean, 4 include shadow.
+- **Phone-sized outline model** trained on those outlines (LR-ASPP
+  MobileNetV3-Large): overlap with the reference outlines 0.958 on validation
+  photos, 0.952 on photos with new backgrounds; 3.2 M parameters, 13 MB, 11 ms.
+- **Measurements inside the outline:** green, yellow and brown fractions, spot
+  count and area, mean colour (Lab). Then a depth-4 decision tree, a logistic
+  regression, and the round 10 classifier given the photo with the background
+  greyed out.
+- **New test version, "new background":** the banana pasted on crops of 13 real
+  non-banana photos never used in training.
+
+**Result, test** (chosen on validation)
+
+| Model | Clean / 80 | Background / 160 | New background / 160 | White balance / 160 | Blur / 80 |
+| --- | --- | --- | --- | --- | --- |
+| Colour histogram, whole photo | 75 | 42 | 50 | 65 | 75 |
+| Round 9 classifier | 69 | 106 | 88 | 119 | 71 |
+| Round 10 classifier (seed 0) | 73 | 144 | 137 (85.6%) | 145 | 74 |
+| **Round 10 setting, average of 3 seeds (decided before testing)** | **77 (96.3%)** | **147 (91.9%)** | **144 (90.0%)** | **148 (92.5%)** | **76 (95.0%)** |
+| Outline + measurements, decision tree | 76 | 152 | 150 | 105 (65.6%) | 78 |
+| Outline + measurements, logistic regression | 76 | 154 | 153 (95.6%) | 110 (68.8%) | 76 |
+| Classifier on the greyed-background photo | 75 | 138 | 138 | 118 | 75 |
+
+**Findings**
+
+- **Measuring inside the banana works.** It is the best of all models on new
+  backgrounds (153 / 160) and as good as the classifier on clean photos.
+- **It fails under warm or cool light** (105 to 110 / 160): fixed colour
+  thresholds move when the light colour changes. A white-balance correction is
+  needed before measuring.
+- The tree uses the mean colour inside the banana (Lab a and L), not the spot
+  count or the green / yellow fractions, which were measured but added nothing
+  on this dataset.
+- The average of 3 classifier seeds is above 90% on every version and 96% on
+  clean photos, but it is 3 models (about 50 MB). The single seed-0 model is
+  85.6% on new backgrounds.
+- Outline model plus tree: about 13 MB in total.
+
+---
+
+## Round 13: light correction for the measurements, one smaller classifier (17 November 2026)
+
+**Changes under test**
+
+1. **Measurements with light correction.** Before finding the banana and
+   measuring it, the whole photo is colour-corrected with shades-of-gray
+   (p = 6), which removes most of a warm or cool colour cast. Then the same
+   outline model, measurements and a logistic regression (C = 10).
+2. **One classifier instead of three.** A single MobileNetV3-Large trained to
+   copy the average of the 3 round 10 classifiers, with background and
+   white-balance (colour temperature) changes added in training.
+3. **Combination** of 1 and 2: equal average of their probabilities.
+
+All choices were made on validation; each candidate was tested once. Per-photo
+test predictions are saved. Code in `experiments/classifier/`, not yet committed.
+
+**Result, test**
+
+| Model | Clean / 80 | Background / 160 | New background / 160 | White balance / 160 | Blur / 80 | Size | Time per photo |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen3.5-0.8B (round 3) | 46 (57.5%) | | | | | about 740 MB | about 8 s |
+| Round 12: measurements, no light correction | 76 | 154 | 153 | 110 (68.8%) | 76 | about 13 MB | |
+| Round 12: average of 3 classifiers | 77 | 147 | 144 | 148 | 76 | about 50 MB | |
+| Single classifier trained from the average | 76 (95.0%) | 149 (93.1%) | 142 (88.8%) | 150 (93.8%) | 77 (96.3%) | 16.8 MB | 6 ms |
+| **Measurements with light correction** | **76 (95.0%)** | **149 (93.1%)** | **148 (92.5%)** | **152 (95.0%)** | **75 (93.8%)** | **12.9 MB** | **about 20 ms** |
+| Combination of the two | 76 (95.0%) | 151 (94.4%) | 149 (93.1%) | 151 (94.4%) | 76 (95.0%) | about 30 MB | about 27 ms |
+
+**Findings**
+
+- **The light correction fixes the measurement method's weak spot:** white
+  balance goes from 110 to 152 / 160. It is now at 95% on clean photos and at or
+  above 92.5% on every harder version, in about 13 MB.
+- The combination is slightly better again, but twice the size.
+- The single classifier is close but drops to 88.8% on new backgrounds, mostly
+  calling ripe bananas turning.
+- Remaining mistakes in all models are mainly ripe against turning.
+- The logistic regression relies mostly on the banana's mean brightness and
+  red-green colour (Lab L and a), not on spot count or green / yellow fractions.
+- **Limits of this test.** All test versions are made from the same 80 dataset
+  photos; no real phone photo was tested.
+
+---
+
+## Round 14: checks of the light-corrected measurement method (17 November 2026)
+
+**What was checked.** The round 13 candidate (light correction, banana outline,
+colour measurements, logistic regression), without any further tuning. Code,
+a numpy reference version and a README are in `experiments/classifier/`, not
+yet committed.
+
+**Five-fold cross-validation of the whole method** on training plus validation
+(710 photos, near-copies kept in the same fold, outline model and regression
+retrained in each fold)
+
+| Version | Mean | Range over folds |
+| --- | --- | --- |
+| Clean | 93.8% | 91.5 to 97.9% |
+| Background | 91.9% | 89.1 to 95.4% |
+| New real-photo background | 88.2% | 84.9 to 93.3% |
+| Second real-photo background | 88.4% | 84.2 to 93.7% |
+| White balance | 93.7% | 91.2 to 97.9% |
+| Blur | 93.0% | 90.8 to 96.5% |
+
+The commonest mistake is ripe read as turning (22 of 166 ripe photos).
+
+**Test, new versions**
+
+| Version (test) | Measurement method | Combination with classifier | Classifier alone (round 10) |
+| --- | --- | --- | --- |
+| Second real-photo background / 160 | 147 (91.9%) | 149 (93.1%) | 143 (89.4%) |
+| Banana small in the frame (20-40%) / 80 | 43 (53.8%) | 45 (56.3%) | 30 (37.5%) |
+| Banana cut by the border / 80 | 68 (85.0%) | 73 (91.3%) | 74 (92.5%) |
+| Two bananas of different stages / 80 | 35 left, 38 right, 7 neither | 37 match | 38 match |
+
+**Reference version.** `ripeness_ref.py` uses only numpy and the outline ONNX
+file. It gives the same label as the full method on all 80 test photos, with the
+same probabilities and measurements, in about 0.1 s per photo in plain Python.
+
+**Findings**
+
+- The round 13 test numbers sit at the top of the cross-validation range. A
+  fairer expectation is about 94% on clean photos and about 88% when the
+  background is a real scene.
+- **A banana small in the frame is a real weakness** (54%) for every model. The
+  outline model was trained on photos where the banana fills most of the frame.
+- With two bananas, the method measures the larger one only.
+
+---
+
+## Round 15: attempt to fix bananas small in the frame (17 November 2026)
+
+**Change tried.** A new outline model trained with the banana pasted at 15 to
+100% of the frame, off-centre, sometimes with a second banana; and a second
+outline pass on a crop around the banana before measuring. Chosen on
+validation only (a separate small-frame validation set, different seed).
+
+**Result, validation**
+
+| Variant | Clean / 58 | Background / 116 | New background / 116 | Second real background / 116 | White balance / 116 | Blur / 58 | Small / 58 | Cut / 58 | Mean |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **A: round 13 method (kept)** | 54 | 109 | 109 | 112 | 110 | 53 | 39 | 50 | 0.897 |
+| B: new outline model + crop | 53 | 101 | 100 | 106 | 108 | 53 | 40 | 50 | 0.870 |
+| C: new outline model, no crop | 55 | 104 | 99 | 106 | 110 | 52 | 40 | 46 | 0.867 |
+
+**Findings**
+
+- The new variants gain one small-frame photo and lose 8 to 10 photos on
+  background versions, so the round 13 method stays. No test run was made for
+  B or C.
+- Both outline models do find the small banana; the problem is measuring a
+  banana of only a few hundred pixels. In the app this is best handled by asking
+  the user to fill the frame, or by checking the banana's size in the photo and
+  answering "unclear" when it is too small.
+- The banana work ends here. Kept method: light correction, outline model,
+  colour measurements, logistic regression (12.9 MB). Reference code
+  `experiments/classifier/ripeness_ref.py` matches the full method on 80 / 80
+  test photos.
+
+---
+
+## Round 16: Qwen3.5-0.8B with four tensors retrained for status and ripeness (17 November 2026)
+
+**Change under test.** Same four language tensors as round 11 (layers 0, 7, 14
+and 23), but the training answer now also teaches the status and produce, with
+examples that must not be assessed:
+
+- every epoch: all 652 training bananas, 186 apple crops from another dataset
+  (answer "unsupported") and 93 darkened or blurred training bananas (answer
+  "unclear");
+- 2 epochs, 465 optimiser steps, learning rate 1e-5; the model size and layout
+  do not change, and the vision file is the deployed one.
+
+**Like-for-like baseline.** The untuned model was converted and quantised the
+same way. It scores lower than the deployed round 3 file (46 / 80), so the
+deployed file and a fresh conversion are not interchangeable; this round
+compares against the fresh conversion.
+
+**Validation** (strict-format decisions)
+
+| Model | Bananas correct / 58 | Apples answered unsupported / 30 | Dark photos not assessed / 20 |
+| --- | --- | --- | --- |
+| Untuned | 35 | 2 | 20 |
+| Retrained (chosen checkpoint) | 53 | 30 | 20 |
+
+The untuned model called 28 of 30 apples an assessed banana. Validation moved
+between 43 and 53 across checkpoints, so the choice has some noise.
+
+**Result, test** (Q4_K_M GGUF, `llama-server`, experiment runner `simple`, 80
+bananas plus 2 non-bananas)
+
+| Model | Thinking | Valid | Ripeness correct | Unripe / Turning / Ripe / Overripe | Macro F1 | Non-bananas rejected | Median | p95 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Deployed file (round 3) | cap 512 | 82 / 82 | 46 (57.5%) | 17 / 6 / 16 / 7 | 0.56 | 2 / 2 | 8.1 s | 9.3 s |
+| Untuned, fresh conversion | off | 82 / 82 | 14 (17.5%) | 4 / 0 / 10 / 0 | 0.17 | 2 / 2 | | |
+| Untuned, fresh conversion | cap 512 | 82 / 82 | 34 (42.5%) | 14 / 4 / 7 / 9 | 0.41 | 2 / 2 | | |
+| Round 11 (ripeness only) | cap 512 | 82 / 82 | 56 (70.0%) | 16 / 11 / 14 / 15 | 0.72 | 2 / 2 | 7.4 s | 8.1 s |
+| **Retrained with status** | **off** | **82 / 82** | **72 (90.0%)** | **19 / 13 / 20 / 20** | **0.90** | **2 / 2** | **2.1 s** | **7.3 s** |
+| Retrained with status | cap 512 | 82 / 82 | 59 (73.8%) | 18 / 17 / 8 / 16 | 0.73 | 2 / 2 | 5.3 s | 13.4 s |
+
+(Untuned timings are left out: those runs shared the machine with training.)
+
+**Findings**
+
+- **The same 0.8B model reaches 72 / 80 (90%) on the held-out bananas** after
+  changing 4 of its tensors, with thinking off. That is 26 more than the
+  deployed setting, and scans are about 4 times faster (median 2.1 s).
+- Thinking now hurts: with thinking on, it scores 59 / 80 and is slower.
+- The phone would need only the new language-model file
+  (`B1_status-Q4_K_M.gguf`, same size as today's); the vision file is unchanged.
+- **Limits of this test.** All test photos come from the same dataset as
+  training. Only 2 non-banana test photos. The harder test versions used for the
+  classifier have not yet been run on this model. No real phone photo.
+
+---
+
+## Round 17: apple and tomato ripeness classifiers, first run (17 November 2026)
+
+**Data.** Single fruits cut out of two open datasets, split by source photo (and
+capture session), so crops of one photo never span training and test. Code in
+`experiments/produce/`, not yet committed.
+
+| Produce | Dataset | Stages | Train / val / test crops |
+| --- | --- | --- | --- |
+| Apple | Multi-Stage Pixel-Level Annotated Apple Dataset (Mendeley `gfcmdbvw65` v4), orchard photos | immature / semi-mature / mature | 1353 / 304 / 304 |
+| Tomato | OpenField-BD (Zenodo `20176021`, CC BY 4.0), field photos | green / half-ripe / fully ripe | 1940 / 416 / 418 |
+
+The apple dataset's own brightness and noise copies were left out. Its licence
+is unclear (the dataset page says CC BY 4.0, the article CC BY-NC 4.0).
+
+**Model.** MobileNetV3-Large, ImageNet start, 15 epochs, class-balanced loss,
+label smoothing 0.1, no colour-changing augmentation. Chosen on validation;
+test run once.
+
+**Result**
+
+| Produce | Model | Validation | **Test** | Per stage, test | Macro F1, test |
+| --- | --- | --- | --- | --- | --- |
+| Apple | 224 px | 90.5% | **91.8% (279 / 304)** | immature 132 / 138, semi-mature 52 / 62, mature 95 / 104 | 0.90 |
+| Tomato | 224 px | 83.7% | not run | | |
+| Tomato | 288 px (chosen) | 84.9% | **81.3% (340 / 418)** | green 187 / 216, half-ripe 98 / 138, fully ripe 55 / 64 | 0.81 |
+
+Size: 4.2 M parameters, 16.8 MB as ONNX, 7 to 10 ms on one CPU thread; the ONNX
+files give the same test answers.
+
+**Label check (training crops only, 5-fold).** Crops the model confidently
+disagrees with: apple 21 of 1353 (1.6%), tomato 50 of 1940 (2.6%), mostly
+neighbouring stages (green / half-ripe, half-ripe / fully ripe). Many tomato
+errors are low-confidence neighbouring-stage cases, which matches the
+inconsistent green / half-ripe labelling seen in the sample sheets.
+
+**Findings**
+
+- **Apple passes 90%** on its held-out test.
+- **Tomato does not (81%).** Half-ripe is the hard stage.
+- Single seed, 15 epochs; numbers can move by a couple of points between runs.
+
+---
+
+## Round 18: tomato by measuring the fruit's colour (18 November 2026)
+
+**Change under test.** The banana measuring method applied to tomato crops: an
+outline of the central tomato (GrabCut seeded at the crop centre), optional
+shades-of-gray light correction, then colour measurements inside the outline
+(Lab / HSV statistics, a 12-bin hue histogram, green / yellow-orange / red
+fractions with boundaries fitted on training crops, centre against rim colour).
+Then a logistic regression or a depth-4 tree, and a combination with the round 17
+classifier (equal weight, chosen on validation). Code in
+`experiments/tomato_measure/`, not yet committed.
+
+Outline check: about 30 of 40 sample outlines good; about 10 cut or merged with a
+leaf or a neighbouring tomato.
+
+**Result, tomato test (418 crops)**
+
+| Model | Correct | Green / Half-ripe / Fully ripe |
+| --- | --- | --- |
+| Classifier (round 17) | 340 (81.3%) | 187 / 98 / 55 |
+| Measurements, logistic regression | 338 (80.9%) | 182 / 100 / 56 |
+| Measurements, tree | 338 (80.9%) | |
+| **Classifier + measurements (chosen on validation)** | **353 (84.4%)** | 194 / 103 / 56 |
+
+Confusion for the combination (rows are labels: green, half-ripe, fully ripe):
+[194, 22, 0], [24, 103, 11], [0, 8, 56].
+
+Other variants were also scored on test during exploration (between 82.3% and
+84.9%); they were not chosen, and the reported number was fixed on validation
+first. Because test was looked at several times, the tomato test set is now
+less independent than before.
+
+**Findings**
+
+- Measuring colour gives the same accuracy as the classifier, and combining the
+  two adds about 3 points (84.4%), still below 90%.
+- Only 28 of about 79 errors are shared by all three models, mostly green read
+  as half-ripe: the green and half-ripe labels overlap in colour.
+- The tree's first split is the yellow-orange fraction.
+
+---
+
+## Round 19: robustness of the retrained Qwen3.5-0.8B (18 November 2026)
+
+**Model under test.** The round 16 model (4 tensors retrained with status), as
+Q4_K_M GGUF with the deployed vision file, thinking off, through the experiment
+runner. Each set run once, no changes to the model.
+
+**Harder versions of the 80 test bananas** (the same files the classifier track
+used)
+
+| Version | Ripeness correct | Not assessed |
+| --- | --- | --- |
+| Clean | 72 / 80 (90.0%) | 0 |
+| Background | 141 / 160 (88.1%) | 0 |
+| New real-photo background | 138 / 160 (86.3%) | 2 |
+| Second real-photo background | 132 / 160 (82.5%) | 1 |
+| White balance | 146 / 160 (91.3%) | 0 |
+| Blur | 72 / 80 (90.0%) | 0 |
+| Banana small in the frame | 44 / 80 (55.0%) | 14 |
+| Banana cut by the border | 63 / 80 (78.8%) | 5 |
+| Two bananas of different stages | left 51, right 14, other 15 | 0 |
+
+**Photos that must not be assessed** (never used in training)
+
+| Set | Answered correctly |
+| --- | --- |
+| Tomato test crops, 60 | 60 unsupported |
+| Apple test crops, 60 | 59 unsupported, 1 assessed as banana |
+| Darkened test bananas, 20 | 20 unclear |
+
+**Slowest answers.** The 5 slowest thinking-off answers (7.3 to 8.1 s) were 223
+to 244 tokens and ended normally; they ran at about 30 tokens/s while the
+machine was busy with training, against about 105 tokens/s for the fastest. No
+token cap is needed: answers end by 293 tokens.
+
+**A short retraining with framing, background and colour-cast changes** was
+tried and not kept: clean fell from 72 to 66, cut frames from 63 to 46 and the
+second real background from 132 to 124, while small frames rose from 44 to 52.
+
+**Findings**
+
+- The retrained 0.8B model stays above 80% on every background, light and blur
+  version, and rejects tomatoes, apples and dark photos.
+- Like the classifier, it struggles when the banana is small in the frame.
+- The main ripeness mistake is turning read as ripe.
+
+---
+
+## Round 20: tomato classifier with tighter crops and longer training (18 November 2026)
+
+**Changes.** Crops tight around the tomato (4% margin), optionally with the area
+outside the annotated box set to grey; 30 epochs with a cosine schedule; soft
+labels on neighbouring stages plus an expected-stage term; mild background paste
+and colour cast. Final candidate declared in advance: the average of 3 seeds of
+the setting best on validation. Code in `experiments/produce/`, not yet
+committed.
+
+**Validation (416 crops)**
+
+| Setting | Accuracy | Macro F1 |
+| --- | --- | --- |
+| 10% crops, 224 px | 85.3% | 0.84 |
+| Tight crops, 224 px | 84.4% | 0.83 |
+| Tight + grey outside, 224 px | 85.8% | 0.83 |
+| Tight + grey outside, 288 px, seed 0 | 86.8% | 0.86 |
+| Same, seed 1 / seed 2 | 86.5% / 84.9% | |
+| **Same, average of 3 seeds** | **87.7%** | 0.87 |
+
+The crop types differ by less than the seeds do.
+
+**Test (418 crops), run once**
+
+| Candidate | Correct | Green / Half-ripe / Fully ripe | Macro F1 |
+| --- | --- | --- | --- |
+| Round 17 classifier | 340 (81.3%) | 187 / 98 / 55 | 0.81 |
+| Round 18 classifier + measurements | 353 (84.4%) | 194 / 103 / 56 | |
+| **Average of 3 seeds (declared in advance)** | **349 (83.5%)** | 196 / 103 / 50 | 0.82 |
+| Single best seed on validation | 337 (80.6%) | 188 / 100 / 49 | 0.79 |
+
+All errors are between neighbouring stages. One model is 16.8 MB (11 ms on one
+CPU thread at 288 px); the 3-seed average is 50 MB.
+
+**Findings.** Longer training and tighter crops add little. The 3-seed average
+is about 2 points better than one model, still below 90%, consistent with the
+label overlap between neighbouring stages.
+
+---
+
+## Round 21: tomato, larger teacher models and final combinations (18 November 2026)
+
+**Changes.** Two larger models were trained on this computer as teachers
+(DINOv2-small and ConvNeXt-Tiny). 50 of 1940 training crops that the label
+check strongly contradicted were dropped from training only; validation and
+test labels are unchanged. A phone-sized MobileNetV3-Large learned from the
+average of the two teachers. All combination weights were fixed on validation
+before a single test run. Code in `experiments/tomato_distill/`, not yet
+committed.
+
+**Validation (416):** DINOv2-small 86.5%, ConvNeXt-Tiny 86.3%, their average
+87.0%; student 85.8% (224 px, chosen).
+
+**Test (418), run once per candidate**
+
+| Candidate | Correct | Green / Half-ripe / Fully ripe | Size |
+| --- | --- | --- | --- |
+| Round 17 classifier | 340 (81.3%) | 187 / 98 / 55 | 16.8 MB |
+| **Student learned from the two teachers** | **350 (83.7%)** | 190 / 108 / 52 | **16.8 MB, 7 ms** |
+| Student + colour measurements | 354 (84.7%) | 192 / 109 / 53 | 16.8 MB + outline step |
+| Student + 3-seed classifier + colour measurements | 355 (84.9%) | 197 / 106 / 52 | about 67 MB |
+| Two-teacher average (reference, not phone-sized) | 352 (84.2%) | | |
+
+**Same answers counted with two stages** (for information only; the models were
+trained and chosen for three stages):
+
+| Candidate | Green or half-ripe against fully ripe | Green against half-ripe or fully ripe |
+| --- | --- | --- |
+| Student | 396 / 418 (94.7%) | 372 / 418 (89.0%) |
+| Student + colour measurements | 399 / 418 (95.5%) | 373 / 418 (89.2%) |
+
+**Findings**
+
+- Every tomato method lands between 83.5% and 85% on the three stages. Bigger
+  teachers, cleaner training labels and combinations add only 1 to 3 points,
+  inside the test set's spread of about 3.5 points.
+- The limit is the green / half-ripe boundary in the labels, as the label check
+  and the sample sheets showed. Telling "ready to eat" (fully ripe) apart from
+  the rest is about 95% accurate.
+- The tomato work stops here. Reaching 90% on three stages would need a reviewed
+  and consistent label rule for half-ripe, or more consistently labelled data.
+
+---
+
+## Round 22: apple classifier, longer training and robustness (18 November 2026)
+
+**Changes.** The tomato round 20 recipe applied to apple: 30 epochs with a
+cosine schedule, soft labels on neighbouring stages, background paste (orchard
+patches cut from apple training photos only) and mild colour cast. Final
+candidate declared in advance: average of 3 seeds. Harder test versions, made
+once with a fixed seed: warm and cool colour cast, blur plus JPEG quality 50,
+and the apple shrunk and pasted on other orchard patches (from a pool never used
+in training).
+
+**Validation (304):** round 17 recipe 90.5%; new recipe 93.4% (seed 0), 92.8%,
+92.8%; 3-seed average 93.4%.
+
+**Test (304 crops), run once**
+
+| Version | Round 17 single model | New, single best seed | **New, 3-seed average** |
+| --- | --- | --- | --- |
+| Clean | 279 (91.8%) | 283 (93.1%) | **289 (95.1%)** |
+| Warm cast | not run | 276 (90.8%) | 280 (92.1%) |
+| Cool cast | not run | 271 (89.1%) | 279 (91.8%) |
+| Blur + JPEG | not run | 277 (91.1%) | 285 (93.8%) |
+| Pasted on new background | not run | 279 (91.8%) | 285 (93.8%) |
+
+Per stage, 3-seed average, clean: immature 133 / 138, semi-mature 54 / 62,
+mature 102 / 104.
+
+Size: one model 4.2 M parameters, 16.8 MB, 7 ms on one CPU thread; the 3-seed
+average 50 MB, 22 ms. The ONNX files give the same answers.
+
+**Findings**
+
+- **Apple is above 90% on clean photos and on every harder version**, with a
+  single phone-sized model, and above 95% clean with the 3-seed average.
+- Remaining mistakes are semi-mature against its neighbours.
+- **Limits of this test.** Orchard photos only (fruit on the tree), and the
+  apple dataset's licence is unclear.
+
+---
+
+## Round 23: Qwen3.5-0.8B with three more tensors, including vision (18 November 2026)
+
+**Change tried.** Starting from the round 16 model: the original 4 tensors at a
+lower learning rate (3e-6) plus 3 new tensors at 1e-5 (layer 23
+`mlp.up_proj`, the vision patch embedding and the first vision block's attention
+output), 1 epoch of the same data, with mild background paste. The
+checkpoint was chosen on validation and rejected if below round 16 on clean
+validation. Adoption rule set before testing: clean test at least 72 and no
+version more than 3 points below round 16.
+
+**Result, test, thinking off**
+
+| Version | Round 16 model | New model |
+| --- | --- | --- |
+| Clean / 80 | 72 | 68 |
+| Background / 160 | 141 | 142 |
+| New real-photo background / 160 | 138 | 139 |
+| Second real-photo background / 160 | 132 | 129 |
+| White balance / 160 | 146 | 122 |
+| Blur / 80 | 72 | 67 |
+| Tomato crops rejected / 60 | 60 | 60 |
+| Apple crops rejected / 60 | 59 | 57 |
+| Dark photos unclear / 20 | 20 | 20 |
+
+**Finding.** Not adopted. Changing the early vision weights moved the model's
+colour sense: under a colour cast, 24 ripe bananas became "turning". The round
+16 model stays: `B1_status-Q4_K_M.gguf` with the deployed vision file, thinking
+off. The Qwen work ends here.
+
+---
+
+## Round 24: app scans can use the retrained model with thinking off (18 November 2026)
+
+**Change.** A new setting `MODEL_THINKING` (default `true`). With
+`MODEL_THINKING=false` the scan request asks llama.cpp for thinking off
+(`chat_template_kwargs.enable_thinking = false`) and sends no thinking budget.
+With it on, requests are exactly as before. Tests, `.env.example` and
+`docs/BACKEND.md` are updated. The experiment runner is unaffected; it builds its
+own requests.
+
+The retrained model (round 16) is installed beside the deployed one, with its
+own checksums and serving notes:
+
+| File | SHA256 |
+| --- | --- |
+| `Qwen3.5-0.8B-ripeness-Q4_K_M.gguf` | `208f737b79535c210448155bfd1aae2151e7ca8c6df057b10b7e89e6a0f9b88b` |
+| `mmproj-BF16.gguf` (unchanged deployed vision file) | `d312c4d02fd46eea7a16e4f3bbb58840e6222209322ca1e33ca03247ad8935d6` |
+
+**Checks.** Fingerprint `bdc6d28b`. Code review passed twice (227 tests, both
+ruff commands; the second time with caches off). Real-model checks passed twice
+from a clean start, with different test photos each time.
+
+**Result: scans through the real API** (retrained model, `MODEL_THINKING=false`,
+every photo uploaded with `expected_produce=banana` as the phone sends it)
+
+| Photo | Expected | First run | Repeat (other photos) |
+| --- | --- | --- | --- |
+| Green banana | unripe | unripe, 2.4 s | unripe, 1.6 s |
+| Semi-ripe banana | turning | turning, 1.9 s | **ripe**, 1.8 s |
+| Ripe banana | ripe | ripe, 1.5 s | ripe, 1.5 s |
+| Overripe banana | overripe | overripe, 2.3 s | overripe, 2.0 s |
+| china.jpg | unsupported | unsupported | unsupported |
+| flower.jpg | unsupported | unsupported | unsupported |
+| Darkened banana | unclear | unclear, 1.2 s | unclear, 1.0 s |
+| Any photo, model server unreachable | 503 | 503 `MODEL_UNAVAILABLE`, nothing stored | same |
+
+Every request had thinking off, no budget, the strict answer format, no tools and
+the plain user text. With `MODEL_THINKING` unset, the request still carried
+thinking on with a budget of 512, as before. Assessed bananas got the
+`banana-selection` v2 guide. Scans took 1.0 to 3.3 s, against about 8 s before.
+
+**Not checked: the phone.** No real-phone scan was possible. On the Android
+phone the app showed "This photo could not be read" right after the photo was
+taken, before any request reached the backend (0 requests logged). The phone
+code is not part of this change, so this is an existing problem, tracked on its
+own. The Android emulator could not start, because its saved device folder is
+empty.
