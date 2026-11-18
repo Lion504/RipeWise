@@ -78,9 +78,7 @@ async def get_nutrition_facts(
     4. unavailable: Provider lookup failed; no cache data exists.
     """
     if produce not in get_args(Produce):
-        raise NotFoundError(
-            f"Item '{produce}' is not supported for nutrition facts."
-        )
+        raise NotFoundError(f"Item '{produce}' is not supported for nutrition facts.")
 
     now_dt = now or datetime.now(UTC)
     now_str = utc_timestamp(now_dt)

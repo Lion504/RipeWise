@@ -1,4 +1,4 @@
-import type { Facts, Guide, Scan } from "./types";
+import type { Facts, Guide, Produce, Scan } from "./types";
 
 // Explicit preview fixtures. They never represent analysis of the user's photo.
 const sampleTime = (minutesAgo: number) =>
@@ -53,14 +53,38 @@ export const sampleScans: Scan[] = [
   },
 ];
 let sequence = 0;
-export function newSampleScan(): Scan {
+export function newSampleScan(produce?: Produce): Scan {
   sequence += 1;
+  const targetProduce = produce ?? "banana";
+  let observations = [...sampleScans[0]!.observations];
+  let selectionNote = sampleScans[0]!.selection_note;
+  let guide = sampleScans[0]!.guide;
+
+  if (targetProduce === "apple") {
+    observations = [
+      "The sample apple skin is vibrant red and taut.",
+      "No major bruising or soft spots are visible.",
+    ];
+    selectionNote = "Example only: taut red skin suggests a crisp apple.";
+    guide = { id: "apple-selection", version: "1" };
+  } else if (targetProduce === "tomato") {
+    observations = [
+      "The sample tomato skin displays even, glossy red coloration.",
+      "No cracking or blossom-end rot is visible.",
+    ];
+    selectionNote = "Example only: glossy red skin suggests a ripe tomato.";
+    guide = { id: "tomato-selection", version: "1" };
+  }
+
   return {
     ...sampleScans[0]!,
     id: `preview-${Date.now()}-${sequence}-${Math.random().toString(36).slice(2, 8)}`,
     created_at: new Date().toISOString(),
-    observations: [...sampleScans[0]!.observations],
+    produce: targetProduce,
+    observations,
+    selection_note: selectionNote,
     limitations: [...sampleScans[0]!.limitations],
+    guide,
   };
 }
 export const sampleFacts: Facts = {

@@ -16,7 +16,7 @@ import { useFocusEffect, useIsFocused } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAppController } from "../controller";
 import { savePhoto } from "../photoStore";
-import { type Photo } from "../types";
+import { type Photo, type Produce } from "../types";
 import {
   Badge,
   Button,
@@ -307,6 +307,7 @@ export function ReviewScreen({
 }: NativeStackScreenProps<ScanRoutes, "Review">) {
   const { service, mode } = useAppController();
   const [busy, setBusy] = useState(false);
+  const [selectedProduce, setSelectedProduce] = useState<Produce>("banana");
   const [error, setError] = useState<DisplayError>();
   const controller = useRef<AbortController | null>(null);
   useFocusEffect(
@@ -342,6 +343,7 @@ export function ReviewScreen({
       const scan = await service.analysePhoto(
         route.params.photo,
         request.signal,
+        selectedProduce,
       );
       // Keep a local copy for history. A failed save never changes the result.
       if (!route.params.sample && route.params.photo.uri.startsWith("file://"))
@@ -391,6 +393,41 @@ export function ReviewScreen({
           ? "Preview mode shows a sample result. It does not analyse this photo."
           : "Your photo will be sent to the laptop to assess visible ripeness and condition."}
       </Text>
+      <View style={{ gap: 8, marginVertical: 4 }}>
+        <Text style={styles.label}>WHAT ARE YOU SCANNING?</Text>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          {(["banana", "apple", "tomato"] as const).map((p) => {
+            const isSelected = selectedProduce === p;
+            return (
+              <Pressable
+                key={p}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isSelected }}
+                onPress={() => setSelectedProduce(p)}
+                style={{
+                  flex: 1,
+                  paddingVertical: 10,
+                  paddingHorizontal: 8,
+                  borderRadius: 20,
+                  alignItems: "center",
+                  backgroundColor: isSelected ? colors.accent : colors.soft,
+                }}
+              >
+                <Text
+                  style={{
+                    color: isSelected ? colors.white : colors.ink,
+                    fontWeight: isSelected ? "700" : "500",
+                    textTransform: "capitalize",
+                    fontSize: 14,
+                  }}
+                >
+                  {p}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
       {busy && (
         <Card soft>
           <ActivityIndicator color={colors.accent} />

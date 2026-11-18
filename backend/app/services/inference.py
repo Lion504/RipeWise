@@ -218,11 +218,23 @@ async def execute_langchain_inference(
     b64_image = base64.b64encode(prepared_bytes).decode("utf-8")
     image_data_url = f"data:{image_mime_type};base64,{b64_image}"
 
-    prompt_text = (
-        f"Assess this {expected_produce} Item photo."
-        if expected_produce
-        else "Assess this Item photo."
-    )
+    if expected_produce:
+        prompt_text = (
+            f"Assess this item photo (user hint: {expected_produce}). "
+            "Visually inspect and identify the item: "
+            "if it is an apple, set produce to 'apple'; "
+            "if it is a tomato, set produce to 'tomato'; "
+            "if it is a banana, set produce to 'banana'; "
+            "if it is none of these, set status to 'unsupported'."
+        )
+    else:
+        prompt_text = (
+            "Assess this item photo. Visually inspect and identify the item: "
+            "if it is an apple, set produce to 'apple'; "
+            "if it is a tomato, set produce to 'tomato'; "
+            "if it is a banana, set produce to 'banana'; "
+            "if it is none of these, set status to 'unsupported'."
+        )
 
     messages: list[Any] = [
         SystemMessage(content=SYSTEM_PROMPT),
