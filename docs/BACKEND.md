@@ -105,7 +105,7 @@ Copy the root `.env.example` to `.env`. Its values override the defaults in back
 ```dotenv
 # Inference mode: 'mock' (instant) or 'model' (calls local LLM)
 MODEL_MODE=mock
-MODEL_BASE_URL=http://127.0.0.1:8080/v1
+MODEL_BASE_URL=http://127.0.0.1:8090/v1
 MODEL_NAME=qwen3.5-0.8b
 MODEL_API_KEY=
 # Aggregate budget for all scan model calls: finite, greater than 0, below 90 seconds
@@ -135,6 +135,6 @@ CORS_ORIGINS=["*"]
 
 The model URL is laptop loopback for llama.cpp; the model name must match its served alias.
 
-To serve the model, run `just model-server`. It loads the base Qwen3.5-0.8B Q4_K_M and `mmproj-BF16` files from the model folder (set with `MODEL_DIR`) and the four add-ons from `models/ripeness-addons/`, on port 8080 with the alias `qwen3.5-0.8b`. It then runs `just model-addons-off`, which sets every add-on scale to 0 so a request without a `lora` field runs the plain model. Run the backend with `MODEL_MODE=model`. Replace the mobile URL with the laptop's LAN address; phone loopback reaches the phone itself unless an explicit ADB reverse tunnel is configured. The launch command controls the backend's listening host and port: `just dev-backend` currently uses `0.0.0.0:8000`.
+To serve the model, run `just model-server`. It loads the base Qwen3.5-0.8B Q4_K_M and `mmproj-BF16` files from the model folder (set with `MODEL_DIR`) and the four add-ons from `models/ripeness-addons/`, on port 8090 (Jenkins uses 8080) with the alias `qwen3.5-0.8b`. It then runs `just model-addons-off`, which sets every add-on scale to 0 so a request without a `lora` field runs the plain model. Run the backend with `MODEL_MODE=model`. Replace the mobile URL with the laptop's LAN address; phone loopback reaches the phone itself unless an explicit ADB reverse tunnel is configured. The launch command controls the backend's listening host and port: `just dev-backend` currently uses `0.0.0.0:8000`.
 
 Image formats/limits remain named API-contract constants in [images.py](../backend/app/services/images.py). The provider URL, cache lifetime and request timeout remain named constants in [nutrition.py](../backend/app/services/nutrition.py).

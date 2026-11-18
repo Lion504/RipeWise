@@ -43,7 +43,7 @@ MCP_SERVER = REPO_ROOT / "scripts" / "mcp_guide_server.py"
 load_dotenv(REPO_ROOT / ".env")
 
 # Defaults match .env.example: local llama.cpp server on the laptop.
-DEFAULT_BASE_URL = "http://127.0.0.1:8080/v1"
+DEFAULT_BASE_URL = "http://127.0.0.1:8090/v1"
 DEFAULT_MODEL = "qwen3.5-0.8b"
 MAX_ROUNDS = 5
 
