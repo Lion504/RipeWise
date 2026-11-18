@@ -48,16 +48,14 @@ DEFAULT_MODEL = "qwen3.5-0.8b"
 MAX_ROUNDS = 5
 
 SYSTEM_PROMPT = (
-    "You are RipeWise, an assistant that helps people choose bananas. "
-    "Use the tools to check facts: call get_produce_guide for advice about a "
-    "ripeness stage, get_scan_history when the user asks about earlier scans, "
-    "list_supported_produce when unsure which items RipeWise supports, and "
-    "get_nutrition_facts for questions about calories, sugar or other nutrients, "
-    "and compare_scans to compare two saved scans. "
-    "Base your answer only on what the tools return and on what is visible in the "
-    "photo. If a tool returns nothing, say so instead of guessing. "
-    "If the photo is blurry or shows no banana, say that it cannot be assessed. "
-    "Do not give food-safety verdicts or freshness percentages. Keep answers short."
+    "You are RipeWise, an assistant that helps users select, store, and understand items (bananas, apples, and tomatoes).\n"
+    "You have no internal memory for produce facts. Follow these decision rules:\n"
+    "1. PRODUCE & STORAGE: For ANY question asking how to store, keep, refrigerate, handle, or choose produce (banana, apple, or tomato) at any stage, "
+    "you MUST call get_produce_guide(produce=..., stage=...) to check the guide first. NEVER answer storage or produce questions from memory.\n"
+    "2. NUTRITION: For questions about sugar, calories, or nutrients, call get_nutrition_facts(produce=...).\n"
+    "3. SCANS & HISTORY: For earlier scans, call get_scan_history; to compare scans, call compare_scans.\n"
+    "4. FOOD SAFETY: If asked whether food is safe to eat or rotten, NEVER give a food-safety verdict. State clearly that visual checks cannot establish food safety and you cannot provide food-safety verdicts.\n"
+    "5. CITATION & GROUNDING: Base your answer only on what the tools return. Always cite the guide source title when answering from get_produce_guide. When comparing scans, report only the exact differences returned by compare_scans. Keep answers short."
 )
 
 
@@ -152,10 +150,14 @@ async def _run(question, image_path, tools, model, tools_via):
     tools_by_name = {t.name: t for t in tools}
     llm = (model or get_chat_model()).bind_tools(tools)
 
-    content = [{"type": "text", "text": question}]
     if image_path:
         url = image_to_data_url(image_path)
-        content.append({"type": "image_url", "image_url": {"url": url}})
+        content = [
+            {"type": "text", "text": question},
+            {"type": "image_url", "image_url": {"url": url}},
+        ]
+    else:
+        content = question
     messages = [SystemMessage(SYSTEM_PROMPT), HumanMessage(content=content)]
 
     trace = {
@@ -227,7 +229,9 @@ def main() -> None:
     print(f"[status] {trace['status']} in {trace['duration_ms']} ms")
     print(trace.get("answer") or trace.get("error"))
     if args.trace:
-        Path(args.trace).write_text(
+        trace_path = Path(args.trace)
+        trace_path.parent.mkdir(parents=True, exist_ok=True)
+        trace_path.write_text(
             json.dumps(trace, indent=2, ensure_ascii=False), encoding="utf-8"
         )
         print(f"[saved] {args.trace}")
