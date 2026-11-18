@@ -14,6 +14,24 @@ Version 1 annotation and API vocabulary, used for every supported item (banana, 
 
 Colour and spotting depend on cultivar and lighting. Dark patches may also reflect damage; they do not automatically establish `overripe` or decay. Annotators record ambiguity rather than force a class.
 
+## Per-fruit stages
+
+The model scan uses the stage names of each fruit's dataset and maps them to the four API ripeness labels.
+
+| Fruit | Model stage | API label |
+| --- | --- | --- |
+| Banana | `unripe` | `unripe` |
+| Banana | `turning` | `turning` |
+| Banana | `ripe` | `ripe` |
+| Banana | `overripe` | `overripe` |
+| Apple | `immature` | `unripe` |
+| Apple | `semi-mature` | `turning` |
+| Apple | `mature` | `ripe` |
+| Tomato | `not_yet` (green or half-ripe) | `unripe` |
+| Tomato | `ready` (fully ripe) | `ripe` |
+
+Apple and tomato scans never return `overripe`. A stage the model cannot judge gives `unclear` and a `null` ripeness. The model scan does not check visible condition, so `visible_condition` is `null` for every model scan.
+
 ## Visible condition
 
 | API label | Visual annotation guide |
@@ -34,6 +52,9 @@ Ordinary ripeness spotting alone does not count as a defect. When multiple condi
 | BananaImageBD `Semi-ripe` | `turning` |
 | BananaImageBD `Ripe` | `ripe` |
 | BananaImageBD `Overripe` | `overripe` |
+| Apple `immature`, `semi-mature`, `mature` | `unripe`, `turning`, `ripe` |
+| OpenField-BD Tomato Maturity, not yet ripe | `unripe` |
+| OpenField-BD Tomato Maturity, ripe | `ripe` |
 | Fresh/rotten source labels | Preserve the original label; review each image before assigning our condition categories |
 
 The ripeness mapping is an initial mapping for evaluation, subject to label review. It supplies no condition label. We do not map `fresh` automatically to `no_obvious_defects` or `rotten` to `overripe`. Unreviewed condition labels remain unannotated and are excluded from condition accuracy metrics.

@@ -8,7 +8,7 @@ A banana-first Android school project helping buyers compare visible ripeness an
 
 - Android: Expo / React Native and TypeScript, managed with Bun.
 - Backend: Python FastAPI, LangChain and SQLite, managed with uv.
-- Model serving: local Qwen through llama.cpp.
+- Model serving: local Qwen3.5-0.8B through llama.cpp, with four small ripeness add-ons (see [models/ripeness-addons](models/ripeness-addons/README.md)).
 - Experiments: Colab with PyTorch and reusable Python modules.
 
 ## Project documents
@@ -21,5 +21,7 @@ A banana-first Android school project helping buyers compare visible ripeness an
 - [Assessment label definitions](docs/ASSESSMENT_LABELS.md)
 - [Dataset sources and evaluation method](docs/DATASETS.md)
 - [Implementation and testing status](docs/TEST_RESULTS.md)
+
+To scan with the model, start the model server with `just model-server` (the model folder is set with `MODEL_DIR`), then run the backend with `MODEL_MODE=model` in `.env`. The default is `mock`, which needs no model.
 
 Run `just` to list the root setup commands. See [dependency setup](DEV.md#dependency-setup) for prerequisites and usage.

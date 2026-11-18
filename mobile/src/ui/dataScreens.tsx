@@ -50,6 +50,7 @@ import {
   type HistoryRoutes,
   type ScanRoutes,
 } from "./routes";
+import { stagesFor } from "../stages";
 import { colors, styles } from "./theme";
 
 export const ripenessLabels: Record<Ripeness, string> = {
@@ -149,7 +150,7 @@ function ResultContent({
             </View>
             {scan.ripeness && (
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                {(Object.keys(ripenessLabels) as Ripeness[]).map((label) => (
+                {stagesFor(scan.produce).map((label) => (
                   <View
                     key={label}
                     style={{
@@ -190,7 +191,7 @@ function ResultContent({
                 <Text style={[styles.body, { fontWeight: "700" }]}>
                   {scan.visible_condition
                     ? conditionLabels[scan.visible_condition]
-                    : "Could not assess"}
+                    : "Not checked"}
                 </Text>
               </View>
             </View>
@@ -766,7 +767,7 @@ export function HistoryScreen({
                           ? "Try a photo of a supported item"
                           : scan.visible_condition
                             ? conditionLabels[scan.visible_condition]
-                            : "Condition could not be assessed"}
+                            : "Condition not checked"}
                     </Text>
                   </View>
                   {picking ? (

@@ -37,7 +37,7 @@ function conditionText(scan: Scan) {
   if (scan.status !== "assessed") return "Not assessed";
   return scan.visible_condition
     ? conditionLabels[scan.visible_condition]
-    : "Could not assess";
+    : "Not checked";
 }
 
 function ScanColumn({ scan, label }: { scan: Scan; label: string }) {

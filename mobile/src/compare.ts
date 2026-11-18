@@ -1,13 +1,9 @@
+import { ALL_RIPENESS_STAGES, stagesFor } from "./stages";
 import type { Condition, Produce, Ripeness, Scan } from "./types";
 
 // Same label orders and wording as the backend compare_scans tool
 // (backend/app/tools.py), so the app and the chat describe changes alike.
-export const RIPENESS_ORDER: Ripeness[] = [
-  "unripe",
-  "turning",
-  "ripe",
-  "overripe",
-];
+export const RIPENESS_ORDER: Ripeness[] = ALL_RIPENESS_STAGES;
 export const CONDITION_ORDER: Condition[] = [
   "no_obvious_defects",
   "minor_defects",
@@ -54,20 +50,25 @@ export function compareScans(a: Scan, b: Scan): Comparison {
     newer,
     sameProduce,
     produce: sameProduce ? older.produce : null,
-    ripeness: compareLabel(
-      "ripeness",
-      older.ripeness,
-      newer.ripeness,
-      RIPENESS_ORDER,
-      ["riper", "less ripe"],
-    ),
-    condition: compareLabel(
-      "visible condition",
-      older.visible_condition,
-      newer.visible_condition,
-      CONDITION_ORDER,
-      ["more visibly damaged", "less visibly damaged"],
-    ),
+    ripeness: sameProduce
+      ? compareLabel(
+          "ripeness",
+          older.ripeness,
+          newer.ripeness,
+          stagesFor(older.produce),
+          ["riper", "less ripe"],
+        )
+      : "Ripeness is not compared across different fruits.",
+    condition:
+      older.visible_condition === null || newer.visible_condition === null
+        ? "Condition was not checked in both scans."
+        : compareLabel(
+            "visible condition",
+            older.visible_condition,
+            newer.visible_condition,
+            CONDITION_ORDER,
+            ["more visibly damaged", "less visibly damaged"],
+          ),
   };
 }
 
