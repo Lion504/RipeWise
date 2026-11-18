@@ -211,8 +211,7 @@ async def execute_langchain_inference(
             model=settings.model_name,
             timeout=settings.model_timeout_seconds,
             max_retries=0,
-            temperature=0.1,
-            max_tokens=250,
+            temperature=0.1
         )
 
     model_with_tools = llm.bind_tools(tools)
