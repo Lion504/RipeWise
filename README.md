@@ -29,7 +29,7 @@ The end-of-course scope is a **reliable banana workflow plus up to two additiona
 ## Sprint 1 baseline and Sprint 2 increment
 
 - **Sprint 1:** photograph a banana in the Android app → the backend asks a local Qwen vision model → the model looks up the reviewed guide in SQLite → the result is saved and shown, with history and Fruityvice nutrition facts.
-- **Sprint 2:** the app's tools are shared through an **MCP server**, and the assistant can load them through an **MCP client**. Three new tools: supported produce, nutrition facts and scan comparison. 140 backend unit tests. Photo checks, more fruits and a new UI are in open pull requests. See the [Sprint 2 Review](docs/SPRINT_2_REVIEW.md).
+- **Sprint 2:** the app's tools are shared through an **MCP server**, and the assistant can load them through an **MCP client**. Three new tools: supported produce, nutrition facts and scan comparison. Later in the sprint, Qwen3.5-0.8B with four small ripeness add-ons was connected to the app for banana, apple and tomato photos (PR #21). See the [Sprint 2 Review](docs/SPRINT_2_REVIEW.md).
 
 **Two choices that differ from the course brief:**
 
@@ -44,7 +44,7 @@ The end-of-course scope is a **reliable banana workflow plus up to two additiona
 |---|---|
 | **Mobile** | Expo / React Native + TypeScript, managed with Bun |
 | **Backend** | Python FastAPI + LangChain + SQLite, managed with uv |
-| **Model serving** | Local Qwen 3.5 vision (0.8B → 2B/4B) through llama.cpp |
+| **Model serving** | Local Qwen3.5-0.8B vision with four ripeness add-ons ([`models/ripeness-addons/README.md`](models/ripeness-addons/README.md)) through llama.cpp |
 | **Experiments** | Colab notebooks with PyTorch and reusable Python modules |
 
 ---
@@ -65,7 +65,7 @@ flowchart LR
 
 1. **Upload** — the mobile app sends a JPEG/PNG to `POST /api/v1/scans`.
 2. **Validate** — the backend checks format, byte limit (10 MiB) and pixel limit (20 MP).
-3. **Assess** — LangChain calls the vision model, which may look up the reviewed guide via `get_produce_guide` or the supported produce via `list_supported_produce`.
+3. **Assess** — the model runs in two steps: step 1 names the fruit (banana, apple, tomato, none or unclear); step 2 uses that fruit's ripeness add-on for the stage. Then the plain model makes a required `get_produce_guide` tool call with the fruit and stage, and the backend runs the tool. If the call is missing, wrong, fails or takes over 10 s, the backend looks the guide up itself (setting `MODEL_SCAN_GUIDE_TOOL`). Visible condition is not checked (shown as "Not checked"), and the notes are fixed texts with no eating advice.
 4. **Store & return** — the structured scan is saved to SQLite and returned as JSON.
 
 Text questions ("Compare my last two scans") go to the assistant in `backend/app/model.py`, which can use all 5 tools: `get_produce_guide`, `get_scan_history`, `list_supported_produce`, `get_nutrition_facts` and `compare_scans`. With `--mcp` it gets them through MCP:
@@ -91,7 +91,7 @@ flowchart LR
 | [Backend architecture and implementation](docs/BACKEND.md) | Endpoints, database, inference modes |
 | [API contract](docs/API.md) | Request and response shapes |
 | [Database design](docs/DATABASE.md) | Schema, tables, migrations |
-| [Banana label definitions](docs/BANANA_LABELS.md) | Ripeness and condition vocabulary |
+| [Assessment label definitions](docs/ASSESSMENT_LABELS.md) | Ripeness and condition vocabulary |
 | [Dataset sources and evaluation method](docs/DATASETS.md) | BananaImageBD and evaluation protocol |
 | [Implementation and testing status](docs/TEST_RESULTS.md) | Passing tests and known issues |
 | [Product vision](docs/PRODUCT_VISION.md) | Target users, problem, value, and first-version scope |
@@ -101,8 +101,8 @@ flowchart LR
 | [Sprint 1 deliverables](docs/sprint_deliverables/sprint1_deliverables.md) | Submission checklist and evidence |
 | [Sprint 1 review](docs/SPRINT_1_REVIEW.md) | Feedback from Sprint Review |
 | [Sprint 2 backlog](docs/SPRINT_2_BACKLOG.md) | Sprint goal, the 10 items, owners, status, evidence, risks |
-| [Sprint 2 evaluation](docs/SPRINT_2_EVALUATION.md) | Scenarios E-01 to E-10 (Sprint 1 reruns, MCP, photo checks), traces in `evaluation/traces/sprint2/` |
-| [Sprint 2 unit test results](docs/TEST_RESULTS.md#sprint-2-unit-test-run) | 140 backend tests, grouped by area |
+| [Sprint 2 evaluation](docs/SPRINT_2_EVALUATION.md) | Scenarios E-01 to E-12 (Sprint 1 reruns, MCP, photo scans), with an update after the model merge, traces in `evaluation/traces/sprint2/` |
+| [Sprint 2 unit test results](docs/TEST_RESULTS.md#sprint-2-unit-test-run) | Backend test run grouped by area, and the count after the model merge |
 | [Sprint 2 review](docs/SPRINT_2_REVIEW.md) | What was done, feedback, retrospective |
 
 
@@ -134,18 +134,11 @@ Run `just` to list all available commands. See [DEV.md](DEV.md#dependency-setup)
 
 ## Running with the real model
 
-> The commands below use the code on `main`. This `documentation` branch holds the documents and is older than `main`, so check out `main` to run them.
-
 Start these in order, each in its own terminal.
 
-**1. Model server (llama.cpp).** Serve Qwen3.5-0.8B with its matching vision file. The alias must match `MODEL_NAME` in `.env`:
+**1. Model server.** `just model-server` serves Qwen3.5-0.8B with its vision file and the four ripeness add-ons on port 8090 (Jenkins uses 8080). Set `MODEL_DIR` to the folder with the model files (see `Justfile` and [models/ripeness-addons/README.md](models/ripeness-addons/README.md)).
 
-```sh
-llama-server -m <Qwen3.5-0.8B Q4_K_M .gguf> --mmproj <matching mmproj .gguf> \
-  --alias qwen3.5-0.8b --port 8080 --jinja
-```
-
-**2. Settings.** In `.env` set `MODEL_MODE=model`, `MODEL_BASE_URL=http://127.0.0.1:8080/v1` and `MODEL_NAME=qwen3.5-0.8b`. No API key is needed for a local server; never commit `.env`.
+**2. Settings.** In `.env` set `MODEL_MODE=model`, `MODEL_BASE_URL=http://127.0.0.1:8090/v1` and `MODEL_NAME=qwen3.5-0.8b`. No API key is needed for a local server; never commit `.env`.
 
 **3. Backend:** `just dev-backend`.
 
@@ -156,7 +149,7 @@ llama-server -m <Qwen3.5-0.8B Q4_K_M .gguf> --mmproj <matching mmproj .gguf> \
 The MCP server (`scripts/mcp_guide_server.py`) exposes the app's 5 tools, read-only. You do not start it yourself: the client starts it as a subprocess (stdio).
 
 ```sh
-# Assistant using the tools through MCP (needs the model server from step 1)
+# Assistant using the tools through MCP (needs a llama.cpp server on MODEL_BASE_URL)
 cd backend && uv run python -m app.model "Compare my last two scans" --mcp
 
 # Save the full tool-call trace
@@ -171,8 +164,8 @@ The trace shows `tools_via: mcp` when the tools came through MCP. This is the pa
 ## Tests and evaluation
 
 ```sh
-just test-backend   # 140 backend unit tests, no model or network needed
-just test-mobile    # mobile type check and tests
+just test-backend   # 298 backend unit tests on main after PR #21, no model or network needed
+just test-mobile    # mobile type check and 98 tests on main after PR #21
 ```
 
 - Unit test results: [TEST_RESULTS](docs/TEST_RESULTS.md#sprint-2-unit-test-run).
@@ -180,11 +173,12 @@ just test-mobile    # mobile type check and tests
 
 ## Current limitations
 
-- The 0.8B model is slow on a laptop CPU (10–75 s per answer) and sometimes times out on photos.
-- Photo answers can be wrong: a ripe banana was called "turning", and an apple was saved as a banana (E-07, E-08).
+- Photo scans take about 0.5–1.2 s on the laptop with the add-ons. Earlier runs took 10–85 s and some timed out.
+- Visible condition is not checked in photo scans (shown as "Not checked"). The model is not told which fruit the user chose; a mismatch adds a note.
+- Small bananas in the frame may be missed.
 - A text question can still get a food-safety verdict (E-03).
 - The MCP path runs from the command line; the Android app's photo scan calls the tools directly.
-- Photo checks (#12), tomato and apple (#15) and the new UI (#17) are not on `main` yet.
+- The dark/blurry photo check and 768 px resize from PR #12 are not on `main`. On `main`, photos are shrunk to 224 px and the model itself answers dark or blurry photos as `unclear` (E-09, E-10).
 
 ---
 

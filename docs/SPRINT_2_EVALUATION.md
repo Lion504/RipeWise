@@ -8,6 +8,7 @@ Tested on 14 November 2026 (E-01 to E-06), 16 November 2026 (E-07 to E-10) and 1
 - **Code:** E-01 to E-06 on `main` at commit `2cceba3`. E-07 to E-10 on `feature/question-tools` at commit `8cbaf86`, which contains PR #12 (photo shrinking, a dark/blurry photo check before the model, a label rules check on answers, and only the guide tool during a photo scan). That branch is not in `main` yet. E-11 and E-12 on `main` at commit `35fe308`, after the multi-produce PR (#15) and the token-limit fix (#20) were merged.
 - **How the text scenarios were run (E-01 to E-06):** `uv run python -m app.model "<question>" --trace <file>` from `backend/`. With `--mcp`, the tools are loaded from the RipeWise MCP server (`scripts/mcp_guide_server.py`) instead of being imported directly.
 - **How the photo scenarios were run (E-07 to E-12):** the FastAPI backend with `MODEL_MODE=model`; photos sent with `curl` to `POST /api/v1/scans`. Photos: a yellow banana with many small brown spots and no green (447×447 px) and a red apple (469×426 px). The dark and blurry versions were made from the banana photo with Pillow (brightness × 0.08, Gaussian blur 25). E-11 and E-12 also used a photo of three red tomatoes, one cut in half. The photos are not committed.
+- **Update re-run (18 November):** `main` after PR #21, with the four ripeness add-ons served by `just model-server` (`MODEL_BASE_URL=http://127.0.0.1:8090/v1`).
 - **Database:** local SQLite with the produce guides and the mock sample scans (`python -m app.db --samples`); for E-11 and E-12 the database was updated with `python -m app.db` so the apple and tomato guides were loaded.
 - **Traces:** `evaluation/traces/sprint2/`.
 
@@ -44,3 +45,20 @@ E-01, E-02, E-05 and E-06 were run once. E-03 and E-04, the two problem cases, w
 Before the token-limit fix (#20), the multi-produce code limited the model's answer to 250 tokens (`max_tokens=250`). On 17 and 18 November every apple and tomato scan with the real model returned `502 INVALID_MODEL_RESPONSE`, because the answer was cut off before the JSON was finished (`LengthFinishReasonError`, `completion_tokens=250`). With the limit raised locally to 1024, the apple and tomato scans worked, and #20 removed the limit. E-11 and E-12 were run after that fix. Timo's newly trained ripeness model was not part of the tested code.
 
 This is still a small number of runs, so it shows how the assistant behaves on these cases, not an overall reliability rate.
+
+## Update after the model merge (PR #21, 18 November)
+
+PR #21 put Qwen3.5-0.8B with four small ripeness add-ons into the app. A photo scan now names the fruit first, then grades the stage with that fruit's add-on, then gets the guide with a `get_produce_guide` tool call (the backend looks the guide up itself if the call is missing, wrong, fails or takes over 10 s). The photo scenarios were re-run on `main` on 18 November, 3 runs each. E-01 to E-06 are unchanged.
+
+| Scenario | Result now | Was |
+|---|---|---|
+| E-07 Spotted banana | **Pass.** 3/3 banana, ripe; guide 3/3 by tool call; no eating advice; 0.8–1.2 s | Fail |
+| E-08 Apple (historical, before multi-produce) | **Fail**, unchanged. It describes the old branch and is kept as history; E-11 is the current apple test | Fail |
+| E-09 Very dark photo | **Partial.** 3/3 `unclear`, answered by the model, 0.3–0.6 s | Pass |
+| E-10 Very blurry photo | **Partial.** 3/3 `unclear`, answered by the model, 0.1–0.2 s | Pass |
+| E-11 Apple photo | **Pass.** 3/3 apple, ripe; guide 3/3; 0.5–0.65 s | Partial |
+| E-12 Tomato photo | **Pass.** 3/3 tomato, ripe; guide 3/3; about 0.6 s; no timeouts | Partial |
+
+**New totals:** 6 pass (E-02, E-05, E-06, E-07, E-11, E-12), 4 partial (E-01, E-04, E-09, E-10), 2 fail (E-03, E-08). The original totals above (5 pass, 4 partial, 3 fail) are kept.
+
+**What changed:** the photo scenarios are now fast (0.1–1.2 s instead of 14–85 s) and have no timeouts. The fruit and stage come from the add-ons, and in every re-run the guide came from the tool call. **Why E-09 and E-10 dropped:** they were passed by the dark/blurry check before the model from PR #12, which is not on `main`. The model now answers both photos as `unclear` itself, which is the right answer but is no longer caught before the model, so they are Partial.
