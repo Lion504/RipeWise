@@ -46,18 +46,18 @@ This is the full ordered Product Backlog for RipeWise. Items are grouped by spri
 
 | ID | Item | Label | Owner | Status |
 |---|---|---|---|---|
-| SCRUM-16 | Return predictions with uncertainty information | Fruit image classification | AI | 🔲 To Do |
-| SCRUM-25 | Improve error handling and safe behavior | Evaluation, safety, and testing | TM | 🔲 To Do |
-| SCRUM-20 | Support text-only requests | Backend | TM | 🔲 To Do |
-| SCRUM-32 | Improve frontend functionality | Model integration and LLM | TL | 🔲 To Do |
-| SCRUM-37 | Demonstrate an improved mcp integration | Backend | TM | 🔲 To Do |
-| SCRUM-40 | Improved upload and analyze the fruit image | Backend | TL | 🔲 To Do |
-| SCRUM-42 | Sprint 2 update the github documentation, presentation, backlog | Course integration and documentation | TA | 🔲 To Do |
-| SCRUM-44 | Improve model accuracy | Model integration and LLM | AI | 🔲 To Do |
-| SCRUM-45 | Expand the application to evaluate more fruits | Model integration and LLM | TA | 🔲 To Do |
-| SCRUM-46 | Create the unit test for backend and frontend | Backend | TM | 🔲 To Do |
+| SCRUM-16 | Return predictions with uncertainty information | Fruit image classification | AI | ✅ Done |
+| SCRUM-25 | Improve error handling and safe behavior | Evaluation, safety, and testing | TM | ✅ Done |
+| SCRUM-20 | Support text-only requests | Backend | TM | ✅ Done |
+| SCRUM-32 | Improve frontend functionality | Model integration and LLM | TL | ✅ Done |
+| SCRUM-37 | Demonstrate an improved mcp integration | Backend | TM | ✅ Done |
+| SCRUM-40 | Improved upload and analyze the fruit image | Backend | TL | ✅ Done |
+| SCRUM-42 | Sprint 2 update the github documentation, presentation, backlog | Course integration and documentation | TA | ✅ Done |
+| SCRUM-44 | Improve model accuracy | Model integration and LLM | AI | ✅ Done |
+| SCRUM-45 | Expand the application to evaluate more fruits | Model integration and LLM | TA | ✅ Done |
+| SCRUM-46 | Create the unit test for backend and frontend | Backend | TM | ✅ Done |
 
-**Sprint 2 summary:** 10 items · all To Do
+**Sprint 2 summary:** 10 items · all Done
 
 ---
 
