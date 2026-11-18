@@ -432,8 +432,7 @@ guide attached; scan 5 was deleted before this could be checked.
 ## Round 9: small ripeness classifier, first run (17 November 2026)
 
 **Change under test.** A separate image classifier that picks only the ripeness
-stage, trained on BananaImageBD photos. Code in `experiments/classifier/`, not
-yet committed. It does not change the app.
+stage, trained on BananaImageBD photos. Code in `experiments/classifier/`. It does not change the app.
 
 **Data split.** One fixed split for all training work:
 
@@ -508,7 +507,7 @@ Confusion for MobileNetV3-Small (rows are dataset labels):
 
 **Change under test.** The round 9 classifier was weak when the background
 changed. Training now pastes the banana photo, shrunk, onto random backgrounds.
-Code in `experiments/classifier/`, not yet committed.
+Code in `experiments/classifier/`.
 
 **Harder test versions.** Fixed, seeded copies of the same photos (validation
 and test), saved outside the repository with a manifest:
@@ -571,7 +570,7 @@ thread (ONNX Runtime). The ONNX file gives the same answers on every version.
 **Idea.** A published edit raised the model's maths scores by changing only two
 tensors. Here the same idea is applied to banana ripeness: find the tensors that
 matter most for ripeness and retrain only those, so the model keeps exactly the
-same size and layout. Code in `experiments/qwen_tune/`, not yet committed.
+same size and layout. Code in `experiments/qwen_tune/`.
 
 **How**
 
@@ -618,7 +617,7 @@ same size and layout. Code in `experiments/qwen_tune/`, not yet committed.
 **Idea.** Ripeness is mostly how much of the peel is green, yellow or spotted. An
 earlier colour count failed because it measured the whole photo, table
 included. So this round first finds the banana, then measures only inside it.
-Code in `experiments/classifier/`, not yet committed.
+Code in `experiments/classifier/`.
 
 **How**
 
@@ -680,7 +679,7 @@ Code in `experiments/classifier/`, not yet committed.
 3. **Combination** of 1 and 2: equal average of their probabilities.
 
 All choices were made on validation; each candidate was tested once. Per-photo
-test predictions are saved. Code in `experiments/classifier/`, not yet committed.
+test predictions are saved. Code in `experiments/classifier/`.
 
 **Result, test**
 
@@ -713,8 +712,7 @@ test predictions are saved. Code in `experiments/classifier/`, not yet committed
 
 **What was checked.** The round 13 candidate (light correction, banana outline,
 colour measurements, logistic regression), without any further tuning. Code,
-a numpy reference version and a README are in `experiments/classifier/`, not
-yet committed.
+a numpy reference version and a README are in `experiments/classifier/`.
 
 **Five-fold cross-validation of the whole method** on training plus validation
 (710 photos, near-copies kept in the same fold, outline model and regression
@@ -845,7 +843,7 @@ bananas plus 2 non-bananas)
 
 **Data.** Single fruits cut out of two open datasets, split by source photo (and
 capture session), so crops of one photo never span training and test. Code in
-`experiments/produce/`, not yet committed.
+`experiments/produce/`.
 
 | Produce | Dataset | Stages | Train / val / test crops |
 | --- | --- | --- | --- |
@@ -893,7 +891,7 @@ shades-of-gray light correction, then colour measurements inside the outline
 fractions with boundaries fitted on training crops, centre against rim colour).
 Then a logistic regression or a depth-4 tree, and a combination with the round 17
 classifier (equal weight, chosen on validation). Code in
-`experiments/tomato_measure/`, not yet committed.
+`experiments/tomato_measure/`.
 
 Outline check: about 30 of 40 sample outlines good; about 10 cut or merged with a
 leaf or a neighbouring tomato.
