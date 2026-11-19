@@ -6,7 +6,7 @@ Tested on 2–3 November 2026 by Aroush.
 
 We tested our planned setup: a local Qwen model (`qwen3.5-0.8b`, Q4_K_M with its vision file) running in llama.cpp (build b12078, CPU) on a Windows laptop. The code connects to it with LangChain `ChatOpenAI` using the `MODEL_BASE_URL`, `MODEL_NAME` and `MODEL_API_KEY` settings. The model can use two tools from our SQLite database: `get_produce_guide` and `get_scan_history`. The database has the banana guide (versions 1 and 2) and 10 sample scans. The sample scans are fake demo records and are marked as mock.
 
-The text questions were run with `backend/app/model.py`. The photo tests were run on the FastAPI backend with `MODEL_MODE=model`, and the photos were sent with `curl`. The traces for the text questions are in `evaluation/traces/`.
+The text questions were run with `backend/app/model.py`. The photo tests were run on the FastAPI backend with `MODEL_MODE=model`, and the photos were sent with `curl`. The traces for the text questions are kept on the `documentation` branch.
 
 ## Test scenarios (local model)
 
