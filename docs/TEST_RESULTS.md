@@ -21,7 +21,7 @@ No physical banana was available. The current phone camera preview and captured 
 
 ## Teammate model evaluation — 2–3 November 2026
 
-The separate assistant and photo evaluation used local Qwen3.5-0.8B Q4_K_M with its matching vision component on a Windows CPU laptop. See [Sprint 1 evaluation](SPRINT_1_EVALUATION.md) and the original records in [data/evaluation.csv](../data/evaluation.csv). Seven scenarios were reported as three passes, two partial results and two failures. Of 20 original BananaImageBD photos, three responses were valid and two had the correct ripeness; ten responses were invalid and seven hit the 75-second model deadline. This small smoke set does not establish reliable accuracy per label. The text assistant is a separate CLI; photo evaluation calls the backend inference service.
+The separate assistant and photo evaluation used local Qwen3.5-0.8B Q4_K_M with its matching vision component on a Windows CPU laptop. See the original records in [data/evaluation.csv](../data/evaluation.csv). Seven scenarios were reported as three passes, two partial results and two failures. Of 20 original BananaImageBD photos, three responses were valid and two had the correct ripeness; ten responses were invalid and seven hit the 75-second model deadline. This small smoke set does not establish reliable accuracy per label. The text assistant is a separate CLI; photo evaluation calls the backend inference service.
 
 That branch's earlier automated backend suite reported 114 passing tests. The later phone integration source, including final-turn regressions, reported 117 as recorded above. These historical results do not establish acceptance of a new combined build or Windows native Android tooling.
 

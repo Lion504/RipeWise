@@ -13,8 +13,8 @@ A banana-first Android school project helping buyers compare visible ripeness an
 
 ## Project documents
 
-- [Project plan and architecture](docs/PLAN.md)
 - [Developer notes and repository map](DEV.md)
+- [Model training summary](docs/MODEL_TRAINING.md)
 - [Backend architecture and implementation](docs/BACKEND.md)
 - [API contract](docs/API.md)
 - [Database design](docs/DATABASE.md)
