@@ -1,24 +1,16 @@
 # Qwen3.5-0.8B ripeness tuning experiments
 
-Scripts for tuning Qwen3.5-0.8B on fruit ripeness. There are two families.
+Scripts for the final training method (round 29): two-pass add-ons. Pass 1 names the fruit; pass 2 reads the ripeness stage with a small LoRA adapter per fruit. The chosen add-ons are in `models/ripeness-addons/`.
 
-## Tensor retraining (rounds 11-28)
+- `v6_common.py`, `lora_common_v6.py`: prompts, answer schemas and the LoRA target layers
+- `common.py`, `produce_common.py`, `paths.py`: shared prompt, stage lists, image preparation and paths
+- `data_v5.py`: background-photo helpers used by the manifest builders
+- `build_manifests.py`, `build_val_v6.py`: image lists for the test and validation sets
+- `train_lora_v6.py`, `lora_convert_v6.py`: train an adapter and convert it to GGUF
+- `select_v6.sh`, `score_stage_v6.py`, `pass1_v6.py`: score every epoch and pick one
+- `final_v6.py`, `stepA_v6.py`: end-to-end test and adapter-switching check
 
-Retrain a few chosen tensors of the model and score them on the banana, apple and tomato splits.
-
-- `common.py`: shared prompt, data loading and scoring
-- `data_v2.py` to `data_v5.py`, `train_v2.py` to `train_v5.py`, `train_tensors.py`: data mixes and training loops
-- `saliency.py`, `probe.py`, `apple_conf.py`, `eval_ckpt.py`: analysis and evaluation of checkpoints
-- `produce_common.py`, `produce_score.py`: prompt, schema and scoring for the multi-fruit experiments
-- `merge_export.py`: merge trained tensors into a model folder
-- `build_manifests.py`: image manifests for the scorers
-- `run_segments.sh`, `run_segments_v3.sh`, `run_segments_v4.sh`, `run_segments_v5.sh`: run training in 27-minute segments until it reports `TRAIN DONE`
-
-## Two-pass add-ons (round 29)
-
-Pass 1 names the fruit; pass 2 reads the ripeness stage with a small LoRA adapter per fruit. All files ending in `_v6` belong here, plus `v6_common.py`.
-
-The chosen add-ons are in `models/ripeness-addons/`.
+The apple and tomato training crops come from the scripts in `../produce/` (`prep_apple_mendeley.py`, `prep_apple_hard.py`, `prep_tomato_openfield.py`, `prep_tomato_tight.py`). Banana photos are read straight from BananaImageBD through `splits.csv`. `splits.csv`, the `manifests/r3_*.json` lists, the banana hard-case sets and `manifests_v6/app_scan_format.json` are inputs kept in the training folder, not made by scripts here.
 
 ## Environment variables
 
@@ -32,7 +24,7 @@ All paths are resolved in `paths.py`.
 | `RIPEWISE_B1_DIR` | deployed B1 model folder (holds `mmproj-BF16.gguf`) | `<repo>/models/qwen3.5-0.8b-ripeness-b1` |
 | `RIPEWISE_LLAMA_CPP` | llama.cpp checkout with `convert_lora_to_gguf.py` | `<training>/qwen-tune/llama.cpp` |
 | `HF_HOME` | Hugging Face cache | `<training>/hf-cache` |
-| `PY` | python used by the shell scripts | `python3` in `select_v6.sh`, `.venv/bin/python` in `run_segments*.sh` |
+| `PY` | python used by `select_v6.sh` | `python3` |
 | `GPU_HOST` | ssh host of the GPU machine, used by `select_v6.sh` | `gpu4090` |
 
 The shell scripts require `RIPEWISE_TRAINING_DIR`; `select_v6.sh` also requires `RIPEWISE_B1_DIR`.
@@ -42,7 +34,7 @@ Install the Python packages with `pip install -r requirements.txt`. Training use
 
 Run the scripts from this folder, with the variables above set.
 
-1. `build_val_v6.py` builds the pass-1 validation manifest.
+1. Prepare the apple and tomato crops with the `../produce/prep_*.py` scripts, then run `build_manifests.py` (test sets) and `build_val_v6.py` (pass-1 validation set).
 2. `train_lora_v6.py <fruit|pass1>` trains an adapter (`fruit` is `banana`, `apple` or `tomato`). It writes one adapter per epoch. Settings such as `EPOCHS`, `LR` and `RANK` are read from the environment (see the docstring).
 3. `lora_convert_v6.py ADAPTER_DIR OUT.gguf` converts an adapter to a GGUF LoRA for llama.cpp.
 4. `select_v6.sh <fruit|pass1> <port>` fetches the epoch adapters, converts them, serves them with llama-server and scores every epoch on the validation split (`score_stage_v6.py`, `pass1_v6.py`).

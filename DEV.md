@@ -49,6 +49,7 @@ RipeWise/
 │   ├── DATABASE.md
 │   ├── ASSESSMENT_LABELS.md
 │   ├── DATASETS.md
+│   ├── MODEL_TRAINING.md
 │   └── TEST_RESULTS.md
 ├── README.md
 ├── DEV.md
@@ -68,7 +69,7 @@ Bun manages `mobile/package.json`; uv manages the separate Python projects in `b
 | Project     | Included dependencies                                                                                                                                               |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Backend     | FastAPI, Uvicorn, HTTPX, Pillow, pydantic-settings, python-multipart, LangChain, langchain-openai; pytest and Ruff in the dev group                                 |
-| Experiments | PyTorch, Transformers, Accelerate, Pillow, HTTPX, scikit-learn, ipykernel; PEFT in the optional `training` extra                                                    |
+| Experiments | PyTorch, Transformers, Accelerate, Pillow, HTTPX, ipykernel; PEFT in the optional `training` extra                                                                  |
 | Mobile      | Expo, Expo Camera, React Native, React Navigation, safe areas, SVG and local settings/preview storage; React Native Web for browser review; TypeScript and Prettier |
 
 SQLite is built into Python. llama.cpp is a separate executable; the backend already includes an MCP guide interface. Experiments/training and native phone inference are separate from ordinary backend/mobile setup.
