@@ -3,8 +3,7 @@
 Four small add-ons (low-rank adapters, GGUF, about 13 MB each) for the
 Qwen3.5-0.8B model. Together they grade the ripeness of bananas, apples and
 tomatoes in two passes: the first add-on names the fruit, the second gives that
-fruit's stage. They are the chosen models of round 29 in
-[`docs/MODEL_WORK_LOG.md`](../../docs/MODEL_WORK_LOG.md).
+fruit's stage. They are the chosen models of training round 29.
 
 The app uses them: `just model-server` serves the base model with all four add-ons, and the backend runs with `MODEL_MODE=model`.
 

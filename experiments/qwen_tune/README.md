@@ -2,7 +2,7 @@
 
 Scripts for tuning Qwen3.5-0.8B on fruit ripeness. There are two families.
 
-## Tensor retraining (rounds 11-28 in docs/MODEL_WORK_LOG.md)
+## Tensor retraining (rounds 11-28)
 
 Retrain a few chosen tensors of the model and score them on the banana, apple and tomato splits.
 

@@ -1,6 +1,6 @@
 # RipeWise developer notes
 
-Repository layout and development conventions. See [README](README.md) for project instructions and [PLAN](docs/PLAN.md) for architecture and workflow.
+Repository layout and development conventions. See [README](README.md) for project instructions.
 
 ## Repository map
 
@@ -45,7 +45,6 @@ RipeWise/
 │   └── README.md         Evaluation plan
 ├── models/               local model weights
 ├── docs/
-│   ├── PLAN.md
 │   ├── API.md
 │   ├── DATABASE.md
 │   ├── ASSESSMENT_LABELS.md
@@ -115,7 +114,7 @@ Check GPU/PyTorch compatibility in Colab before installing the experiment enviro
 ## Team contribution workflow
 
 1. Start a focused branch from current `main`, using a descriptive name such as `feature/banana-upload` or `fix/image-validation`.
-2. Follow [PLAN](docs/PLAN.md), the [API contract](docs/API.md), [database design](docs/DATABASE.md) and [assessment labels](docs/ASSESSMENT_LABELS.md). Update the relevant document in the same change if a shared interface changes.
+2. Follow the [API contract](docs/API.md), [database design](docs/DATABASE.md) and [assessment labels](docs/ASSESSMENT_LABELS.md). Update the relevant document in the same change if a shared interface changes.
 3. Run local checks below and any tests relevant to the change. Record actual evaluation evidence in [TEST_RESULTS](docs/TEST_RESULTS.md).
 4. Open a pull request explaining the change, validation and remaining limitations. Review the diff for secrets, datasets, model weights and generated outputs.
 5. Merge after team review and a passing **Formatting and dependencies** check. GitHub enforces this only when configured as a required branch check.

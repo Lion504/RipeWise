@@ -17,7 +17,7 @@ The ripeness add-ons (round 29) were trained on BananaImageBD v2 (banana), the M
 
 ## Evaluation method
 
-Use the human-reviewed definitions and source mappings in [ASSESSMENT_LABELS](ASSESSMENT_LABELS.md). Product limitations are defined in [PLAN](PLAN.md#product-and-first-useful-result).
+Use the human-reviewed definitions and source mappings in [ASSESSMENT_LABELS](ASSESSMENT_LABELS.md).
 
 Split by physical fruit/bunch, capture session and source before augmentation. Keep related photos in one split and reserve an untouched final test set.
 
