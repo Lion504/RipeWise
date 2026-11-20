@@ -475,7 +475,8 @@ const PHASE_NOTES = [
 ];
 
 /** Height reserved for the process note or the typed result lines. */
-const LINES_HEIGHT = 66;
+// Three single lines of the 20 px secondary text style, no gaps.
+const LINES_HEIGHT = 60;
 
 /** Height of the whole status panel (without the footer Cancel). */
 // The compact stage scale row is 16 high (its label's line height).
@@ -516,10 +517,16 @@ function TypedLines({ lines }: { lines: string[] }) {
         i < line ? text : i === line ? text.slice(0, chars) : "",
       );
   return (
-    <View style={{ minHeight: LINES_HEIGHT, gap: 2 }}>
+    <View
+      style={{ minHeight: LINES_HEIGHT }}
+      accessible
+      accessibilityLabel={lines.join(" ")}
+    >
       {shown.map((text, i) => (
         <Text
           key={i}
+          numberOfLines={1}
+          ellipsizeMode="tail"
           style={[
             s.secondary,
             { color: i === lines.length - 1 ? c.ink : c.muted },
@@ -602,7 +609,7 @@ export function AnalysingPanel({
         <TypedLines lines={result.lines} />
       ) : (
         <View style={{ minHeight: LINES_HEIGHT }}>
-          <Text style={[s.secondary, { color: c.muted }]}>
+          <Text numberOfLines={1} style={[s.secondary, { color: c.muted }]}>
             {modeLabel === "Sample mode"
               ? "Preparing a sample result"
               : PHASE_NOTES[locked ? PHASES.length - 1 : phase]}

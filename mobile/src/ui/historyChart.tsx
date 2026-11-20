@@ -112,8 +112,12 @@ export function HistoryChart({
               : "Last 7 days · tap a day"}
           </Text>
           <Text style={[type(700, 26, 32), { letterSpacing: -0.4 }]}>
-            {chosen ? chosen.total : week.total}{" "}
-            {(chosen ? chosen.total : week.total) === 1 ? "scan" : "scans"}
+            {chosen ? chosen.total : week.total}
+            <Text style={type(400, 14, 20, c.muted)}>
+              {chosen
+                ? ` ${chosen.total === 1 ? "scan" : "scans"}`
+                : ` ${week.total === 1 ? "scan" : "scans"} in 7 days`}
+            </Text>
           </Text>
         </View>
         {chosen ? (

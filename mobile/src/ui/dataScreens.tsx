@@ -995,7 +995,7 @@ export function HistoryScreen({
             : canLoadMore && (
                 <GlassSurface
                   tone="secondary"
-                  label={`Load more, ${shown.length} of ${dayScans ? dayScans.length : total}`}
+                  label={`Load more. Showing ${shown.length} of ${dayScans ? dayScans.length : total}`}
                   minHeight={56}
                   radius={28}
                   busy={loadingMore}
@@ -1012,7 +1012,8 @@ export function HistoryScreen({
                 >
                   <Text style={type(700, 16, 24)}>Load more</Text>
                   <Text style={type(400, 14, 20, c.muted)}>
-                    {shown.length} of {dayScans ? dayScans.length : total}
+                    Showing {shown.length} of{" "}
+                    {dayScans ? dayScans.length : total}
                   </Text>
                 </GlassSurface>
               )}
