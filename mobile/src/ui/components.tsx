@@ -1,8 +1,16 @@
-import React, { type ReactNode, useCallback, useEffect, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ActivityIndicator,
-  AccessibilityInfo,
   Alert,
+  Animated,
   KeyboardAvoidingView,
   Linking,
   Platform,
@@ -20,8 +28,13 @@ import {
 } from "react-native-safe-area-context";
 import { useFocusEffect } from "@react-navigation/native";
 import { AppError } from "../services";
-import { colors, styles } from "./theme";
+import { radii, shadowStyle, useReducedMotion, useTheme } from "./theme";
 import { Icon, type IconName } from "./icons";
+import { GlassButton, GlassIconButton } from "./glass";
+import { RipeWiseLogo } from "./logo";
+import { Backdrop } from "./backdrop";
+
+export { useReducedMotion } from "./theme";
 
 export type DisplayError = {
   code: string;
@@ -29,25 +42,10 @@ export type DisplayError = {
   retryable: boolean;
 };
 
-export function useReducedMotion() {
-  const [reduced, setReduced] = useState(true);
-  useEffect(() => {
-    let active = true;
-    void AccessibilityInfo.isReduceMotionEnabled()
-      .then((value) => {
-        if (active) setReduced(value);
-      })
-      .catch(() => {});
-    const subscription = AccessibilityInfo.addEventListener(
-      "reduceMotionChanged",
-      setReduced,
-    );
-    return () => {
-      active = false;
-      subscription.remove();
-    };
-  }, []);
-  return reduced;
+/** Bottom space the floating tab bar takes up; provided by the tab navigator. */
+export const TabSpaceContext = createContext(0);
+export function useTabBarSpace() {
+  return useContext(TabSpaceContext);
 }
 
 export function displayError(error: unknown): DisplayError {
@@ -91,77 +89,179 @@ export function Screen({
   scroll = true,
   contentStyle,
   avoidKeyboard = false,
+  fill = false,
+  footer,
 }: {
   children: ReactNode;
   header: ReactNode;
   scroll?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
+  /** Children fill the area between header and tab bar (scrolls if too tall). */
+  fill?: boolean;
+  /** Pinned above the tab bar (or the bottom edge), e.g. a selection bar. */
+  footer?: ReactNode;
   avoidKeyboard?: boolean;
 }) {
   const insets = useSafeAreaInsets();
+  const tabSpace = useTabBarSpace();
+  const { colors: c } = useTheme();
+  const reduced = useReducedMotion();
+  const enter = useRef(new Animated.Value(reduced ? 1 : 0)).current;
+  // The screen fades in and rises 12 px once; the navigator itself does not
+  // animate, so two screens are never drawn on top of each other.
+  useEffect(() => {
+    if (reduced) {
+      enter.setValue(1);
+      return;
+    }
+    const animation = Animated.timing(enter, {
+      toValue: 1,
+      duration: 300,
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [enter, reduced]);
+  // Inside the tabs, tabSpace already includes the bottom inset.
+  const [footerHeight, setFooterHeight] = useState(0);
+  // The footer sits 12 px above the tab bar; the content scrolls clear of it.
+  const footerBottom = (tabSpace > 0 ? tabSpace : insets.bottom) + 12;
+  const bottomSpace = footer
+    ? footerBottom + footerHeight + 12
+    : tabSpace > 0
+      ? tabSpace + 20
+      : Math.max(24, insets.bottom + 16);
   const content = (
-    <SafeAreaView edges={["top", "left", "right"]} style={local.safe}>
-      <View style={local.headerWidth}>{header}</View>
-      {scroll ? (
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[
-            local.scroll,
-            { paddingBottom: Math.max(24, insets.bottom + 16) },
-          ]}
+    <Animated.View
+      style={[
+        local.safe,
+        {
+          opacity: enter,
+          transform: [
+            {
+              translateY: enter.interpolate({
+                inputRange: [0, 1],
+                outputRange: [12, 0],
+              }),
+            },
+          ],
+        },
+      ]}
+    >
+      <SafeAreaView edges={["top", "left", "right"]} style={local.safe}>
+        <View style={local.headerWidth}>{header}</View>
+        {scroll ? (
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={[
+              local.scroll,
+              {
+                paddingBottom: bottomSpace,
+              },
+            ]}
+          >
+            <View
+              style={[local.content, fill && { flexGrow: 1 }, contentStyle]}
+            >
+              {children}
+            </View>
+          </ScrollView>
+        ) : (
+          <View
+            style={[
+              local.content,
+              { flex: 1, paddingBottom: bottomSpace },
+              contentStyle,
+            ]}
+          >
+            {children}
+          </View>
+        )}
+      </SafeAreaView>
+      {footer && (
+        <View
+          onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
+          style={{
+            position: "absolute",
+            left: 24,
+            right: 24,
+            bottom: footerBottom,
+          }}
         >
-          <View style={[local.content, contentStyle]}>{children}</View>
-        </ScrollView>
-      ) : (
-        <View style={[local.content, { flex: 1 }, contentStyle]}>
-          {children}
+          {footer}
         </View>
       )}
-    </SafeAreaView>
+    </Animated.View>
   );
-  return avoidKeyboard && Platform.OS === "android" ? (
-    <KeyboardAvoidingView behavior="height" style={local.safe}>
-      {content}
-    </KeyboardAvoidingView>
-  ) : (
-    content
+  // Each screen carries its own opaque backdrop, so the previous screen and the
+  // tab bar never show through during a push, pop or tab change.
+  return (
+    <View style={[local.safe, { backgroundColor: c.canvas }]}>
+      <Backdrop />
+      {avoidKeyboard && Platform.OS === "android" ? (
+        <KeyboardAvoidingView behavior="height" style={local.safe}>
+          {content}
+        </KeyboardAvoidingView>
+      ) : (
+        content
+      )}
+    </View>
   );
 }
 
+/**
+ * Screen header. The top-level header shows the RipeWise logo; screens with a
+ * back action show the arrow. There is no help button in headers.
+ */
 export function Header({
   title,
   back,
-  help,
   settings,
   more,
 }: {
   title: string;
   back?: () => void;
-  help?: () => void;
   settings?: () => void;
   more?: () => void;
 }) {
+  const { styles: s } = useTheme();
   return (
     <View style={local.header}>
       {back ? (
-        <IconButton icon="back" label="Go back" onPress={back} filled />
+        <IconButton
+          icon="back"
+          label="Go back"
+          onPress={back}
+          size={40}
+          iconSize={21}
+        />
       ) : (
         <View style={local.brand}>
-          <Icon name="leaf" color={colors.ink} size={22} />
+          <RipeWiseLogo size={32} />
         </View>
       )}
-      <Text style={[styles.heading, { flex: 1, fontSize: 20 }]}>{title}</Text>
+      <Text
+        accessibilityRole="header"
+        style={[s.heading, { flex: 1, fontSize: 20 }]}
+      >
+        {title}
+      </Text>
       {settings && (
-        <IconButton icon="settings" label="Settings" onPress={settings} />
+        <IconButton
+          icon="settings"
+          label="Settings"
+          onPress={settings}
+          size={40}
+          iconSize={20}
+        />
       )}
       {more && (
-        <IconButton icon="more" label="Assessment actions" onPress={more} />
-      )}
-      {help && (
         <IconButton
-          icon="help"
-          label="Help and frequently asked questions"
-          onPress={help}
+          icon="more"
+          label="Assessment actions"
+          onPress={more}
+          size={40}
+          iconSize={22}
         />
       )}
     </View>
@@ -172,31 +272,28 @@ export function IconButton({
   icon,
   label,
   onPress,
-  filled = false,
   disabled = false,
+  size,
+  iconSize,
 }: {
   icon: IconName;
   label: string;
   onPress: () => void;
+  /** Kept for existing callers; the glass style replaces the filled look. */
   filled?: boolean;
   disabled?: boolean;
+  size?: number;
+  iconSize?: number;
 }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
+    <GlassIconButton
+      icon={icon}
+      label={label}
       onPress={onPress}
-      style={({ pressed }) => [
-        local.iconButton,
-        filled && { backgroundColor: colors.soft },
-        pressed && local.pressed,
-        disabled && local.disabled,
-      ]}
-    >
-      <Icon name={icon} />
-    </Pressable>
+      disabled={disabled}
+      size={size}
+      iconSize={iconSize}
+    />
   );
 }
 
@@ -218,34 +315,15 @@ export function Button({
   icon?: IconName;
 }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: disabled || busy, busy }}
-      disabled={disabled || busy}
+    <GlassButton
+      variant={destructive ? "danger" : secondary ? "secondary" : "primary"}
       onPress={onPress}
-      style={({ pressed }) => [
-        local.button,
-        secondary && local.secondaryButton,
-        destructive && {
-          backgroundColor: colors.errorSurface,
-          borderColor: colors.error,
-        },
-        pressed && local.pressed,
-        (disabled || busy) && local.disabled,
-      ]}
+      busy={busy}
+      disabled={disabled}
+      icon={icon}
     >
-      {busy && <ActivityIndicator color={colors.ink} />}
-      {icon && <Icon name={icon} />}
-      <Text
-        style={[
-          styles.body,
-          { fontWeight: "700", textAlign: "center", flexShrink: 1 },
-          destructive && { color: colors.error },
-        ]}
-      >
-        {children}
-      </Text>
-    </Pressable>
+      {children}
+    </GlassButton>
   );
 }
 
@@ -256,11 +334,12 @@ export function Badge({
   children: string;
   warning?: boolean;
 }) {
+  const { colors: c, styles: s } = useTheme();
   return (
-    <View style={[local.badge, warning && { backgroundColor: colors.warning }]}>
-      <Text style={[styles.label, { letterSpacing: 0, color: colors.ink }]}>
-        {children}
-      </Text>
+    <View
+      style={[local.badge, { backgroundColor: warning ? c.warning : c.soft }]}
+    >
+      <Text style={[s.caption, { color: c.ink }]}>{children}</Text>
     </View>
   );
 }
@@ -274,8 +353,22 @@ export function Card({
   soft?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { colors: c } = useTheme();
   return (
-    <View style={[local.card, soft && { backgroundColor: colors.soft }, style]}>
+    <View
+      style={[
+        {
+          backgroundColor: soft ? c.soft : c.card,
+          borderWidth: 1,
+          borderColor: c.line,
+          borderRadius: radii.card,
+          padding: 20,
+          gap: 12,
+        },
+        shadowStyle(c.shadows.card),
+        style,
+      ]}
+    >
       {children}
     </View>
   );
@@ -292,20 +385,29 @@ export function RowAction({
   icon: IconName;
   onPress: () => void;
 }) {
+  const { colors: c, styles: s } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={subtitle ? `${title}. ${subtitle}` : title}
       onPress={onPress}
-      style={({ pressed }) => [local.row, pressed && local.pressed]}
+      style={({ pressed }) => [
+        local.row,
+        {
+          backgroundColor: pressed ? c.cardPressed : c.card,
+          borderColor: c.line,
+        },
+        shadowStyle(c.shadows.card),
+      ]}
     >
-      <View style={local.iconBadge}>
-        <Icon name={icon} />
+      <View style={[local.iconBadge, { backgroundColor: c.soft }]}>
+        <Icon name={icon} color={c.accent} />
       </View>
       <View style={{ flex: 1, gap: 4 }}>
-        <Text style={[styles.body, { fontWeight: "700" }]}>{title}</Text>
-        {subtitle && <Text style={styles.secondary}>{subtitle}</Text>}
+        <Text style={[s.button]}>{title}</Text>
+        {subtitle && <Text style={s.secondary}>{subtitle}</Text>}
       </View>
-      <Icon name="chevron" size={20} />
+      <Icon name="chevron" size={20} color={c.muted} />
     </Pressable>
   );
 }
@@ -319,12 +421,10 @@ export function ErrorPanel({
   retry?: () => void;
   connection?: () => void;
 }) {
+  const { colors: c, styles: s } = useTheme();
   return (
-    <Card style={{ backgroundColor: colors.errorSurface, gap: 12 }}>
-      <Text
-        accessibilityRole="alert"
-        style={[styles.body, { color: colors.error }]}
-      >
+    <Card style={{ backgroundColor: c.errorSurface, gap: 12 }}>
+      <Text accessibilityRole="alert" style={[s.body, { color: c.error }]}>
         {error.message}
       </Text>
       {error.retryable && retry && (
@@ -342,10 +442,11 @@ export function ErrorPanel({
 }
 
 export function Loading({ label = "Loading…" }: { label?: string }) {
+  const { colors: c, styles: s } = useTheme();
   return (
     <View style={local.loading} accessibilityLiveRegion="polite">
-      <ActivityIndicator color={colors.accent} />
-      <Text style={styles.body}>{label}</Text>
+      <ActivityIndicator color={c.accent} />
+      <Text style={s.body}>{label}</Text>
     </View>
   );
 }
@@ -363,11 +464,12 @@ export function EmptyState({
   label: string;
   icon?: IconName;
 }) {
+  const { styles: s } = useTheme();
   return (
     <Card soft style={{ padding: 24, gap: 16 }}>
       <Icon name={icon} size={36} />
-      <Text style={styles.heading}>{title}</Text>
-      <Text style={styles.body}>{children}</Text>
+      <Text style={s.heading}>{title}</Text>
+      <Text style={s.body}>{children}</Text>
       <Button onPress={action}>{label}</Button>
     </Card>
   );
@@ -385,16 +487,15 @@ export async function openSource(url: string) {
 }
 
 export function SourceLink({ title, url }: { title: string; url: string }) {
+  const { colors: c, styles: s } = useTheme();
   return (
     <Pressable
       accessibilityRole="link"
       onPress={() => void openSource(url)}
       style={({ pressed }) => [local.source, pressed && local.pressed]}
     >
-      <Text style={[styles.secondary, { color: colors.accent, flex: 1 }]}>
-        {title}
-      </Text>
-      <Icon name="link" size={20} />
+      <Text style={[s.secondary, { color: c.accent, flex: 1 }]}>{title}</Text>
+      <Icon name="link" size={20} color={c.accent} />
     </Pressable>
   );
 }
@@ -411,22 +512,19 @@ export function readableDate(value: string | null) {
 }
 
 const local = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.canvas },
+  safe: { flex: 1 },
   headerWidth: { width: "100%", maxWidth: 720, alignSelf: "center" },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    gap: 12,
     minHeight: 64,
   },
   brand: {
-    backgroundColor: colors.leaf,
-    borderRadius: 12,
-    marginHorizontal: 8,
-    width: 34,
-    height: 34,
+    width: 32,
+    height: 32,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -438,44 +536,11 @@ const local = StyleSheet.create({
     padding: 24,
     gap: 20,
   },
-  iconButton: {
-    width: 48,
-    minHeight: 48,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  button: {
-    minHeight: 52,
-    backgroundColor: colors.leaf,
-    borderRadius: 26,
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    justifyContent: "center",
-    alignItems: "center",
-    flexDirection: "row",
-    gap: 10,
-    borderWidth: 1,
-    borderColor: colors.leaf,
-  },
-  secondaryButton: {
-    backgroundColor: colors.white,
-    borderColor: colors.border,
-  },
   badge: {
     alignSelf: "flex-start",
-    backgroundColor: colors.soft,
     borderRadius: 16,
     paddingVertical: 6,
     paddingHorizontal: 12,
-  },
-  card: {
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 24,
-    padding: 20,
-    gap: 12,
   },
   row: {
     minHeight: 64,
@@ -483,21 +548,17 @@ const local = StyleSheet.create({
     alignItems: "center",
     gap: 16,
     padding: 16,
-    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 24,
+    borderRadius: radii.card,
   },
   iconBadge: {
     width: 40,
     height: 40,
-    borderRadius: 14,
-    backgroundColor: colors.soft,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
   pressed: { opacity: 0.65 },
-  disabled: { opacity: 0.5 },
   loading: { paddingVertical: 32, gap: 12, alignItems: "center" },
   source: {
     minHeight: 52,

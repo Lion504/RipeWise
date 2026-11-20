@@ -4,7 +4,7 @@
     "slug": "ripewise",
     "version": "0.1.0",
     "scheme": "ripewise",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "backgroundColor": "#F7FAF5",
     "android": {
       "package": "fi.ripewise.mobile",
@@ -26,7 +26,8 @@
           "recordAudioAndroid": false
         }
       ],
-      "./plugins/withLocalApi.js"
+      "./plugins/withLocalApi.js",
+      "expo-font"
     ],
     "web": {
       "bundler": "metro"

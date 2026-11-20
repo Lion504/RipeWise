@@ -1,5 +1,15 @@
 export type AppMode = "preview" | "api";
-export type Settings = { mode: AppMode; backendUrl: string };
+export type Appearance = "light" | "dark" | "system";
+export type KeepHistory = "50" | "200" | "all";
+export type Settings = {
+  mode: AppMode;
+  backendUrl: string;
+  appearance: Appearance;
+  /** Keep a copy of each new scan photo on this phone. */
+  savePhotos: boolean;
+  /** How many of the newest scans to keep. */
+  keepHistory: KeepHistory;
+};
 export type Ripeness = "unripe" | "turning" | "ripe" | "overripe";
 export type Condition =
   "no_obvious_defects" | "minor_defects" | "major_defects" | "possible_decay";

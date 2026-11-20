@@ -472,7 +472,36 @@ export function defaultSettings(address?: string): Settings {
       backendUrl = normalizeBackendUrl(address);
     } catch {}
   }
-  return { mode: "preview", backendUrl };
+  return {
+    mode: "preview",
+    backendUrl,
+    appearance: "light",
+    savePhotos: true,
+    keepHistory: "all",
+  };
+}
+const KEEP_HISTORY = ["50", "200", "all"] as const;
+// Settings saved before these two existed have no fields: keep photos and everything.
+function keepHistoryOrDefault(value: unknown): Settings["keepHistory"] {
+  return typeof value === "string" &&
+    (KEEP_HISTORY as readonly string[]).includes(value)
+    ? (value as Settings["keepHistory"])
+    : "all";
+}
+function savePhotosOrDefault(value: unknown): boolean {
+  return typeof value === "boolean" ? value : true;
+}
+/** Number of newest scans to keep, or null for no limit. */
+export function historyLimit(keep: Settings["keepHistory"]): number | null {
+  return keep === "all" ? null : Number(keep);
+}
+const APPEARANCES = ["light", "dark", "system"] as const;
+// Settings saved before the appearance setting existed have no field: use light.
+function appearanceOrDefault(value: unknown): Settings["appearance"] {
+  return typeof value === "string" &&
+    (APPEARANCES as readonly string[]).includes(value)
+    ? (value as Settings["appearance"])
+    : "light";
 }
 export async function readSettings(
   storage: StorageAdapter,
@@ -485,6 +514,9 @@ export async function readSettings(
     return {
       mode: member(data.mode, ["preview", "api"]),
       backendUrl: normalizeBackendUrl(text(data.backendUrl)),
+      appearance: appearanceOrDefault(data.appearance),
+      savePhotos: savePhotosOrDefault(data.savePhotos),
+      keepHistory: keepHistoryOrDefault(data.keepHistory),
     };
   } catch {
     return defaults;
@@ -497,6 +529,9 @@ export async function saveSettings(
   const clean = {
     mode: member(settings.mode, ["preview", "api"]),
     backendUrl: normalizeBackendUrl(settings.backendUrl),
+    appearance: appearanceOrDefault(settings.appearance),
+    savePhotos: savePhotosOrDefault(settings.savePhotos),
+    keepHistory: keepHistoryOrDefault(settings.keepHistory),
   };
   await storage.setItem(SETTINGS_KEY, JSON.stringify(clean));
 }
@@ -714,4 +749,50 @@ export function createPreviewService(
         storage.setItem(PREVIEW_HISTORY_KEY, JSON.stringify(sampleScans)),
       ),
   };
+}
+
+/**
+ * Deletes every saved scan through the active service, one page at a time.
+ * Photos are removed with `removePhoto`. Stops at the first failure and throws
+ * it, so the caller can report that some scans may remain.
+ */
+export async function deleteAllScans(
+  service: RipeWiseService,
+  removePhoto: (id: string) => Promise<void>,
+  signal?: AbortSignal,
+): Promise<number> {
+  let deleted = 0;
+  for (;;) {
+    const page = await service.getHistory(50, 0, signal);
+    if (page.items.length === 0) return deleted;
+    for (const scan of page.items) {
+      await service.deleteScan(scan.id, signal);
+      deleted += 1;
+      void removePhoto(scan.id).catch(() => undefined);
+    }
+  }
+}
+
+/**
+ * Deletes scans beyond the newest `limit`, through the active service. History
+ * lists newest first, so everything from offset `limit` on is older. Photos are
+ * removed with `removePhoto`. Stops at the first failure and throws it.
+ */
+export async function pruneHistory(
+  service: RipeWiseService,
+  limit: number | null,
+  removePhoto: (id: string) => Promise<void>,
+  signal?: AbortSignal,
+): Promise<number> {
+  if (limit === null) return 0;
+  let deleted = 0;
+  for (;;) {
+    const page = await service.getHistory(50, limit, signal);
+    if (page.items.length === 0) return deleted;
+    for (const scan of page.items) {
+      await service.deleteScan(scan.id, signal);
+      deleted += 1;
+      void removePhoto(scan.id).catch(() => undefined);
+    }
+  }
 }
