@@ -53,6 +53,7 @@ import {
 import { stageName } from "./stageScale";
 import { GroupedCard, ListRow } from "./lists";
 import { squareCropRect } from "./squareCrop";
+import { handoffDelay } from "./typing";
 import { showHelp, showSettings, type ScanRoutes } from "./routes";
 import { radii, useReducedMotion, useTheme } from "./theme";
 
@@ -980,6 +981,7 @@ export function ReviewScreen({
   } | null>(null);
   const controller = useRef<AbortController | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const typed = useRef(false);
   const clearTimer = () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
@@ -1047,18 +1049,23 @@ export function ReviewScreen({
         scan,
         mode === "preview" || !!route.params.sample,
       );
+      typed.current = false;
       setLocked({ ripeness: scan.ripeness, produce: scan.produce });
       setResultLines({ lines });
-      const typing = lines.join("").length * 24 + lines.length * 260;
+      const open = () =>
+        navigation.replace("Result", {
+          scan,
+          photo: route.params.photo,
+          sample: route.params.sample,
+        });
+      // Open at the planned time once typing is done; if typing is late, wait
+      // at most 300 ms more (the lines are then shown in full).
       timer.current = setTimeout(
         () => {
-          navigation.replace("Result", {
-            scan,
-            photo: route.params.photo,
-            sample: route.params.sample,
-          });
+          if (typed.current) open();
+          else timer.current = setTimeout(open, 300);
         },
-        reduced ? 900 : Math.min(4200, Math.max(1800, typing + 900)),
+        handoffDelay(lines, reduced),
       );
     } catch (reason) {
       if (!request.signal.aborted) setError(displayError(reason));
@@ -1143,6 +1150,9 @@ export function ReviewScreen({
               result={resultLinesState}
               onCancel={cancel}
               hideCancel
+              onTyped={() => {
+                typed.current = true;
+              }}
             />
           ) : (
             <>

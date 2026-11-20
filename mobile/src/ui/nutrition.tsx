@@ -167,7 +167,7 @@ function ProducePanel({ facts, active }: { facts: Facts; active: Key | null }) {
       ? null
       : {
           carbs: { value: `${n.carbohydrates_g} g`, label: "Carbohydrates" },
-          sugars: { value: `${n.sugars_g} g`, label: "of which sugars" },
+          sugars: { value: `${n.sugars_g} g`, label: "Sugars" },
           protein: { value: `${n.protein_g} g`, label: "Protein" },
           fat: { value: `${n.fat_g} g`, label: "Fat" },
         }[active];
@@ -358,7 +358,7 @@ function NutrientRows({
     },
     {
       key: "sugars",
-      label: "Of which sugars",
+      label: "Sugars",
       grams: n.sugars_g,
       colour: colours.carbs,
       hollow: true,

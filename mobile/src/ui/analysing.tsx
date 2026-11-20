@@ -20,6 +20,7 @@ import type { Produce, Ripeness } from "../types";
 import { GlassButton, GlassPanel } from "./glass";
 import { Icon } from "./icons";
 import { StageScale } from "./stageScale";
+import { MAX_LINE_CHARS, typingPlan, visibleLines } from "./typing";
 import { useReducedMotion, useTheme } from "./theme";
 
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
@@ -489,33 +490,46 @@ export type AnalysingResult = {
   lines: string[];
 };
 
-/** Types the lines one after another. All at once when reduced motion is on. */
-function TypedLines({ lines }: { lines: string[] }) {
+/**
+ * Types the lines one after another. The visible text is computed from the time
+ * elapsed since the lines appeared, so typing finishes on schedule however
+ * slowly timers fire. All at once when reduced motion is on.
+ */
+function TypedLines({
+  lines,
+  onDone,
+}: {
+  lines: string[];
+  onDone?: () => void;
+}) {
   const { colors: c, styles: s } = useTheme();
   const reduced = useReducedMotion();
-  const [line, setLine] = useState(0);
-  const [chars, setChars] = useState(0);
+  const plan = typingPlan(lines);
+  const [elapsed, setElapsed] = useState(0);
+  const done = useRef(onDone);
+  done.current = onDone;
   useEffect(() => {
-    if (reduced) return;
-    const full = lines[line] ?? "";
-    if (chars < full.length) {
-      const timer = setTimeout(() => setChars(chars + 1), 24);
-      return () => clearTimeout(timer);
+    if (reduced) {
+      done.current?.();
+      return;
     }
-    if (line < lines.length - 1) {
-      const timer = setTimeout(() => {
-        setLine(line + 1);
-        setChars(0);
-      }, 260);
-      return () => clearTimeout(timer);
-    }
-    return undefined;
-  }, [line, chars, reduced, lines]);
+    const started = Date.now();
+    let finished = false;
+    const tick = () => {
+      const now = Date.now() - started;
+      setElapsed(now);
+      if (now >= plan.total && !finished) {
+        finished = true;
+        clearInterval(timer);
+        done.current?.();
+      }
+    };
+    const timer = setInterval(tick, 30);
+    return () => clearInterval(timer);
+  }, [reduced, plan.total]);
   const shown = reduced
-    ? lines
-    : lines.map((text, i) =>
-        i < line ? text : i === line ? text.slice(0, chars) : "",
-      );
+    ? lines.map((text) => text.slice(0, MAX_LINE_CHARS))
+    : visibleLines(lines, elapsed);
   return (
     <View
       style={{ minHeight: LINES_HEIGHT }}
@@ -539,9 +553,6 @@ function TypedLines({ lines }: { lines: string[] }) {
   );
 }
 
-/** Time the hand-off waits so the three result lines can be read. */
-export const HANDOFF_MS = 2600;
-
 /**
  * Status block under the photo while the request runs. Cancel is available
  * until the result arrives; once it has, the panel types three lines from the
@@ -555,6 +566,7 @@ export function AnalysingPanel({
   result,
   onCancel,
   hideCancel = false,
+  onTyped,
 }: {
   modeLabel: string;
   progress: string;
@@ -563,6 +575,8 @@ export function AnalysingPanel({
   locked: { ripeness: Ripeness | null } | null;
   /** Lines typed once the result is in. */
   result?: AnalysingResult | null;
+  /** Called once the result lines have finished typing. */
+  onTyped?: () => void;
   onCancel: () => void;
   /** The caller shows Cancel itself (in a pinned footer). */
   hideCancel?: boolean;
@@ -606,7 +620,7 @@ export function AnalysingPanel({
         {PHASES[locked ? PHASES.length - 1 : phase]}
       </Animated.Text>
       {result ? (
-        <TypedLines lines={result.lines} />
+        <TypedLines lines={result.lines} onDone={onTyped} />
       ) : (
         <View style={{ minHeight: LINES_HEIGHT }}>
           <Text numberOfLines={1} style={[s.secondary, { color: c.muted }]}>

@@ -4,10 +4,44 @@ import {
   PANEL_STOPS,
   ROW_BACKGROUNDS,
   contrast,
+  luminance,
 } from "../src/ui/nutritionColours";
 
+function hue(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map(
+    (i) => parseInt(hex.slice(i, i + 2), 16) / 255,
+  ) as [number, number, number];
+  const max = Math.max(r, g, b);
+  const d = max - Math.min(r, g, b);
+  if (d === 0) return 0;
+  const h =
+    max === r
+      ? ((g - b) / d) % 6
+      : max === g
+        ? (b - r) / d + 2
+        : (r - g) / d + 4;
+  return (h * 60 + 360) % 360;
+}
+
+describe("nutrition colours (light)", () => {
+  const colours = Object.values(MACRO_COLOURS.light);
+  // Product owner decision: light colours are fresh mid-tones, so the earlier
+  // 3:1 and pair-contrast rules apply to the dark theme only.
+  test("none is near-black", () => {
+    for (const colour of colours)
+      expect(luminance(colour)).toBeGreaterThanOrEqual(0.1);
+  });
+  test("the three hues are clearly different", () => {
+    for (let i = 0; i < colours.length; i++)
+      for (let j = i + 1; j < colours.length; j++) {
+        const gap = Math.abs(hue(colours[i]!) - hue(colours[j]!));
+        expect(Math.min(gap, 360 - gap)).toBeGreaterThanOrEqual(25);
+      }
+  });
+});
+
 describe("nutrition colours", () => {
-  for (const theme of ["light", "dark"] as const) {
+  for (const theme of ["dark"] as const) {
     const colours = Object.entries(MACRO_COLOURS[theme]);
     test(`${theme}: ring and bars read at 3:1 against their backgrounds`, () => {
       for (const [, colour] of colours) {

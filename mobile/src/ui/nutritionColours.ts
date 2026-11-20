@@ -1,13 +1,14 @@
 // Colours for the nutrition ring and bars. They are checked against the panel
-// gradient and the row tracks in tests/nutritionColours.test.ts (3:1 or better
-// against the background in both themes).
+// gradient and the row tracks in tests/nutritionColours.test.ts. Dark colours
+// keep the 3:1 and pair rules; the light colours are fresh mid-tones chosen by
+// the product owner (not near-black, three distinct hues).
 export type MacroKey = "carbs" | "protein" | "fat";
 
 export const MACRO_COLOURS: Record<
   "light" | "dark",
   Record<MacroKey, string>
 > = {
-  light: { carbs: "#06150D", protein: "#8F520C", fat: "#4A7FE0" },
+  light: { carbs: "#2E8B57", protein: "#F2C230", fat: "#E6733A" },
   dark: { carbs: "#2AA65F", protein: "#FFFEEA", fat: "#2D6CD6" },
 };
 
