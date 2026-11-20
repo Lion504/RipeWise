@@ -26,6 +26,7 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useFocusEffect } from "@react-navigation/native";
 import { AppError } from "../services";
 import { radii, shadowStyle, useReducedMotion, useTheme } from "./theme";
@@ -123,11 +124,11 @@ export function Screen({
     return () => animation.stop();
   }, [enter, reduced]);
   // Inside the tabs, tabSpace already includes the bottom inset.
-  const [footerHeight, setFooterHeight] = useState(0);
-  // The footer sits 12 px above the tab bar; the content scrolls clear of it.
+  // With a footer, the scroll area ends where the footer begins (a normal
+  // column layout, no measuring), and the footer sits 12 px above the tab bar.
   const footerBottom = (tabSpace > 0 ? tabSpace : insets.bottom) + 12;
   const bottomSpace = footer
-    ? footerBottom + footerHeight + 12
+    ? 12
     : tabSpace > 0
       ? tabSpace + 20
       : Math.max(24, insets.bottom + 16);
@@ -177,20 +178,41 @@ export function Screen({
             {children}
           </View>
         )}
+        {footer && (
+          <View
+            style={{
+              width: "100%",
+              maxWidth: 640,
+              alignSelf: "center",
+              paddingHorizontal: 24,
+              paddingTop: 12,
+              paddingBottom: footerBottom,
+            }}
+          >
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                left: 0,
+                right: 0,
+                top: -16,
+                height: 16,
+              }}
+            >
+              <Svg width="100%" height="100%" preserveAspectRatio="none">
+                <Defs>
+                  <LinearGradient id="footfade" x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0" stopColor={c.canvas} stopOpacity={0} />
+                    <Stop offset="1" stopColor={c.canvas} stopOpacity={0.9} />
+                  </LinearGradient>
+                </Defs>
+                <Rect width="100%" height="100%" fill="url(#footfade)" />
+              </Svg>
+            </View>
+            {footer}
+          </View>
+        )}
       </SafeAreaView>
-      {footer && (
-        <View
-          onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
-          style={{
-            position: "absolute",
-            left: 24,
-            right: 24,
-            bottom: footerBottom,
-          }}
-        >
-          {footer}
-        </View>
-      )}
     </Animated.View>
   );
   // Each screen carries its own opaque backdrop, so the previous screen and the
@@ -365,7 +387,7 @@ export function Card({
           padding: 20,
           gap: 12,
         },
-        shadowStyle(c.shadows.card),
+        shadowStyle(c.shadows.card, true),
         style,
       ]}
     >
@@ -397,7 +419,7 @@ export function RowAction({
           backgroundColor: pressed ? c.cardPressed : c.card,
           borderColor: c.line,
         },
-        shadowStyle(c.shadows.card),
+        shadowStyle(c.shadows.card, true),
       ]}
     >
       <View style={[local.iconBadge, { backgroundColor: c.soft }]}>

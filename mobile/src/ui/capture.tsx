@@ -22,6 +22,7 @@ import Svg, {
   Stop,
   LinearGradient,
 } from "react-native-svg";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import { useFocusEffect, useIsFocused } from "@react-navigation/native";
@@ -35,6 +36,7 @@ import {
   Card,
   Header,
   Screen,
+  useTabBarSpace,
   displayError,
   type DisplayError,
 } from "./components";
@@ -45,6 +47,7 @@ import {
   AnalysingPanel,
   Arrive,
   useLoop,
+  ANALYSING_PANEL_HEIGHT,
   type AnalysingResult,
 } from "./analysing";
 import { stageName } from "./stageScale";
@@ -941,8 +944,30 @@ export function ReviewScreen({
 }: NativeStackScreenProps<ScanRoutes, "Review">) {
   const { service, mode, recordScan } = useAppController();
   const { colors: c, styles: s } = useTheme();
-  const { width } = useWindowDimensions();
-  const photoSize = Math.min(width - 48, 342);
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const tabSpace = useTabBarSpace();
+  // Sized once, for the busy layout (the tallest), so the photo never jumps
+  // between idle and analysing: header 64, steps 24 + gap 16, gap 20, the
+  // status panel, the Cancel footer (48 + 12 + 12) and the tab bar, plus the
+  // screen's content padding (24 top and bottom).
+  const photoSize = Math.max(
+    180,
+    Math.min(
+      width - 48,
+      342,
+      height -
+        insets.top -
+        64 -
+        48 -
+        40 -
+        20 -
+        ANALYSING_PANEL_HEIGHT -
+        72 -
+        (tabSpace > 0 ? tabSpace : insets.bottom + 16) -
+        12,
+    ),
+  );
   const reduced = useReducedMotion();
   const [busy, setBusy] = useState(false);
   const [resultLinesState, setResultLines] = useState<AnalysingResult | null>(

@@ -259,7 +259,11 @@ function ProducePanel({ facts, active }: { facts: Facts; active: Key | null }) {
           {segments.map((segment) => {
             const grow = clamp((seconds - segment.delay) / 0.8);
             const on = focus === null || focus === segment.key;
-            const length = Math.max(0, segment.length * CIRC - GAP);
+            // A macro that is present always shows at least a 3 degree arc.
+            const length =
+              segment.length > 0
+                ? Math.max((CIRC * 3) / 360, segment.length * CIRC - GAP)
+                : 0;
             return (
               <Circle
                 key={segment.key}
@@ -561,7 +565,7 @@ export function NutritionContent({ facts }: { facts: Facts }) {
               borderRadius: 24,
               overflow: "hidden",
             },
-            shadowStyle(c.shadows.card),
+            shadowStyle(c.shadows.card, true),
           ]}
         >
           <ProducePanel facts={facts} active={active} />

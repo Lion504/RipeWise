@@ -74,6 +74,20 @@ export function Divider({ inset = 0 }: { inset?: number }) {
   );
 }
 
+/** Children with fragments expanded, so every real row gets its own divider. */
+function flattenRows(children: ReactNode): ReactNode[] {
+  const out: ReactNode[] = [];
+  React.Children.toArray(children).forEach((child) => {
+    if (
+      React.isValidElement<{ children?: ReactNode }>(child) &&
+      child.type === React.Fragment
+    )
+      out.push(...flattenRows(child.props.children));
+    else if (child) out.push(child);
+  });
+  return out;
+}
+
 /** Translucent list card; children are separated by hairlines. */
 export function GroupedCard({
   children,
@@ -88,7 +102,7 @@ export function GroupedCard({
   solid?: boolean;
 }) {
   const { colors: c, dark } = useTheme();
-  const rows = React.Children.toArray(children).filter(Boolean);
+  const rows = flattenRows(children);
   return (
     <View
       style={[
@@ -105,7 +119,7 @@ export function GroupedCard({
               : "rgba(255,255,255,0.78)",
           overflow: "hidden",
         },
-        shadowStyle(c.shadows.card),
+        shadowStyle(c.shadows.card, solid),
         style,
       ]}
     >
@@ -557,7 +571,7 @@ export function EmptyCard({
           borderColor: dark ? "rgba(255,255,255,0.12)" : c.line,
           backgroundColor: dark ? c.card : "#FFFFFF",
         },
-        shadowStyle(c.shadows.card),
+        shadowStyle(c.shadows.card, true),
       ]}
     >
       <IconTile

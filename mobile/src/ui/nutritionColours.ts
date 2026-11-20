@@ -7,8 +7,8 @@ export const MACRO_COLOURS: Record<
   "light" | "dark",
   Record<MacroKey, string>
 > = {
-  light: { carbs: "#0F3322", protein: "#B4690A", fat: "#3E1C0A" },
-  dark: { carbs: "#238A55", protein: "#FFE27A", fat: "#EAFFF2" },
+  light: { carbs: "#06150D", protein: "#8F520C", fat: "#4A7FE0" },
+  dark: { carbs: "#2AA65F", protein: "#FFFEEA", fat: "#2D6CD6" },
 };
 
 // Panel gradient stops (the same ones the home hero uses) and row tracks.

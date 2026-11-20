@@ -75,7 +75,7 @@ function ScanCard({
             padding: 12,
             gap: 10,
           },
-          shadowStyle(c.shadows.card),
+          shadowStyle(c.shadows.card, true),
         ]}
       >
         {uri && !failed ? (

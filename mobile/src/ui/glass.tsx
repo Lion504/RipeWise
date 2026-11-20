@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import Svg, {
   Circle,
+  ClipPath,
   Defs,
   LinearGradient,
   RadialGradient,
@@ -102,6 +103,16 @@ function GlassFill({
           accessible={false}
         >
           <Defs>
+            <ClipPath id={`${id}c`}>
+              <Rect
+                x="0"
+                y="0"
+                width={size.w}
+                height={size.h}
+                rx={radius}
+                ry={radius}
+              />
+            </ClipPath>
             <LinearGradient id={`${id}f`} x1="0" y1="0" x2="0" y2="1">
               <Stop
                 offset="0"
@@ -138,8 +149,7 @@ function GlassFill({
               y="0"
               width={size.w}
               height={size.h * (gloss ? 0.48 : 0.25)}
-              rx={radius}
-              ry={radius}
+              clipPath={`url(#${id}c)`}
               fill={`url(#${id}h)`}
             />
           )}

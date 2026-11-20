@@ -91,7 +91,7 @@ export function BottomSheet({
                 alignSelf: "center",
                 maxHeight: "86%",
               },
-              shadowStyle(c.shadows.card),
+              shadowStyle(c.shadows.card, true),
               {
                 transform: [
                   {

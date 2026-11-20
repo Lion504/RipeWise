@@ -467,6 +467,21 @@ const PHASES = [
   "Matching the stage…",
 ];
 
+/** One-line process note under the title while the request runs. */
+const PHASE_NOTES = [
+  "Reading colour and surface",
+  "Checking shape and spots",
+  "Comparing with the ripeness stages",
+];
+
+/** Height reserved for the process note or the typed result lines. */
+const LINES_HEIGHT = 66;
+
+/** Height of the whole status panel (without the footer Cancel). */
+// The compact stage scale row is 16 high (its label's line height).
+export const ANALYSING_PANEL_HEIGHT =
+  18 + 12 + 28 + 12 + LINES_HEIGHT + 12 + 16;
+
 /** What the assessment found, typed out once the real result is in. */
 export type AnalysingResult = {
   /** Three short lines taken from the real result. */
@@ -501,7 +516,7 @@ function TypedLines({ lines }: { lines: string[] }) {
         i < line ? text : i === line ? text.slice(0, chars) : "",
       );
   return (
-    <View style={{ minHeight: 72, gap: 2 }}>
+    <View style={{ minHeight: LINES_HEIGHT, gap: 2 }}>
       {shown.map((text, i) => (
         <Text
           key={i}
@@ -586,7 +601,13 @@ export function AnalysingPanel({
       {result ? (
         <TypedLines lines={result.lines} />
       ) : (
-        <View style={{ minHeight: 72 }} />
+        <View style={{ minHeight: LINES_HEIGHT }}>
+          <Text style={[s.secondary, { color: c.muted }]}>
+            {modeLabel === "Sample mode"
+              ? "Preparing a sample result"
+              : PHASE_NOTES[locked ? PHASES.length - 1 : phase]}
+          </Text>
+        </View>
       )}
       <StageScale
         compact

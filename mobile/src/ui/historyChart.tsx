@@ -90,7 +90,7 @@ export function HistoryChart({
           padding: 20,
           gap: 14,
         },
-        shadowStyle(c.shadows.card),
+        shadowStyle(c.shadows.card, true),
       ]}
     >
       <View

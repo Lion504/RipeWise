@@ -24,5 +24,12 @@ describe("nutrition colours", () => {
         2,
       );
     });
+    test(`${theme}: every pair of segment colours differs by 1.5:1`, () => {
+      for (let i = 0; i < colours.length; i++)
+        for (let j = i + 1; j < colours.length; j++)
+          expect(
+            contrast(colours[i]![1], colours[j]![1]),
+          ).toBeGreaterThanOrEqual(1.5);
+    });
   }
 });
