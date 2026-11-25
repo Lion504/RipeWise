@@ -3,6 +3,7 @@ import {
   createApiService,
   createPreviewService,
   defaultSettings,
+  historyLimit,
   PREVIEW_HISTORY_KEY,
   readSettings,
   saveSettings,
@@ -125,6 +126,9 @@ describe("settings and API/preview isolation", () => {
     expect(await readSettings(storage, defaultSettings())).toEqual({
       mode: "api",
       backendUrl: "https://backend.example.test",
+      appearance: "light",
+      savePhotos: true,
+      keepHistory: "all",
     });
     expect(storage.values.get(PREVIEW_HISTORY_KEY)).toBe(history);
     expect(storage.values.get(SETTINGS_KEY)).not.toContain("photoUri");
@@ -133,6 +137,75 @@ describe("settings and API/preview isolation", () => {
       backendUrl: "http://localhost:8000",
     });
     expect(storage.values.get(PREVIEW_HISTORY_KEY)).toBe(history);
+  });
+
+  test("stores the appearance setting and reads old settings without it", async () => {
+    const storage = new MemoryStorage();
+    await saveSettings(storage, {
+      mode: "preview",
+      backendUrl: "http://localhost:8000",
+      appearance: "dark",
+    });
+    expect(await readSettings(storage, defaultSettings())).toMatchObject({
+      appearance: "dark",
+    });
+    storage.values.set(
+      SETTINGS_KEY,
+      JSON.stringify({
+        mode: "api",
+        backendUrl: "https://backend.example.test",
+      }),
+    );
+    expect(await readSettings(storage, defaultSettings())).toEqual({
+      mode: "api",
+      backendUrl: "https://backend.example.test",
+      appearance: "light",
+      savePhotos: true,
+      keepHistory: "all",
+    });
+    await saveSettings(storage, {
+      mode: "preview",
+      backendUrl: "http://localhost:8000",
+      appearance: "purple" as "light",
+    });
+    expect(await readSettings(storage, defaultSettings())).toMatchObject({
+      appearance: "light",
+    });
+  });
+
+  test("stores photo and history settings, tolerating old or invalid values", async () => {
+    const storage = new MemoryStorage();
+    await saveSettings(storage, {
+      ...defaultSettings(),
+      savePhotos: false,
+      keepHistory: "200",
+    });
+    expect(await readSettings(storage, defaultSettings())).toMatchObject({
+      savePhotos: false,
+      keepHistory: "200",
+    });
+    storage.values.set(
+      SETTINGS_KEY,
+      JSON.stringify({
+        mode: "preview",
+        backendUrl: "http://localhost:8000",
+        appearance: "dark",
+        savePhotos: "yes",
+        keepHistory: "7",
+      }),
+    );
+    expect(await readSettings(storage, defaultSettings())).toMatchObject({
+      appearance: "dark",
+      savePhotos: true,
+      keepHistory: "all",
+    });
+    expect(defaultSettings()).toMatchObject({
+      savePhotos: true,
+      keepHistory: "all",
+    });
+    expect(historyLimit("50")).toBe(50);
+    expect(historyLimit("200")).toBe(200);
+    expect(historyLimit("all")).toBeNull();
   });
 
   test("invalid stored settings fall back safely and bad writes cannot replace valid settings", async () => {

@@ -1,0 +1,411 @@
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import {
+  AccessibilityInfo,
+  StyleSheet,
+  useColorScheme,
+  type TextStyle,
+  type ViewStyle,
+} from "react-native";
+import type { Appearance } from "../types";
+
+export type Tint = { color: string; opacity: number };
+export type Shadow = {
+  color: string;
+  opacity: number;
+  radius: number;
+  y: number;
+  elevation: number;
+};
+export type Glow = {
+  cx: number;
+  cy: number;
+  rx: number;
+  ry: number;
+  color: string;
+  alpha: number;
+};
+export type GlassTints = {
+  primary: { top: Tint; bottom: Tint };
+  secondary: { top: Tint; bottom: Tint };
+  danger: { top: Tint; bottom: Tint };
+  rim: Tint;
+  dangerRim: Tint;
+  darken: Tint;
+  patch: Tint;
+};
+
+export type Palette = {
+  canvas: string;
+  ink: string;
+  muted: string;
+  accent: string;
+  primary: string;
+  onprimary: string;
+  soft: string;
+  hero: string;
+  card: string;
+  cardPressed: string;
+  line: string;
+  border: string;
+  track: string;
+  off: string;
+  danger: string;
+  dangerbg: string;
+  shine: string;
+  press: string;
+  // Older names still read by screens that have not been restyled yet.
+  leaf: string;
+  white: string;
+  warning: string;
+  error: string;
+  errorSurface: string;
+  glows: Glow[];
+  glass: GlassTints;
+  shadows: { primary: Shadow; glass: Shadow; card: Shadow };
+};
+
+export const stageColors = {
+  unripe: "#3E9B4F",
+  turning: "#B7C736",
+  ripeBanana: "#F2C230",
+  ripeApple: "#D8452F",
+  overripe: "#8A5A2B",
+} as const;
+
+export const radii = {
+  hero: 36,
+  panel: 28,
+  card: 24,
+  tile: 16,
+  badge: 12,
+  button: 28,
+} as const;
+
+export const spacing = {
+  xs: 4,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 24,
+  xxl: 32,
+} as const;
+
+export const palettes: { light: Palette; dark: Palette } = {
+  light: {
+    canvas: "#F5F9F3",
+    ink: "#1F3A2B",
+    muted: "#58685D",
+    accent: "#267447",
+    primary: "#267447",
+    onprimary: "#FFFFFF",
+    soft: "#E4F3DE",
+    hero: "#D2EBC8",
+    card: "#FFFFFF",
+    cardPressed: "#EEF5EC",
+    line: "#E8EFE5",
+    border: "#D3E0D0",
+    track: "#CBE0C5",
+    off: "#AEBBB1",
+    danger: "#9A322C",
+    dangerbg: "#B3382F",
+    shine: "#3FBF7F",
+    press: "rgba(31, 58, 43, 0.07)",
+    leaf: "#88E0A2",
+    white: "#FFFFFF",
+    warning: "#F4EEDB",
+    error: "#9A322C",
+    errorSurface: "#FFF1EB",
+    glows: [
+      { cx: 88, cy: 2, rx: 72, ry: 38, color: "#C9EDBE", alpha: 1 },
+      { cx: 6, cy: 98, rx: 66, ry: 36, color: "#E2F3B4", alpha: 1 },
+      { cx: 100, cy: 72, rx: 60, ry: 30, color: "#D4F0E2", alpha: 1 },
+    ],
+    glass: {
+      primary: {
+        top: { color: "#267447", opacity: 0.94 },
+        bottom: { color: "#145A34", opacity: 0.96 },
+      },
+      secondary: {
+        top: { color: "#FFFFFF", opacity: 0.62 },
+        bottom: { color: "#FFFFFF", opacity: 0.34 },
+      },
+      danger: {
+        top: { color: "#B3382F", opacity: 0.94 },
+        bottom: { color: "#9A322C", opacity: 0.96 },
+      },
+      rim: { color: "#FFFFFF", opacity: 0.95 },
+      dangerRim: { color: "#FFFFFF", opacity: 0.45 },
+      darken: { color: "#1F3A2B", opacity: 0.1 },
+      patch: { color: "#FFFFFF", opacity: 0.45 },
+    },
+    shadows: {
+      primary: {
+        color: "#1F6B40",
+        opacity: 0.38,
+        radius: 13,
+        y: 12,
+        elevation: 6,
+      },
+      glass: {
+        color: "#1F3A2B",
+        opacity: 0.14,
+        radius: 12,
+        y: 10,
+        elevation: 4,
+      },
+      card: {
+        color: "#1F3A2B",
+        opacity: 0.07,
+        radius: 16,
+        y: 10,
+        elevation: 2,
+      },
+    },
+  },
+  dark: {
+    canvas: "#0A0C0B",
+    ink: "#F2F5F3",
+    muted: "#9AA39D",
+    accent: "#7BD79A",
+    primary: "#3FAE70",
+    onprimary: "#FFFFFF",
+    soft: "#1A1F1C",
+    hero: "#232A25",
+    card: "#151817",
+    cardPressed: "#1E2421",
+    line: "#222725",
+    border: "#2F3632",
+    track: "#2B322E",
+    off: "#3C4440",
+    danger: "#F0857C",
+    dangerbg: "#C8463C",
+    shine: "#9CF0BC",
+    press: "rgba(255, 255, 255, 0.07)",
+    leaf: "#2A5A3F",
+    white: "#151817",
+    warning: "#2A2618",
+    error: "#F0857C",
+    errorSurface: "#2A1A17",
+    glows: [
+      { cx: 88, cy: 0, rx: 72, ry: 36, color: "#2E8B57", alpha: 0.3 },
+      { cx: 4, cy: 100, rx: 62, ry: 32, color: "#80AA3C", alpha: 0.16 },
+    ],
+    glass: {
+      primary: {
+        top: { color: "#1F6B40", opacity: 0.94 },
+        bottom: { color: "#125230", opacity: 0.96 },
+      },
+      secondary: {
+        top: { color: "#FFFFFF", opacity: 0.15 },
+        bottom: { color: "#FFFFFF", opacity: 0.06 },
+      },
+      danger: {
+        top: { color: "#C8463C", opacity: 0.94 },
+        bottom: { color: "#A93A32", opacity: 0.96 },
+      },
+      rim: { color: "#FFFFFF", opacity: 0.2 },
+      dangerRim: { color: "#FFFFFF", opacity: 0.3 },
+      darken: { color: "#000000", opacity: 0.28 },
+      patch: { color: "#FFFFFF", opacity: 0.22 },
+    },
+    shadows: {
+      primary: {
+        color: "#2EA060",
+        opacity: 0.35,
+        radius: 14,
+        y: 12,
+        elevation: 6,
+      },
+      glass: {
+        color: "#000000",
+        opacity: 0.5,
+        radius: 12,
+        y: 10,
+        elevation: 4,
+      },
+      card: { color: "#000000", opacity: 0, radius: 0, y: 0, elevation: 0 },
+    },
+  },
+};
+
+// Plus Jakarta Sans faces, loaded in App.tsx. Until they load the system font is used.
+export const faceNames = {
+  400: "PlusJakartaSans_400Regular",
+  500: "PlusJakartaSans_500Medium",
+  600: "PlusJakartaSans_600SemiBold",
+  700: "PlusJakartaSans_700Bold",
+} as const;
+type Weight = keyof typeof faceNames;
+
+function face(weight: Weight, loaded: boolean): TextStyle {
+  return loaded
+    ? { fontFamily: faceNames[weight] }
+    : { fontWeight: String(weight) as TextStyle["fontWeight"] };
+}
+
+export function makeStyles(palette: Palette, loaded: boolean) {
+  return StyleSheet.create({
+    title: {
+      ...face(700, loaded),
+      fontSize: 32,
+      lineHeight: 40,
+      letterSpacing: -0.64,
+      color: palette.ink,
+    },
+    heading: {
+      ...face(700, loaded),
+      fontSize: 20,
+      lineHeight: 28,
+      letterSpacing: -0.4,
+      color: palette.ink,
+    },
+    body: {
+      ...face(400, loaded),
+      fontSize: 16,
+      lineHeight: 24,
+      color: palette.ink,
+    },
+    button: {
+      ...face(700, loaded),
+      fontSize: 16,
+      lineHeight: 24,
+      color: palette.ink,
+    },
+    secondary: {
+      ...face(400, loaded),
+      fontSize: 14,
+      lineHeight: 20,
+      color: palette.muted,
+    },
+    caption: {
+      ...face(500, loaded),
+      fontSize: 12,
+      lineHeight: 16,
+      color: palette.muted,
+    },
+    label: {
+      ...face(700, loaded),
+      fontSize: 12,
+      lineHeight: 16,
+      color: palette.accent,
+    },
+    /** 13/600 chip text. */
+    chip: {
+      ...face(600, loaded),
+      fontSize: 13,
+      lineHeight: 18,
+      color: palette.ink,
+    },
+    /** 11 px tab-bar label; weight is set by the caller (700 or 600). */
+    tabLabel: {
+      ...face(600, loaded),
+      fontSize: 11,
+      lineHeight: 14,
+      color: palette.muted,
+    },
+    /** 22/700 block title. */
+    titleSm: {
+      ...face(700, loaded),
+      fontSize: 22,
+      lineHeight: 28,
+      letterSpacing: -0.44,
+      color: palette.ink,
+    },
+    /** 26/700 block title. */
+    titleMd: {
+      ...face(700, loaded),
+      fontSize: 26,
+      lineHeight: 32,
+      letterSpacing: -0.52,
+      color: palette.ink,
+    },
+  });
+}
+export type ThemeStyles = ReturnType<typeof makeStyles>;
+
+/**
+ * Shadow props for iOS. Android elevation is only added for opaque surfaces:
+ * under a translucent view it draws an inset, sharp-cornered patch.
+ */
+export function shadowStyle(shadow: Shadow, opaque = false): ViewStyle {
+  return {
+    shadowColor: shadow.color,
+    shadowOpacity: shadow.opacity,
+    shadowRadius: shadow.radius,
+    shadowOffset: { width: 0, height: shadow.y },
+    elevation: opaque ? shadow.elevation : 0,
+  };
+}
+
+export type Theme = {
+  colors: Palette;
+  styles: ThemeStyles;
+  dark: boolean;
+  fontsLoaded: boolean;
+};
+
+function buildTheme(dark: boolean, fontsLoaded: boolean): Theme {
+  const colorsForTheme = dark ? palettes.dark : palettes.light;
+  return {
+    colors: colorsForTheme,
+    styles: makeStyles(colorsForTheme, fontsLoaded),
+    dark,
+    fontsLoaded,
+  };
+}
+
+const ThemeContext = createContext<Theme>(buildTheme(false, false));
+
+export function ThemeProvider({
+  appearance,
+  fontsLoaded,
+  children,
+}: {
+  appearance: Appearance;
+  fontsLoaded: boolean;
+  children: React.ReactNode;
+}) {
+  const scheme = useColorScheme();
+  const dark =
+    appearance === "dark" || (appearance === "system" && scheme === "dark");
+  const value = useMemo(
+    () => buildTheme(dark, fontsLoaded),
+    [dark, fontsLoaded],
+  );
+  return (
+    <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
+  );
+}
+
+export function useTheme(): Theme {
+  return useContext(ThemeContext);
+}
+
+export function useReducedMotion() {
+  // Starts as "motion allowed" and is corrected once the system setting is read.
+  // Starting as reduced would make entrance animations start hidden and then flip.
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((value) => {
+        if (active) setReduced(value);
+      })
+      .catch(() => {});
+    const subscription = AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      setReduced,
+    );
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
+  return reduced;
+}

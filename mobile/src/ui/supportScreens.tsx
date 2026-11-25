@@ -1,51 +1,68 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Animated,
   Linking,
-  Modal,
   Platform,
   Pressable,
-  ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppController } from "../controller";
 import { createApiService, normalizeBackendUrl } from "../services";
-import type { AppMode, Health } from "../types";
+import { stagesFor as stagesForProduce } from "../stages";
+import type { AppMode, Appearance, Health, KeepHistory } from "../types";
 import {
-  Badge,
   Button,
   Card,
   ErrorPanel,
   Header,
   Loading,
-  RowAction,
   Screen,
-  SourceLink,
   displayError,
+  openSource,
   useResource,
-  useReducedMotion,
   type DisplayError,
 } from "./components";
-import { Icon, Sprig } from "./icons";
-import { ModeNotice } from "./mode";
+import { Icon } from "./icons";
 import {
-  navigationRef,
-  showHelp,
-  showSettings,
-  type RootRoutes,
-} from "./routes";
-import { colors, styles } from "./theme";
+  GlassSegmented,
+  GlassSwitch,
+  GroupedCard,
+  InfoLine,
+  ListRow,
+  RadioRow,
+  SectionLabel,
+  useType,
+} from "./lists";
+import { RipeWiseLogo } from "./logo";
+import { BottomSheet } from "./sheet";
+import { stageColour, stageName } from "./stageScale";
+import { showHelp, showSettings, type RootRoutes } from "./routes";
+import { useReducedMotion, useTheme } from "./theme";
+
+const appVersion: string = require("../../app.json").expo.version;
+
+const APPEARANCE_OPTIONS = [
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+  { value: "system", label: "System" },
+] as const satisfies readonly { value: Appearance; label: string }[];
+
+const KEEP_OPTIONS = [
+  { value: "50", label: "Last 50" },
+  { value: "200", label: "Last 200" },
+  { value: "all", label: "Everything" },
+] as const satisfies readonly { value: KeepHistory; label: string }[];
 
 export function SettingsScreen({
   navigation,
 }: NativeStackScreenProps<RootRoutes, "Settings">) {
   const app = useAppController();
-  const reduced = useReducedMotion();
+  const { colors: c, dark } = useTheme();
+  const type = useType();
   const [address, setAddress] = useState(app.backendUrl);
   const [pending, setPending] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -53,25 +70,43 @@ export function SettingsScreen({
   const [error, setError] = useState<DisplayError>();
   const [notice, setNotice] = useState<string>();
   const [reset, setReset] = useState(false);
+  const [deleteAsk, setDeleteAsk] = useState(false);
+  // Saved scans in the active history: undefined while counting, null if unknown.
+  const [count, setCount] = useState<number | null | undefined>(undefined);
   const request = useRef<AbortController | null>(null);
-  const insets = useSafeAreaInsets();
   const focused = useRef(false);
+  const { service } = app;
   useEffect(() => {
     setAddress(app.backendUrl);
   }, [app.backendUrl]);
+  const refreshCount = useCallback(() => {
+    const controller = new AbortController();
+    setCount(undefined);
+    service
+      .getHistory(1, 0, controller.signal)
+      .then((page) => {
+        if (!controller.signal.aborted) setCount(page.total);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setCount(null);
+      });
+    return () => controller.abort();
+  }, [service]);
   useFocusEffect(
     useCallback(() => {
       focused.current = true;
       setPending(false);
       setChecking(false);
+      const stop = refreshCount();
       return () => {
         focused.current = false;
         request.current?.abort();
+        stop();
       };
-    }, []),
+    }, [refreshCount]),
   );
   const changeMode = async (mode: AppMode) => {
-    if (pending || checking) return;
+    if (pending || checking || mode === app.mode) return;
     setPending(true);
     setError(undefined);
     setNotice(undefined);
@@ -80,13 +115,44 @@ export function SettingsScreen({
       if (focused.current)
         setNotice(
           mode === "preview"
-            ? "Preview mode selected. Sample data stays separate from API history."
-            : "API mode selected. Assessments use your configured backend.",
+            ? "Preview mode selected. Sample data stays separate from laptop history."
+            : "Laptop server selected. Assessments use your configured backend.",
         );
     } catch (reason) {
       if (focused.current) setError(displayError(reason));
     } finally {
       if (focused.current) setPending(false);
+    }
+  };
+  const changeAppearance = async (appearance: Appearance) => {
+    setError(undefined);
+    try {
+      await app.setAppearance(appearance);
+    } catch (reason) {
+      if (focused.current) setError(displayError(reason));
+    }
+  };
+  const changeSavePhotos = async (value: boolean) => {
+    setError(undefined);
+    try {
+      await app.setSavePhotos(value);
+    } catch (reason) {
+      if (focused.current) setError(displayError(reason));
+    }
+  };
+  const changeKeepHistory = async (value: KeepHistory) => {
+    setError(undefined);
+    try {
+      await app.setKeepHistory(value);
+      if (focused.current && value !== "all")
+        setNotice(
+          app.mode === "api"
+            ? `After each new scan, older scans are deleted from your laptop history, keeping the newest ${value}.`
+            : `After each new scan, older sample scans are deleted, keeping the newest ${value}.`,
+        );
+      else if (focused.current) setNotice(undefined);
+    } catch (reason) {
+      if (focused.current) setError(displayError(reason));
     }
   };
   const saveAddress = async () => {
@@ -134,6 +200,7 @@ export function SettingsScreen({
       if (focused.current) {
         setReset(false);
         setNotice("Starting sample history restored.");
+        refreshCount();
       }
     } catch (reason) {
       if (focused.current) {
@@ -144,137 +211,164 @@ export function SettingsScreen({
       if (focused.current) setPending(false);
     }
   };
+  const deleteAll = async () => {
+    setPending(true);
+    setError(undefined);
+    setNotice(undefined);
+    try {
+      const removed = await app.deleteAllScans();
+      if (focused.current) {
+        setDeleteAsk(false);
+        setNotice(
+          removed === 0
+            ? "There were no saved scans to delete."
+            : `Deleted ${removed} ${removed === 1 ? "scan" : "scans"}. History is now empty.`,
+        );
+        refreshCount();
+      }
+    } catch (reason) {
+      if (focused.current) {
+        setDeleteAsk(false);
+        setError(displayError(reason));
+      }
+    } finally {
+      if (focused.current) setPending(false);
+    }
+  };
   const cameraSettings = () => {
     if (Platform.OS === "web") showHelp();
     else void Linking.openSettings();
   };
+  const historyName =
+    app.mode === "preview" ? "sample history" : "laptop history";
+  const countText =
+    count === undefined
+      ? "Counting…"
+      : count === null
+        ? "Not available"
+        : `${count} ${count === 1 ? "scan" : "scans"}`;
   return (
     <>
       <Screen
         avoidKeyboard
-        header={<Header title="RipeWise" back={() => navigation.goBack()} />}
+        header={<Header title="Settings" back={() => navigation.goBack()} />}
       >
-        <View style={local.titleRow}>
-          <View style={{ flex: 1, gap: 8 }}>
-            <Text style={styles.title}>Settings</Text>
-            <Text style={[styles.body, { color: colors.muted }]}>
-              Use the same Wi-Fi as your laptop.
-            </Text>
-          </View>
-          <Sprig />
-        </View>
-        <Text style={styles.heading}>Assessment mode</Text>
-        <View accessibilityRole="radiogroup" style={{ gap: 12 }}>
-          {(
-            [
-              [
-                "preview",
-                "Preview mode",
-                "Explore clearly labelled sample assessments. No model analysis.",
-              ],
-              [
-                "api",
-                "API mode",
-                "Send camera photos to your configured laptop backend.",
-              ],
-            ] as const
-          ).map(([mode, title, copy]) => (
-            <Pressable
-              key={mode}
-              accessibilityRole="radio"
-              accessibilityState={{
-                checked: app.mode === mode,
-                disabled: pending || checking,
-              }}
-              disabled={pending || checking}
-              onPress={() => void changeMode(mode)}
-              style={({ pressed }) => [
-                local.modeOption,
-                app.mode === mode && {
-                  borderColor: colors.accent,
-                  backgroundColor: colors.soft,
-                },
-                pressed && { opacity: 0.65 },
-              ]}
-            >
-              <View style={{ flex: 1, gap: 6 }}>
-                <Text style={[styles.body, { fontWeight: "700" }]}>
-                  {title}
-                </Text>
-                <Text style={styles.secondary}>{copy}</Text>
-              </View>
-              <View
-                style={[
-                  local.radio,
-                  app.mode === mode && { backgroundColor: colors.accent },
-                ]}
-              >
-                {app.mode === mode && (
-                  <Icon name="check" size={16} color="white" />
-                )}
-              </View>
-            </Pressable>
-          ))}
-        </View>
-        <Card>
-          <View style={{ flexDirection: "row", gap: 16, alignItems: "center" }}>
-            <View style={local.iconBadge}>
-              <Icon name="laptop" />
-            </View>
-            <Text style={[styles.heading, { flex: 1 }]}>Laptop connection</Text>
-          </View>
-          <Text style={styles.label}>BACKEND ADDRESS</Text>
-          <TextInput
-            accessibilityLabel="Backend address"
-            value={address}
-            onChangeText={(value) => {
-              setAddress(value);
-              setError(undefined);
-              setHealth(undefined);
-              setNotice(undefined);
-            }}
-            placeholder="http://<laptop-address>:8000"
-            placeholderTextColor={colors.muted}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            textContentType="URL"
-            editable={!pending && !checking}
-            onSubmitEditing={() => void saveAddress()}
-            style={local.input}
+        <View style={{ gap: 10 }}>
+          <SectionLabel>Appearance</SectionLabel>
+          <GlassSegmented
+            label="Appearance"
+            options={APPEARANCE_OPTIONS}
+            value={app.appearance}
+            onChange={(value) => void changeAppearance(value)}
           />
-          <Text style={styles.secondary}>
-            Use the laptop’s API address. It is saved only in this app’s device
-            settings.
-          </Text>
-          <Button
-            secondary
-            disabled={checking}
-            busy={pending}
-            onPress={() => void saveAddress()}
+        </View>
+        <View style={{ gap: 10 }}>
+          <SectionLabel>Where the model runs</SectionLabel>
+          <GroupedCard inset={70}>
+            <RadioRow
+              icon="flash"
+              title="On this phone"
+              sub="Not available yet"
+              checked={false}
+              disabled
+              onPress={() => undefined}
+            />
+            <RadioRow
+              icon="laptop"
+              title="Laptop server"
+              sub="Sends photos to your own laptop."
+              checked={app.mode === "api"}
+              disabled={pending || checking}
+              onPress={() => void changeMode("api")}
+            />
+            <RadioRow
+              icon="eye"
+              title="Preview mode"
+              sub="Sample results. No model analysis."
+              checked={app.mode === "preview"}
+              disabled={pending || checking}
+              onPress={() => void changeMode("preview")}
+            />
+          </GroupedCard>
+        </View>
+        {app.mode === "api" && (
+          <View
+            style={{
+              backgroundColor: dark
+                ? "rgba(255,255,255,0.07)"
+                : "rgba(255,255,255,0.78)",
+              borderWidth: 1,
+              borderColor: dark ? "rgba(255,255,255,0.12)" : c.line,
+              borderRadius: 24,
+              padding: 16,
+              gap: 10,
+            }}
           >
-            Save address
-          </Button>
-          <Button
-            disabled={pending}
-            busy={checking}
-            onPress={() => void check()}
-          >
-            Check connection
-          </Button>
-        </Card>
-        <Text style={styles.secondary}>
-          A connection check contacts the configured backend, including in
-          Preview mode. It does not run a photo assessment.
-        </Text>
+            <Text style={type(700, 12, 16, c.muted)}>Backend address</Text>
+            <TextInput
+              accessibilityLabel="Backend address"
+              value={address}
+              onChangeText={(value) => {
+                setAddress(value);
+                setError(undefined);
+                setHealth(undefined);
+                setNotice(undefined);
+              }}
+              placeholder="http://<laptop-address>:8000"
+              placeholderTextColor={c.muted}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              textContentType="URL"
+              editable={!pending && !checking}
+              onSubmitEditing={() => void saveAddress()}
+              style={[
+                type(400, 16, 22),
+                {
+                  minHeight: 52,
+                  borderRadius: 16,
+                  borderWidth: 1,
+                  borderColor: c.border,
+                  paddingHorizontal: 14,
+                  backgroundColor: c.canvas,
+                },
+              ]}
+            />
+            <Text style={type(400, 13, 18, c.muted)}>
+              Use the same Wi-Fi as your laptop. The address is saved only on
+              this phone.
+            </Text>
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Button
+                  secondary
+                  disabled={checking}
+                  busy={pending}
+                  onPress={() => void saveAddress()}
+                >
+                  Save
+                </Button>
+              </View>
+              <View style={{ flex: 2 }}>
+                <Button
+                  disabled={pending}
+                  busy={checking}
+                  onPress={() => void check()}
+                >
+                  Check connection
+                </Button>
+              </View>
+            </View>
+          </View>
+        )}
         {checking && <Loading label="Checking the backend…" />}
         {health && (
           <Card soft>
-            <Text style={styles.heading}>Backend reachable</Text>
-            <Text style={styles.body}>
+            <Text style={type(700, 20, 28)}>Backend reachable</Text>
+            <Text style={type(400, 16, 24)}>
               Model readiness has not been checked.
             </Text>
-            <Text style={styles.secondary}>
+            <Text style={type(400, 14, 20, c.muted)}>
               Configured backend mode:{" "}
               {health.model_mode === "mock"
                 ? "Mock — sample assessments"
@@ -285,193 +379,321 @@ export function SettingsScreen({
         )}
         {error && <ErrorPanel error={error} retry={() => void check()} />}
         {notice && (
-          <Text accessibilityLiveRegion="polite" style={styles.body}>
+          <Text accessibilityLiveRegion="polite" style={type(400, 16, 24)}>
             {notice}
           </Text>
         )}
-        <RowAction
-          title="Camera permissions"
-          subtitle={
-            Platform.OS === "web"
-              ? "Browser camera access help"
-              : "Open Android / phone settings"
-          }
-          icon="camera"
-          onPress={cameraSettings}
-        />
-        <RowAction
-          title="Help & FAQ"
-          subtitle="Photo tips and connection help"
-          icon="help"
-          onPress={showHelp}
-        />
-        <RowAction
-          title="About RipeWise"
-          subtitle="Visible ripeness and condition"
-          icon="leaf"
-          onPress={() => navigation.navigate("About")}
-        />
-        {app.mode === "preview" && (
-          <Button
-            secondary
-            disabled={pending || checking}
-            onPress={() => setReset(true)}
-          >
-            Reset sample history
-          </Button>
-        )}
-        <View style={local.titleRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.heading}>Banana, apple and tomato.</Text>
-            <Text style={styles.secondary}>
-              Your observations, your choice.
-            </Text>
-          </View>
-          <Sprig />
+        <View style={{ gap: 10 }}>
+          <SectionLabel>Photos and history</SectionLabel>
+          <GroupedCard>
+            <ListRow
+              title="Save photos with scans"
+              sub="Off keeps only the result."
+              trailing={
+                <GlassSwitch
+                  label="Save photos with scans"
+                  value={app.savePhotos}
+                  onChange={(value) => void changeSavePhotos(value)}
+                />
+              }
+            />
+            <View style={{ padding: 16, gap: 10 }}>
+              <Text style={type(600, 16, 22)}>Keep history</Text>
+              <GlassSegmented
+                label="Keep history"
+                options={KEEP_OPTIONS}
+                value={app.keepHistory}
+                onChange={(value) => void changeKeepHistory(value)}
+              />
+            </View>
+          </GroupedCard>
+        </View>
+        <View style={{ gap: 10 }}>
+          <SectionLabel>Storage</SectionLabel>
+          <GroupedCard>
+            <ListRow icon="camera" title="Photos" sub={countText} />
+            <View style={{ padding: 16, gap: 10 }}>
+              <Button
+                destructive
+                disabled={pending || checking}
+                onPress={() => setDeleteAsk(true)}
+              >
+                Delete all scans
+              </Button>
+              {app.mode === "preview" && (
+                <Button
+                  secondary
+                  disabled={pending || checking}
+                  onPress={() => setReset(true)}
+                >
+                  Reset sample history
+                </Button>
+              )}
+            </View>
+          </GroupedCard>
+        </View>
+        <View style={{ gap: 10 }}>
+          <SectionLabel>Language</SectionLabel>
+          <GroupedCard>
+            <ListRow
+              icon="help"
+              title="Language"
+              sub="More languages later"
+              trailing={<Text style={type(600, 15, 20, c.muted)}>English</Text>}
+            />
+          </GroupedCard>
+        </View>
+        <View style={{ gap: 10 }}>
+          <SectionLabel>Privacy</SectionLabel>
+          <GroupedCard>
+            <ListRow
+              icon="info"
+              title="Usage data"
+              sub="RipeWise collects none."
+            />
+          </GroupedCard>
+        </View>
+        <View style={{ gap: 10 }}>
+          <SectionLabel>More</SectionLabel>
+          <GroupedCard inset={70}>
+            <ListRow
+              icon="camera"
+              title="Camera permissions"
+              sub={
+                Platform.OS === "web"
+                  ? "Browser camera access help"
+                  : "Open phone settings"
+              }
+              onPress={cameraSettings}
+            />
+            <ListRow
+              icon="help"
+              title="Help & FAQ"
+              sub="Photo tips and how results work"
+              onPress={showHelp}
+            />
+            <ListRow
+              icon="check"
+              title="Check for updates"
+              sub={`Version ${appVersion}`}
+            />
+            <ListRow
+              icon="leaf"
+              title="About RipeWise"
+              sub="What it does and credits"
+              onPress={() => navigation.navigate("About")}
+            />
+          </GroupedCard>
         </View>
       </Screen>
       {reset && (
-        <Modal
-          transparent
-          visible
-          animationType={reduced ? "none" : "fade"}
-          onRequestClose={() => {
-            setReset(false);
-          }}
+        <BottomSheet
+          title="Reset sample history?"
+          onClose={() => setReset(false)}
         >
-          <View style={local.scrim}>
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              style={{ width: "100%" }}
-              contentContainerStyle={{
-                flexGrow: 1,
-                alignItems: "center",
-                justifyContent: "center",
-                paddingVertical: insets.top + 16,
-              }}
-            >
-              <View
-                accessibilityViewIsModal
-                style={[
-                  local.dialog,
-                  { paddingBottom: Math.max(24, insets.bottom + 16) },
-                ]}
-              >
-                <Text style={styles.heading}>Reset sample history?</Text>
-                <Text style={styles.body}>
-                  Restore the three starting sample records on this device. This
-                  does not change API history.
-                </Text>
-                <Button busy={pending} onPress={() => void restore()}>
-                  Reset samples
-                </Button>
-                <Button
-                  secondary
-                  disabled={pending}
-                  onPress={() => setReset(false)}
-                >
-                  Cancel
-                </Button>
-              </View>
-            </ScrollView>
-          </View>
-        </Modal>
+          <Text style={type(400, 16, 24)}>
+            Restore the three starting sample records on this device. This does
+            not change laptop history.
+          </Text>
+          <Button busy={pending} onPress={() => void restore()}>
+            Reset samples
+          </Button>
+          <Button secondary disabled={pending} onPress={() => setReset(false)}>
+            Cancel
+          </Button>
+        </BottomSheet>
+      )}
+      {deleteAsk && (
+        <BottomSheet
+          title="Delete all scans?"
+          onClose={() => !pending && setDeleteAsk(false)}
+        >
+          <Text style={type(400, 16, 24)}>
+            This removes every saved assessment from your {historyName}, and
+            their photos from this phone. It cannot be undone.
+          </Text>
+          <Button destructive busy={pending} onPress={() => void deleteAll()}>
+            Delete all
+          </Button>
+          <Button
+            secondary
+            disabled={pending}
+            onPress={() => setDeleteAsk(false)}
+          >
+            Cancel
+          </Button>
+        </BottomSheet>
       )}
     </>
   );
 }
 
+/** One FAQ row: question with a rotating chevron, answer lines when open. */
+function FaqRow({
+  title,
+  open,
+  onToggle,
+  children,
+}: {
+  title: string;
+  open: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  const { colors: c } = useTheme();
+  const type = useType();
+  const reduced = useReducedMotion();
+  const turn = useRef(new Animated.Value(open ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.timing(turn, {
+      toValue: open ? 1 : 0,
+      duration: reduced ? 0 : 200,
+      useNativeDriver: true,
+    }).start();
+  }, [open, reduced, turn]);
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={onToggle}
+        style={({ pressed }) => [
+          {
+            minHeight: 60,
+            flexDirection: "row",
+            alignItems: "center",
+            paddingHorizontal: 16,
+            gap: 12,
+          },
+          pressed && { backgroundColor: c.press },
+        ]}
+      >
+        <Text style={[type(600, 16, 22), { flex: 1 }]}>{title}</Text>
+        <Animated.View
+          style={{
+            transform: [
+              {
+                rotate: turn.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: ["0deg", "180deg"],
+                }),
+              },
+            ],
+          }}
+        >
+          <Icon name="down" size={20} color={c.muted} />
+        </Animated.View>
+      </Pressable>
+      {open && (
+        <View style={{ paddingHorizontal: 16, paddingBottom: 16, gap: 8 }}>
+          {children}
+        </View>
+      )}
+    </View>
+  );
+}
+
+type Faq = { key: string; title: string; lines: string[] };
+const FAQS: Faq[] = [
+  {
+    key: "clear",
+    title: "A clearer photo helps",
+    lines: [
+      "One item. Good, even light.",
+      "Keep the surface visible. If the result is unclear, follow its explanation and retake the photo.",
+    ],
+  },
+  {
+    key: "result",
+    title: "Understanding your result",
+    lines: [
+      "Ripeness describes visible colour and spotting.",
+      "“Could not assess” means the photo did not give enough evidence. Read the explanation and try again.",
+    ],
+  },
+  {
+    key: "where",
+    title: "Where your photo goes",
+    lines: [
+      "Laptop server mode: the phone sends the photo to your laptop, which does not keep it.",
+      "Preview mode: sample results, and the photo is not analysed.",
+      "Your history keeps its own copy until you delete the scan.",
+    ],
+  },
+  {
+    key: "cant",
+    title: "What a photo can’t tell",
+    lines: [
+      "A photo cannot establish firmness, smell, internal quality, contamination, food safety or a precise remaining shelf life.",
+    ],
+  },
+  {
+    key: "nutrition",
+    title: "Nutrition is a reference",
+    lines: [
+      "Nutrition values are per 100 g from Fruityvice. They do not describe your photographed item or its freshness.",
+    ],
+  },
+];
+
 export function HelpScreen({
   navigation,
 }: NativeStackScreenProps<RootRoutes, "Help">) {
-  const { mode } = useAppController();
+  const { colors: c } = useTheme();
+  const type = useType();
+  const [open, setOpen] = useState<string | null>(FAQS[0]!.key);
+  const toggle = (key: string) =>
+    setOpen((current) => (current === key ? null : key));
+  const faqs: Faq[] =
+    Platform.OS === "web"
+      ? [
+          ...FAQS,
+          {
+            key: "browser",
+            title: "Browser camera access",
+            lines: [
+              "Allow camera access in your browser’s site permissions, then return to Scan and open the camera. Camera access may require a secure browser context.",
+            ],
+          },
+        ]
+      : FAQS;
   return (
     <Screen
-      header={<Header title="RipeWise" back={() => navigation.goBack()} />}
+      header={<Header title="Help & FAQ" back={() => navigation.goBack()} />}
     >
-      <Text style={[styles.title, { fontSize: 30, lineHeight: 38 }]}>
-        A little guidance.
-      </Text>
-      <Text style={styles.body}>Make each photo useful.</Text>
-      <Card soft>
-        <View style={local.titleRow}>
-          <Icon name="camera" />
-          <Text style={[styles.heading, { flex: 1 }]}>
-            A clearer photo helps
-          </Text>
-        </View>
-        <Text style={styles.body}>One item. Good, even light.</Text>
-        <Text style={styles.body}>
-          Keep the surface visible. If the result is unclear, follow its
-          explanation and retake the photo.
+      <View style={{ gap: 6 }}>
+        <Text
+          accessibilityRole="header"
+          style={[type(700, 26, 32), { letterSpacing: -0.5 }]}
+        >
+          A little guidance.
         </Text>
-      </Card>
-      <Card>
-        <Text style={styles.heading}>Understanding your result</Text>
-        <Text style={styles.body}>
-          Ripeness describes visible colour and spotting. Visible condition
-          describes visible damage.
-        </Text>
-        <Text style={styles.body}>
-          “Could not assess” means the photo did not provide enough evidence for
-          that dimension. Read the returned limitation.
-        </Text>
-        <Text style={styles.secondary}>
-          A Demo result is sample content. No model analysis was performed. Demo
-          results stay marked in history.
-        </Text>
-      </Card>
-      <Card soft>
-        <Text style={styles.heading}>Where your photo goes</Text>
-        <Text style={styles.body}>
-          In API mode, the phone sends the photo to your laptop. The laptop
-          keeps the assessment without retaining the uploaded photo. The phone
-          keeps its own copy for your history until you delete the scan.
-        </Text>
-        <Text style={styles.body}>
-          Preview mode produces sample assessments without analysing the photo.
-        </Text>
-      </Card>
-      <Card>
-        <Text style={styles.heading}>What a photo can’t tell</Text>
-        <Text style={styles.body}>
-          A photo cannot establish firmness, smell, internal quality,
-          contamination, food safety or a precise remaining shelf life.
-        </Text>
-      </Card>
-      <Card>
-        <Text style={styles.heading}>Nutrition is a reference</Text>
-        <Text style={styles.body}>
-          Item nutrition is separate information per 100 g from Fruityvice. It
-          does not describe your photographed item or indicate freshness.
-        </Text>
-      </Card>
-      <RowAction
-        title="Connection help"
-        subtitle="Check Wi-Fi and the laptop backend address in Settings."
-        icon="laptop"
-        onPress={showSettings}
-      />
-      {Platform.OS === "web" && (
-        <Card>
-          <Text style={styles.heading}>Browser camera access</Text>
-          <Text style={styles.body}>
-            Allow camera access in your browser’s site permissions, then return
-            to Scan and open the camera. Camera access may require a secure
-            browser context.
-          </Text>
-        </Card>
-      )}
-      <RowAction
-        title="Item appearance guide"
-        subtitle={
-          mode === "preview"
-            ? "Current draft · review pending"
-            : "Current guide from your backend"
-        }
-        icon="leaf"
-        onPress={() => navigation.navigate("Guide")}
-      />
+        <Text style={type(400, 16, 24, c.muted)}>Make each photo useful.</Text>
+      </View>
+      <GroupedCard solid>
+        {faqs.map((faq) => (
+          <FaqRow
+            key={faq.key}
+            title={faq.title}
+            open={open === faq.key}
+            onToggle={() => toggle(faq.key)}
+          >
+            {faq.lines.map((line) => (
+              <Text key={line} style={type(400, 16, 24)}>
+                {line}
+              </Text>
+            ))}
+          </FaqRow>
+        ))}
+      </GroupedCard>
+      <GroupedCard solid inset={70}>
+        <ListRow
+          icon="laptop"
+          title="Connection help"
+          sub="Only for laptop server mode"
+          onPress={showSettings}
+        />
+      </GroupedCard>
     </Screen>
   );
 }
@@ -480,7 +702,9 @@ export function GuideScreen({
   navigation,
   route,
 }: NativeStackScreenProps<RootRoutes, "Guide">) {
-  const { service, mode } = useAppController();
+  const { service } = useAppController();
+  const { colors: c } = useTheme();
+  const type = useType();
   const reference = route.params?.reference;
   const produce =
     route.params?.produce ||
@@ -496,71 +720,163 @@ export function GuideScreen({
   const resource = useResource(load);
   const pName = resource.data?.produce || produce;
   const produceTitle = `${pName.charAt(0).toUpperCase() + pName.slice(1)} guide`;
+  const stages = stagesForProduce(pName as typeof produce);
+  const guide = resource.data;
+  // Stage labels only when each point matches one stage; otherwise the points
+  // are plain numbered tips.
+  const pairStages = guide ? guide.points.length === stages.length : false;
+  const latestAccess = guide?.sources
+    .map((source) => source.accessed_at)
+    .sort()
+    .pop();
+  const differs =
+    !!guide &&
+    !!reference &&
+    (reference.id !== guide.id || reference.version !== guide.version);
   return (
     <Screen
-      header={<Header title="RipeWise" back={() => navigation.goBack()} />}
+      header={<Header title={produceTitle} back={() => navigation.goBack()} />}
     >
-      <View style={local.titleRow}>
-        <View style={{ flex: 1, gap: 8 }}>
-          <Text style={styles.title}>{produceTitle}</Text>
-          <Text style={styles.body}>Visible ripeness, with limits.</Text>
-        </View>
-        <Sprig />
-      </View>
-      <ModeNotice />
       {resource.loading && <Loading label="Loading the current guide…" />}
       {resource.error && (
         <ErrorPanel error={resource.error} retry={resource.refresh} />
       )}
-      {resource.data && (
+      {guide && (
         <>
-          <Badge>{`Current guide · v${resource.data.version}`}</Badge>
-          {mode === "preview" && (
-            <Text style={styles.secondary}>
-              Draft · teammate review pending.
+          <View
+            style={{
+              alignSelf: "flex-start",
+              backgroundColor: c.soft,
+              borderRadius: 14,
+              paddingHorizontal: 12,
+              paddingVertical: 6,
+            }}
+          >
+            <Text style={type(600, 13, 18)}>
+              {`Current guide · v${guide.version}`}
             </Text>
-          )}
-          {reference && (
-            <Card soft>
-              <Text style={styles.body}>
-                {reference.id === resource.data.id &&
-                reference.version === resource.data.version
-                  ? `This scan references the current guide, v${resource.data.version}.`
-                  : `This scan references ${reference.id}, v${reference.version}. You are viewing the current guide, ${resource.data.id}, v${resource.data.version}.`}
-              </Text>
-            </Card>
-          )}
-          <Card>
-            <Text style={styles.heading}>{resource.data.title}</Text>
-            {resource.data.points.map((point, i) => (
-              <View key={i} style={local.guidePoint}>
-                <View style={local.number}>
-                  <Text style={[styles.label, { color: colors.ink }]}>
-                    {i + 1}
-                  </Text>
+          </View>
+          <View
+            style={{
+              backgroundColor: c.card,
+              borderWidth: 1,
+              borderColor: c.line,
+              borderRadius: 24,
+              padding: 20,
+              gap: 14,
+            }}
+          >
+            <Text style={[type(700, 18, 24), { letterSpacing: -0.2 }]}>
+              {guide.title}
+            </Text>
+            {guide.points.map((point, i) => {
+              const stage = pairStages ? stages[i] : undefined;
+              return (
+                <View
+                  key={i}
+                  style={{
+                    flexDirection: "row",
+                    gap: 12,
+                    alignItems: "flex-start",
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 26,
+                      height: 26,
+                      borderRadius: 13,
+                      backgroundColor: c.soft,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Text style={type(700, 12, 16)}>{i + 1}</Text>
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    {stage && (
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 6,
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: 10,
+                            height: 10,
+                            borderRadius: 5,
+                            backgroundColor: stageColour(
+                              pName as typeof produce,
+                              stage,
+                            ),
+                          }}
+                        />
+                        <Text style={type(700, 13, 18, c.accent)}>
+                          {stageName(stage)}
+                        </Text>
+                      </View>
+                    )}
+                    <Text style={type(400, 16, 24)}>{point}</Text>
+                  </View>
                 </View>
-                <Text style={[styles.body, { flex: 1 }]}>{point}</Text>
-              </View>
-            ))}
-          </Card>
-          <Card soft>
-            <Text style={[styles.body, { fontWeight: "700" }]}>
+              );
+            })}
+          </View>
+          <View
+            style={{
+              backgroundColor: c.soft,
+              borderRadius: 24,
+              padding: 20,
+              gap: 4,
+            }}
+          >
+            <Text style={type(600, 16, 24)}>
               Ripeness and condition are different.
             </Text>
-            <Text style={styles.body}>
+            <Text style={type(400, 14, 20, c.muted)}>
               Spotting alone does not establish decay. Internal quality and food
               safety cannot be assessed from a photo.
             </Text>
-          </Card>
-          <Text style={styles.heading}>Sources</Text>
-          {resource.data.sources.map((source, i) => (
-            <View key={`${source.url}-${i}`} style={{ gap: 2 }}>
-              <SourceLink title={source.title} url={source.url} />
-              <Text style={styles.secondary}>
-                Source access recorded {source.accessed_at}
-              </Text>
+          </View>
+          {guide.sources.length > 0 && (
+            <View style={{ gap: 10 }}>
+              <SectionLabel>Sources</SectionLabel>
+              <GroupedCard solid>
+                {guide.sources.map((source, i) => (
+                  <Pressable
+                    key={`${source.url}-${i}`}
+                    accessibilityRole="link"
+                    accessibilityLabel={source.title}
+                    onPress={() => void openSource(source.url)}
+                    style={({ pressed }) => [
+                      {
+                        minHeight: 56,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 14,
+                        paddingHorizontal: 16,
+                        paddingVertical: 12,
+                      },
+                      pressed && { backgroundColor: c.press },
+                    ]}
+                  >
+                    <Text style={[type(600, 16, 22, c.accent), { flex: 1 }]}>
+                      {source.title}
+                    </Text>
+                    <Icon name="link" size={18} color={c.accent} />
+                  </Pressable>
+                ))}
+              </GroupedCard>
             </View>
-          ))}
+          )}
+          {differs && reference ? (
+            <InfoLine>
+              {`This scan used ${reference.id}, v${reference.version}. You are viewing the current guide, v${guide.version}.`}
+            </InfoLine>
+          ) : latestAccess ? (
+            <InfoLine>{`Sources last accessed ${latestAccess}.`}</InfoLine>
+          ) : null}
         </>
       )}
     </Screen>
@@ -570,120 +886,67 @@ export function GuideScreen({
 export function AboutScreen({
   navigation,
 }: NativeStackScreenProps<RootRoutes, "About">) {
+  const { colors: c, dark } = useTheme();
+  const type = useType();
+  const { mode } = useAppController();
+  const card = {
+    backgroundColor: dark ? c.card : "#FFFFFF",
+    borderWidth: 1,
+    borderColor: dark ? "rgba(255,255,255,0.1)" : c.line,
+    borderRadius: 24,
+    padding: 20,
+    gap: 6,
+  } as const;
   return (
     <Screen
-      header={<Header title="RipeWise" back={() => navigation.goBack()} />}
+      header={
+        <Header title="About RipeWise" back={() => navigation.goBack()} />
+      }
     >
-      <View style={local.titleRow}>
-        <Text style={styles.title}>Banana, apple and tomato.</Text>
-        <Sprig />
-      </View>
-      <Text style={styles.body}>
-        RipeWise helps you understand visible ripeness and condition so you can
-        make your own item-selection decisions.
-      </Text>
-      <Card soft>
-        <Icon name="leaf" size={36} />
-        <Text style={styles.heading}>Your observations, your choice.</Text>
-        <Text style={styles.body}>
-          Ripeness, visible damage and food safety are different questions. A
-          photo does not establish internal quality or a precise remaining shelf
-          life.
+      <View style={{ alignItems: "center", gap: 10, paddingTop: 8 }}>
+        <RipeWiseLogo size={76} />
+        <View style={{ alignItems: "center", gap: 2 }}>
+          <Text style={[type(700, 26, 32), { letterSpacing: -0.5 }]}>
+            RipeWise
+          </Text>
+          <Text style={type(400, 14, 20, c.muted)}>Version {appVersion}</Text>
+        </View>
+        <Text style={[type(400, 16, 24), { textAlign: "center" }]}>
+          Understand visible ripeness, and make your own choices.
         </Text>
-      </Card>
-      <RowAction
-        title="Help & FAQ"
-        subtitle="How capture, history and nutrition work"
-        icon="help"
-        onPress={showHelp}
-      />
-      <RowAction
-        title="Item appearance guide"
-        subtitle="Read the guide and source references"
-        icon="leaf"
-        onPress={() => navigation.navigate("Guide")}
-      />
-      <RowAction
-        title="Connection settings"
-        subtitle="Preview or laptop API mode"
-        icon="laptop"
-        onPress={showSettings}
-      />
+      </View>
+      <View style={card}>
+        <Text style={type(700, 13, 18, c.accent)}>Recognised today</Text>
+        <Text style={type(600, 16, 24)}>Banana · Apple · Tomato</Text>
+        <Text style={type(400, 14, 20, c.muted)}>
+          Other items are answered with “not supported yet”. More can be added
+          as the model learns them.
+        </Text>
+      </View>
+      <View style={card}>
+        <Text style={type(700, 13, 18, c.accent)}>How it works</Text>
+        <Text style={type(400, 16, 24)}>
+          {mode === "preview"
+            ? "In preview mode the app shows sample results and does not analyse your photo. With a laptop server, a vision model reads the photo and names the ripeness stage. No account is needed."
+            : "A vision model on your laptop server reads the photo and names the ripeness stage. In preview mode the app shows sample results instead. No account is needed."}
+        </Text>
+      </View>
+      <View style={card}>
+        <Text style={type(700, 13, 18, c.accent)}>Credits</Text>
+        <Text style={type(400, 14, 20, c.muted)}>
+          Model: Qwen3.5-0.8B with RipeWise ripeness add-ons, on the laptop
+          server.
+        </Text>
+        <Text style={type(400, 14, 20, c.muted)}>
+          Guide sources: USDA. Nutrition: Fruityvice.
+        </Text>
+        <Text style={type(400, 14, 20, c.muted)}>
+          Open-source licences and dataset credits.
+        </Text>
+      </View>
+      <Text style={[type(400, 12, 16, c.muted), { textAlign: "center" }]}>
+        A university project
+      </Text>
     </Screen>
   );
 }
-
-const local = StyleSheet.create({
-  titleRow: { flexDirection: "row", alignItems: "center", gap: 16 },
-  modeOption: {
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 24,
-    padding: 20,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 16,
-    minHeight: 64,
-  },
-  radio: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: colors.accent,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  input: {
-    minHeight: 52,
-    backgroundColor: colors.canvas,
-    borderWidth: 1,
-    borderColor: colors.accent,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    color: colors.ink,
-    fontSize: 16,
-  },
-  iconBadge: {
-    width: 44,
-    height: 44,
-    backgroundColor: colors.soft,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  scrim: {
-    flex: 1,
-    backgroundColor: "rgba(20,40,26,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 24,
-  },
-  dialog: {
-    width: "100%",
-    maxWidth: 480,
-    backgroundColor: colors.canvas,
-    borderRadius: 28,
-    padding: 24,
-    gap: 20,
-  },
-  guidePoint: {
-    flexDirection: "row",
-    gap: 12,
-    alignItems: "flex-start",
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingTop: 16,
-  },
-  number: {
-    minWidth: 26,
-    minHeight: 26,
-    borderRadius: 13,
-    backgroundColor: colors.soft,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 4,
-  },
-});

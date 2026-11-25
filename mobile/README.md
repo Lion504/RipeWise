@@ -1,6 +1,6 @@
 # RipeWise phone UI
 
-Expo / React Native Android interface with a browser preview. The light theme uses fresh green surfaces, shared controls and flexible layouts based on the mobile design. Preview mode is enabled on first launch.
+Expo / React Native Android interface with a browser preview. Light and dark themes (Settings → Appearance: Light, Dark or System) with fresh green surfaces, glass controls and flexible layouts based on the version 2 design. Preview mode is enabled on first launch.
 
 ## Run locally
 
