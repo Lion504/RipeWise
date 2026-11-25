@@ -1,10 +1,10 @@
 # RipeWise
 
-A banana-first Android school project helping buyers compare visible ripeness and condition and make their own produce-selection decisions.
+An Android school project that reads the visible ripeness stage of a banana, apple or tomato from one photo, to help buyers make their own produce-selection decisions.
 
-**Status:** the Expo phone UI supports camera capture, local sample previews, history, facts and settings. See the [mobile app instructions](mobile/README.md). The FastAPI endpoints, SQLite storage, LangChain tool adapter and MCP server are implemented in `backend/`. Physical phone-to-backend mock-mode, SQLite and nutrition-provider flows passed. Local model assessment remains unready after invalid output and visible recognition errors; see [verified results and limitations](docs/TEST_RESULTS.md).
+**Status:** the Expo phone app has light and dark themes and covers camera capture with a square crop, the assessment result with a stage scale, a 7-day history with compare, nutrition facts, settings and a sample mode that needs no server. See the [mobile app instructions](mobile/README.md). The FastAPI endpoints, SQLite storage, LangChain tool adapter and MCP server are implemented in `backend/`. With the model server running, a scan names the fruit and grades its ripeness through the add-ons; see [verified results and limitations](docs/TEST_RESULTS.md).
 
-## Planned stack
+## Stack
 
 - Android: Expo / React Native and TypeScript, managed with Bun.
 - Backend: Python FastAPI, LangChain and SQLite, managed with uv.
