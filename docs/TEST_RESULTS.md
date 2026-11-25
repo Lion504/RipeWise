@@ -32,7 +32,7 @@ Package `fi.ripewise.mobile`, version 0.1.0, arm64-v8a, minimum API 24 / target 
 - APK SHA256: `dd9ea5b21121e56a08cb581adb5c58ab3fe9587dff4d378d2c902748fad34e87`
 - Size: **35,042,316 bytes**
 - Incremental native build: **successful in 8 seconds**; recorded source inputs remained unchanged during the build.
-- Includes the apple-and-carrot icon, history-pagination retry correction and Android reset-dialog tap correction.
+- Includes the apple-and-carrot icon (later replaced by the ripeness dial icon), history-pagination retry correction and Android reset-dialog tap correction.
 
 Native results belong to this exact APK and frozen test inputs. Earlier builds are recorded separately below.
 
@@ -81,7 +81,7 @@ Historical APK scopes are retained without transferring their acceptance to the 
 
 - `01f401d9`: pagination correction included; emulator **3/3** passed under V5 with eleven nested flows. Physical testing then exposed the reset-dialog defect. This is historical evidence, not current phone acceptance.
 - `0d66515d`: earlier UI/banana-icon build; emulator **3/3** and earlier recovery/layout qualifications passed.
-- `2f855c88`: apple-and-carrot icon update; installed hash and phone launcher icon verified. Full suites were not rerun for that icon-only build.
+- `2f855c88`: apple-and-carrot icon update (later replaced by the ripeness dial icon); installed hash and phone launcher icon verified. Full suites were not rerun for that icon-only build.
 
 At the end of the earlier native-only phase, both targets were returned to Preview mode for local review; the phone was verified with three sample records and Scan home. The later integration handoff state is described above. Final installed APK hashes were rechecked; original phone display/animation settings and the emulator handwriting setting were restored.
 
