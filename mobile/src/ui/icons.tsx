@@ -85,21 +85,3 @@ export function Icon({
     </Svg>
   );
 }
-
-export function Sprig() {
-  const { colors } = useTheme();
-  return (
-    <Svg
-      width={48}
-      height={60}
-      viewBox="0 0 52 64"
-      fill="none"
-      stroke={colors.accent}
-      strokeWidth={1.3}
-      opacity={0.6}
-      accessible={false}
-    >
-      <Path d="M8 60C18 45 27 27 35 5M20 36C3 33 0 19 1 14c14 0 24 7 19 22zM28 20C27 7 39 0 49 2c-1 14-7 21-21 18zM13 50c13 0 24-8 28-18-17-2-27 5-28 18z" />
-    </Svg>
-  );
-}

@@ -7,7 +7,6 @@ import React, {
 } from "react";
 import {
   AccessibilityInfo,
-  Platform,
   StyleSheet,
   useColorScheme,
   type TextStyle,
@@ -343,8 +342,6 @@ export function shadowStyle(shadow: Shadow, opaque = false): ViewStyle {
     elevation: opaque ? shadow.elevation : 0,
   };
 }
-
-export const font = Platform.OS === "android" ? "Roboto" : undefined;
 
 export type Theme = {
   colors: Palette;
