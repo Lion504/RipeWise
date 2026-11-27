@@ -2,7 +2,7 @@
   "expo": {
     "name": "RipeWise",
     "slug": "ripewise",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "scheme": "ripewise",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#F5F9F3",
@@ -32,6 +32,7 @@
         }
       ],
       "./plugins/withLocalApi.js",
+      "./plugins/withReleaseSigning.js",
       "expo-font",
       [
         "expo-splash-screen",
