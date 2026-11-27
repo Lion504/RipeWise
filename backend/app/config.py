@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     model_thinking_budget: int | None = Field(default=512, ge=0)
     model_thinking: bool = True
     model_scan_guide_tool: bool = True
+    # pipeline: the two-pass scan as one function; graph: the same calls run as
+    # LangGraph agents (app.services.scan_graph).
+    model_scan_flow: Literal["pipeline", "graph"] = "pipeline"
     database_path: str = "backend/data/ripewise.db"
     expo_public_api_url: str = "http://192.168.1.100:8000"
     cors_origins: list[str] = ["*"]

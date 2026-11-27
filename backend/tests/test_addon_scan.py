@@ -39,6 +39,19 @@ from app.services.inference import (
     generate_mock_scan,
     run_inference,
 )
+from app.services.scan_graph import execute_graph_inference
+
+# Every test here runs against both flows: they must make the same model calls
+# and return the same scans.
+SCAN_FLOWS = {"pipeline": execute_addon_inference, "graph": execute_graph_inference}
+scan_photo = execute_addon_inference
+
+
+@pytest.fixture(autouse=True, params=list(SCAN_FLOWS))
+def scan_flow(request, monkeypatch):
+    monkeypatch.setitem(globals(), "scan_photo", SCAN_FLOWS[request.param])
+    return request.param
+
 
 # Recorded from the tested "simple" setup (app.eval_experiments) before the move.
 TESTED_PROMPT_SHA256 = (
@@ -99,7 +112,7 @@ def reply(**fields) -> AIMessage:
 
 async def scan_with(db_conn, responses, expected=None, settings=None):
     llm = MockLLM(responses)
-    scan = await execute_addon_inference(
+    scan = await scan_photo(
         db_conn,
         make_test_image_bytes(),
         expected,
@@ -283,7 +296,7 @@ async def test_lora_field_reaches_the_http_request_body(db_conn):
         max_retries=0,
         http_async_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
     )
-    scan = await execute_addon_inference(
+    scan = await scan_photo(
         db_conn,
         make_test_image_bytes(),
         "apple",
@@ -392,7 +405,7 @@ async def test_invalid_twice_raises_invalid_model_response(db_conn, which):
 async def test_connection_failure_is_unavailable(db_conn):
     llm = MockLLM([APIConnectionError(request=httpx.Request("POST", "http://x"))])
     with pytest.raises(ModelUnavailableError):
-        await execute_addon_inference(
+        await scan_photo(
             db_conn,
             make_test_image_bytes(),
             None,
@@ -406,7 +419,7 @@ async def test_connection_failure_is_unavailable(db_conn):
 async def test_timeout_is_model_timeout(db_conn):
     llm = MockLLM([APITimeoutError(request=httpx.Request("POST", "http://x"))])
     with pytest.raises(ModelTimeoutError):
-        await execute_addon_inference(
+        await scan_photo(
             db_conn,
             make_test_image_bytes(),
             None,
@@ -533,9 +546,7 @@ async def test_guide_request_body_has_tools_and_plain_model(db_conn):
         max_retries=0,
         http_async_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
     )
-    scan = await execute_addon_inference(
-        db_conn, make_test_image_bytes(), "apple", TOOL_ON, llm=llm
-    )
+    scan = await scan_photo(db_conn, make_test_image_bytes(), "apple", TOOL_ON, llm=llm)
 
     assert scan.guide.id == PRODUCE_GUIDE_KEYS["apple"]
     assert len(bodies) == 3

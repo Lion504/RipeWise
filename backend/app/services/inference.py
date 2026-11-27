@@ -587,33 +587,16 @@ async def execute_addon_inference(
     start_time = time.perf_counter()
     if llm is None:
         llm = _build_chat_model(settings)
+    image_url = model_image_url(image_bytes, image_mime_type)
 
-    prepared = prepare_for_model(image_bytes, mime_type=image_mime_type)
-    image_url = f"data:{image_mime_type};base64,{base64.b64encode(prepared).decode()}"
-
-    fruit = await _ask_pass(
-        _pass_model(llm, PASS1_FORMAT, LORA_IDS["pass1"]),
-        _pass_messages(PASS1_PROMPT, PASS1_USER, image_url),
-        "produce",
-        PASS1_ENUM,
-    )
+    fruit = await sort_fruit(llm, image_url)
     if fruit == "none":
         return _addon_scan("unsupported", None, None, UNSUPPORTED_TEXTS, [], start_time)
     if fruit == "unclear":
         return _addon_scan("unclear", None, None, UNCLEAR_PHOTO_TEXTS, [], start_time)
 
-    extra: list[str] = []
-    if expected_produce and expected_produce != fruit:
-        extra.append(
-            f"The photo looks like {_a(fruit)}, not the {expected_produce} you selected."
-        )
-
-    stage = await _ask_pass(
-        _pass_model(llm, stage_format(fruit), LORA_IDS[fruit]),
-        _pass_messages(stage_prompt(fruit), STAGE_USER, image_url),
-        "stage",
-        STAGE_ENUM[fruit],
-    )
+    extra = pick_mismatch_note(expected_produce, fruit)
+    stage = await grade_stage(llm, fruit, image_url)
     if stage == "unclear":
         return _addon_scan(
             "unclear", fruit, None, UNCLEAR_STAGE_TEXTS, extra, start_time
@@ -623,8 +606,57 @@ async def execute_addon_inference(
     scan = _addon_scan(
         "assessed", fruit, ripeness, result_texts(fruit, ripeness), extra, start_time
     )
-    # The stored guide is read after the answers are final, so a database error
-    # is never mistaken for an invalid model answer.
+    guide = await find_scan_guide(conn, llm, settings, fruit, ripeness)
+    return scan.model_copy(update={"guide": guide}) if guide else scan
+
+
+# Steps of the add-on scan, shared by execute_addon_inference and the scan graph
+# (app.services.scan_graph), so both flows send exactly the same model calls.
+
+
+def model_image_url(image_bytes: bytes, image_mime_type: str) -> str:
+    """Shrink the photo for the model and encode it as a data URL."""
+    prepared = prepare_for_model(image_bytes, mime_type=image_mime_type)
+    return f"data:{image_mime_type};base64,{base64.b64encode(prepared).decode()}"
+
+
+async def sort_fruit(llm: Any, image_url: str) -> str:
+    """Pass 1 (add-on 0): banana, apple, tomato, none or unclear."""
+    return await _ask_pass(
+        _pass_model(llm, PASS1_FORMAT, LORA_IDS["pass1"]),
+        _pass_messages(PASS1_PROMPT, PASS1_USER, image_url),
+        "produce",
+        PASS1_ENUM,
+    )
+
+
+async def grade_stage(llm: Any, fruit: str, image_url: str) -> str:
+    """Pass 2 (that fruit's add-on): the fruit's own stage, or unclear."""
+    return await _ask_pass(
+        _pass_model(llm, stage_format(fruit), LORA_IDS[fruit]),
+        _pass_messages(stage_prompt(fruit), STAGE_USER, image_url),
+        "stage",
+        STAGE_ENUM[fruit],
+    )
+
+
+def pick_mismatch_note(expected_produce: str | None, fruit: str) -> list[str]:
+    """A limitation when the user's pick differs from the fruit the model named."""
+    if expected_produce and expected_produce != fruit:
+        return [
+            f"The photo looks like {_a(fruit)}, not the {expected_produce} you selected."
+        ]
+    return []
+
+
+async def find_scan_guide(
+    conn: sqlite3.Connection, llm: Any, settings: Settings, fruit: str, ripeness: str
+) -> GuideRef | None:
+    """The stored guide for an assessed scan: by tool call, else by direct lookup.
+
+    It runs after the answers are final, so a database error is never mistaken
+    for an invalid model answer.
+    """
     guide = None
     if settings.model_scan_guide_tool:
         guide, reason = await _guide_from_tool(conn, llm, fruit, ripeness)
@@ -636,7 +668,7 @@ async def execute_addon_inference(
         points = find_guide_points(conn, PRODUCE_GUIDE_KEYS[fruit], stage=ripeness)
         if points:
             guide = points[0].guide
-    return scan.model_copy(update={"guide": guide}) if guide else scan
+    return guide
 
 
 async def run_inference(
@@ -657,9 +689,17 @@ async def run_inference(
             conn, produce=expected_produce or "banana", duration_ms=elapsed_ms
         )
 
+    if settings.model_scan_flow == "graph":
+        # Imported here: scan_graph builds on the helpers in this module.
+        from app.services.scan_graph import execute_graph_inference
+
+        execute_scan = execute_graph_inference
+    else:
+        execute_scan = execute_addon_inference
+
     try:
         with anyio.fail_after(settings.model_timeout_seconds):
-            return await execute_addon_inference(
+            return await execute_scan(
                 conn,
                 image_bytes,
                 expected_produce,
