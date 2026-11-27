@@ -5,7 +5,7 @@
 // the same shape as a scan from the backend API.
 import type { Produce, Scan } from "../types";
 import {
-  ADDON_MODEL_LABEL,
+  PHONE_MODEL_LABEL,
   PASS1_ENUM,
   PASS1_PROMPT,
   PASS1_USER,
@@ -128,7 +128,7 @@ export async function runScan(
     guide: null,
     inference: {
       mode: "model",
-      model: ADDON_MODEL_LABEL,
+      model: PHONE_MODEL_LABEL,
       duration_ms: Math.max(1, now() - started),
     },
   });

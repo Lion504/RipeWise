@@ -242,6 +242,8 @@ export function AppProvider({ children }: React.PropsWithChildren) {
   const cancelDownload = useCallback(() => download.current?.abort(), []);
   const redownload = useCallback(async () => {
     download.current?.abort();
+    // Let the aborted download finish first, so it cannot recreate a .part file.
+    while (download.current) await new Promise((r) => setTimeout(r, 50));
     await host.release();
     try {
       deleteModel();
@@ -256,8 +258,6 @@ export function AppProvider({ children }: React.PropsWithChildren) {
       error: undefined,
     }));
     if (current.current.mode === "phone") await update({ mode: "preview" });
-    // Wait for an aborted download to let go before starting the new one.
-    while (download.current) await new Promise((r) => setTimeout(r, 50));
     startDownload(true);
   }, [host, startDownload, update]);
   const phone = useMemo<PhoneModel>(
@@ -276,10 +276,12 @@ export function AppProvider({ children }: React.PropsWithChildren) {
     if (
       ready &&
       settings.mode === "phone" &&
-      (model.phase === "absent" || model.phase === "error")
+      (!support.supported ||
+        model.phase === "absent" ||
+        model.phase === "error")
     )
       void update({ mode: "preview" }).catch(() => undefined);
-  }, [ready, settings.mode, model.phase, update]);
+  }, [ready, settings.mode, model.phase, support, update]);
   const service = useMemo(
     () =>
       settings.mode === "preview"

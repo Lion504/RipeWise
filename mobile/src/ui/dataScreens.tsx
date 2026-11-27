@@ -9,6 +9,7 @@ import { Animated, Image, Pressable, Text, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAppController } from "../controller";
+import { deleteTempPhoto } from "../tempPhoto";
 import { produceName } from "../compare";
 import { deletePhoto, photoUri } from "../photoStore";
 import type { Condition, Photo, Produce, Ripeness, Scan } from "../types";
@@ -403,6 +404,10 @@ export function ResultScreen({
   route,
 }: NativeStackScreenProps<ScanRoutes, "Result">) {
   const { scan } = route.params;
+  // The photo came from the camera as a temporary file: remove it when the
+  // result is closed (history keeps its own copy).
+  const tempUri = useRef(route.params.photo?.uri);
+  useEffect(() => () => deleteTempPhoto(tempUri.current), []);
   return (
     <Screen
       header={

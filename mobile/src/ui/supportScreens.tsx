@@ -72,6 +72,8 @@ export function SettingsScreen({
   const [health, setHealth] = useState<Health>();
   const [error, setError] = useState<DisplayError>();
   const [notice, setNotice] = useState<string>();
+  // A notice about one mode is hidden once another mode is active.
+  const [noticeMode, setNoticeMode] = useState<AppMode | null>(null);
   const [reset, setReset] = useState(false);
   const [deleteAsk, setDeleteAsk] = useState(false);
   // Saved scans in the active history: undefined while counting, null if unknown.
@@ -115,7 +117,8 @@ export function SettingsScreen({
     setNotice(undefined);
     try {
       await app.setMode(mode);
-      if (focused.current)
+      if (focused.current) {
+        setNoticeMode(mode);
         setNotice(
           mode === "preview"
             ? "Preview mode selected. Sample data stays separate from other history."
@@ -123,6 +126,7 @@ export function SettingsScreen({
               ? "On this phone selected. Photos are assessed on the phone, with no network."
               : "Laptop server selected. Assessments use your configured backend.",
         );
+      }
     } catch (reason) {
       if (focused.current) setError(displayError(reason));
     } finally {
@@ -149,13 +153,16 @@ export function SettingsScreen({
     setError(undefined);
     try {
       await app.setKeepHistory(value);
-      if (focused.current && value !== "all")
+      if (focused.current && value !== "all") {
+        setNoticeMode(app.mode);
         setNotice(
           app.mode === "api"
             ? `After each new scan, older scans are deleted from your laptop history, keeping the newest ${value}.`
-            : `After each new scan, older sample scans are deleted, keeping the newest ${value}.`,
+            : app.mode === "phone"
+              ? `After each new scan, older scans are deleted from this phone, keeping the newest ${value}.`
+              : `After each new scan, older sample scans are deleted, keeping the newest ${value}.`,
         );
-      else if (focused.current) setNotice(undefined);
+      } else if (focused.current) setNotice(undefined);
     } catch (reason) {
       if (focused.current) setError(displayError(reason));
     }
@@ -442,7 +449,7 @@ export function SettingsScreen({
           </Card>
         )}
         {error && <ErrorPanel error={error} retry={() => void check()} />}
-        {notice && (
+        {notice && (noticeMode === null || noticeMode === app.mode) && (
           <Text accessibilityLiveRegion="polite" style={type(400, 16, 24)}>
             {notice}
           </Text>

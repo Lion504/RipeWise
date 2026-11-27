@@ -32,6 +32,9 @@ describe("on-phone scan", () => {
       selection_note: "The photo suggests a ripe apple.",
     });
     expect(scan.limitations).toHaveLength(3);
+    expect(scan.inference.model).toBe(
+      "qwen3.5-0.8b + ripeness add-ons (release 371805b)",
+    );
     expect(() => parseScan(JSON.parse(JSON.stringify(scan)))).not.toThrow();
   });
 

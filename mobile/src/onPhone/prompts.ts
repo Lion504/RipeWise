@@ -5,6 +5,7 @@
 // add-ons were trained with exactly these words: change them only together
 // with a new training round.
 import type { Produce, Ripeness } from "../types";
+import { MODEL_REVISION } from "./manifest";
 
 export type Pass1Answer = "banana" | "apple" | "tomato" | "none" | "unclear";
 
@@ -147,4 +148,5 @@ export const UNCLEAR_STAGE_TEXTS: Texts = {
   limitations: ["No ripeness stage is given for an unclear photo."],
 };
 
-export const ADDON_MODEL_LABEL = "qwen3.5-0.8b + ripeness add-ons r29";
+/** Label stored with phone scans: the released add-ons, by pinned revision. */
+export const PHONE_MODEL_LABEL = `qwen3.5-0.8b + ripeness add-ons (release ${MODEL_REVISION.slice(0, 7)})`;

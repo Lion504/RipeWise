@@ -25,6 +25,7 @@ import Svg, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
+import { deleteTempPhoto } from "../tempPhoto";
 import { useFocusEffect, useIsFocused } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAppController } from "../controller";
@@ -725,6 +726,8 @@ export function CaptureScreen({
       };
       // Cut the centred square the preview shows; keep the original if it fails.
       const squared = await cropToSquare(original);
+      // The full-size camera file is not needed once the square exists.
+      if (squared.uri !== original.uri) deleteTempPhoto(original.uri);
       await flashShutter();
       if (active.current && focusedRef.current)
         navigation.navigate("Review", { photo: squared });
@@ -985,6 +988,16 @@ export function ReviewScreen({
   const controller = useRef<AbortController | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const typed = useRef(false);
+  // The temporary photo is deleted when this screen goes away, unless the
+  // result screen takes it over (it shows the photo and deletes it itself).
+  const handedOff = useRef(false);
+  const photoUri = useRef(route.params.photo.uri);
+  useEffect(
+    () => () => {
+      if (!handedOff.current) deleteTempPhoto(photoUri.current);
+    },
+    [],
+  );
   const clearTimer = () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
@@ -1055,12 +1068,14 @@ export function ReviewScreen({
       typed.current = false;
       setLocked({ ripeness: scan.ripeness, produce: scan.produce });
       setResultLines({ lines });
-      const open = () =>
+      const open = () => {
+        handedOff.current = true;
         navigation.replace("Result", {
           scan,
           photo: route.params.photo,
           sample: route.params.sample,
         });
+      };
       // Open at the planned time once typing is done; if typing is late, wait
       // at most 300 ms more (the lines are then shown in full).
       timer.current = setTimeout(
