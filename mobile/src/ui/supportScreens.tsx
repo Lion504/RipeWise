@@ -11,6 +11,9 @@ import {
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAppController } from "../controller";
+import { MODEL_TOTAL_MB } from "../onPhone/manifest";
+import { GlassButton } from "./glass";
+import { DownloadProgress, downloadLine } from "./modelDownload";
 import { createApiService, normalizeBackendUrl } from "../services";
 import { stagesFor as stagesForProduce } from "../stages";
 import type { AppMode, Appearance, Health, KeepHistory } from "../types";
@@ -115,8 +118,10 @@ export function SettingsScreen({
       if (focused.current)
         setNotice(
           mode === "preview"
-            ? "Preview mode selected. Sample data stays separate from laptop history."
-            : "Laptop server selected. Assessments use your configured backend.",
+            ? "Preview mode selected. Sample data stays separate from other history."
+            : mode === "phone"
+              ? "On this phone selected. Photos are assessed on the phone, with no network."
+              : "Laptop server selected. Assessments use your configured backend.",
         );
     } catch (reason) {
       if (focused.current) setError(displayError(reason));
@@ -240,7 +245,11 @@ export function SettingsScreen({
     else void Linking.openSettings();
   };
   const historyName =
-    app.mode === "preview" ? "sample history" : "laptop history";
+    app.mode === "preview"
+      ? "sample history"
+      : app.mode === "phone"
+        ? "history on this phone"
+        : "laptop history";
   const countText =
     count === undefined
       ? "Counting…"
@@ -268,10 +277,30 @@ export function SettingsScreen({
             <RadioRow
               icon="flash"
               title="On this phone"
-              sub="Not available yet"
-              checked={false}
-              disabled
-              onPress={() => undefined}
+              sub={
+                !app.phone.support.supported
+                  ? `Not supported. ${app.phone.support.reason}`
+                  : app.phone.model.phase === "ready"
+                    ? "Works offline. Photos stay on the phone."
+                    : app.phone.model.phase === "checking"
+                      ? "Checking the model…"
+                      : app.phone.model.phase === "downloading"
+                        ? downloadLine(app.phone.model)
+                        : `Needs a one-time download of ${MODEL_TOTAL_MB} MB. Tap to start.`
+              }
+              checked={app.mode === "phone"}
+              disabled={
+                pending ||
+                checking ||
+                !app.phone.support.supported ||
+                app.phone.model.phase === "checking" ||
+                app.phone.model.phase === "downloading"
+              }
+              onPress={() =>
+                app.phone.model.phase === "ready"
+                  ? void changeMode("phone")
+                  : app.phone.startDownload(true)
+              }
             />
             <RadioRow
               icon="laptop"
@@ -291,6 +320,27 @@ export function SettingsScreen({
             />
           </GroupedCard>
         </View>
+        {app.phone.support.supported &&
+          (app.phone.model.phase === "downloading" ||
+            app.phone.model.phase === "error" ||
+            (app.phone.model.phase === "absent" &&
+              app.phone.model.doneBytes > 0)) && (
+            <GroupedCard>
+              <View style={{ padding: 16, gap: 10 }}>
+                <DownloadProgress phone={app.phone} />
+                {app.phone.model.phase !== "downloading" && (
+                  <GlassButton
+                    height={48}
+                    onPress={() => app.phone.startDownload(true)}
+                  >
+                    {app.phone.model.phase === "error"
+                      ? "Try again"
+                      : "Resume download"}
+                  </GlassButton>
+                )}
+              </View>
+            </GroupedCard>
+          )}
         {app.mode === "api" && (
           <View
             style={{
@@ -615,6 +665,7 @@ const FAQS: Faq[] = [
     key: "where",
     title: "Where your photo goes",
     lines: [
+      "On this phone: the photo is assessed by the model on the phone and goes nowhere.",
       "Laptop server mode: the phone sends the photo to your laptop, which does not keep it.",
       "Preview mode: sample results, and the photo is not analysed.",
       "Your history keeps its own copy until you delete the scan.",
@@ -927,15 +978,17 @@ export function AboutScreen({
         <Text style={type(700, 13, 18, c.accent)}>How it works</Text>
         <Text style={type(400, 16, 24)}>
           {mode === "preview"
-            ? "In preview mode the app shows sample results and does not analyse your photo. With a laptop server, a vision model reads the photo and names the ripeness stage. No account is needed."
-            : "A vision model on your laptop server reads the photo and names the ripeness stage. In preview mode the app shows sample results instead. No account is needed."}
+            ? "In preview mode the app shows sample results and does not analyse your photo. On this phone or with a laptop server, a vision model reads the photo and names the ripeness stage. No account is needed."
+            : mode === "phone"
+              ? "A vision model on this phone reads the photo and names the ripeness stage, with no network needed. In preview mode the app shows sample results instead. No account is needed."
+              : "A vision model on your laptop server reads the photo and names the ripeness stage. In preview mode the app shows sample results instead. No account is needed."}
         </Text>
       </View>
       <View style={card}>
         <Text style={type(700, 13, 18, c.accent)}>Credits</Text>
         <Text style={type(400, 14, 20, c.muted)}>
-          Model: Qwen3.5-0.8B with RipeWise ripeness add-ons, on the laptop
-          server.
+          Model: Qwen3.5-0.8B with RipeWise ripeness add-ons, on this phone or
+          on the laptop server.
         </Text>
         <Text style={type(400, 14, 20, c.muted)}>
           Guide sources: USDA. Nutrition: Fruityvice.

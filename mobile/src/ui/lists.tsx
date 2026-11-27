@@ -534,7 +534,11 @@ export function ModePill() {
       }}
     >
       <Text style={type(600, 13, 18)}>
-        {mode === "preview" ? "Preview mode" : "Laptop server"}
+        {mode === "preview"
+          ? "Preview mode"
+          : mode === "phone"
+            ? "On this phone"
+            : "Laptop server"}
       </Text>
     </View>
   );

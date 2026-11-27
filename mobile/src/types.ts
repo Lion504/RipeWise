@@ -1,4 +1,4 @@
-export type AppMode = "preview" | "api";
+export type AppMode = "preview" | "api" | "phone";
 export type Appearance = "light" | "dark" | "system";
 export type KeepHistory = "50" | "200" | "all";
 export type Settings = {

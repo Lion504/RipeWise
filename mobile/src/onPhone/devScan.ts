@@ -2,7 +2,7 @@
 // document folder holds `devscan/photos.json` (a list of {name, uri, width,
 // height}), the photos are scanned through the on-phone service and the results
 // and timings are written to the log (tag ReactNativeJS, prefix "[onphone]").
-// The model lives in `<document folder>/model` (pushed with adb for now).
+// The model lives in `<document folder>/model` (the app downloads it there).
 import { Platform } from "react-native";
 
 declare const __DEV__: boolean;
@@ -24,11 +24,23 @@ async function main() {
     const dir = new fs.Directory(fs.Paths.document, "model").uri;
     const t0 = Date.now();
     const scanner = await createOnPhoneScanner(dir, say);
+    // The same service the app uses, so the scans also land in History.
+    const AsyncStorage = (
+      require("@react-native-async-storage/async-storage") as {
+        default: import("../types").StorageAdapter;
+      }
+    ).default;
+    const { createPhoneService } =
+      require("./phoneService") as typeof import("./phoneService");
+    const service = createPhoneService({
+      storage: AsyncStorage,
+      getScanner: async () => scanner,
+    });
     try {
       say(`ready after ${Date.now() - t0} ms`);
       for (const p of photos) {
         const t = Date.now();
-        const scan = await scanner.scan(p);
+        const scan = await service.analysePhoto(p);
         say(
           `RESULT ${p.name} total=${Date.now() - t} ms ${JSON.stringify({
             status: scan.status,

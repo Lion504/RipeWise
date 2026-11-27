@@ -10,6 +10,17 @@ import React, {
 import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { deletePhoto, savePhoto } from "./photoStore";
+import { createOnPhoneScanner } from "./onPhone";
+import { DownloadError } from "./onPhone/download";
+import { createScannerHost, type HostState } from "./onPhone/host";
+import { MODEL_TOTAL_BYTES } from "./onPhone/manifest";
+import {
+  modelDir,
+  readModelStatus,
+  startModelDownload,
+} from "./onPhone/modelStore";
+import { createPhoneService } from "./onPhone/phoneService";
+import { deviceSupport, type Support } from "./onPhone/support";
 import {
   AppError,
   createApiService,
@@ -30,7 +41,26 @@ import type {
   Settings,
 } from "./types";
 
+export type ModelState = {
+  phase: "checking" | "absent" | "downloading" | "ready" | "error";
+  doneBytes: number;
+  totalBytes: number;
+  /** All bytes are here and the files are being checked. */
+  verifying: boolean;
+  error?: string;
+};
+export type PhoneModel = {
+  support: Support;
+  model: ModelState;
+  /** "loading" while a scan is waiting for the model to start. */
+  loadState: HostState;
+  /** Starts or resumes the download; `thenUse` switches to "On this phone" when done. */
+  startDownload(thenUse?: boolean): void;
+  cancelDownload(): void;
+};
+
 type Controller = {
+  phone: PhoneModel;
   ready: boolean;
   storageError: string | null;
   mode: AppMode;
@@ -63,6 +93,35 @@ export function AppProvider({ children }: React.PropsWithChildren) {
   const [ready, setReady] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(null);
   const preview = useMemo(() => createPreviewService(AsyncStorage), []);
+  const support = useMemo(() => deviceSupport(), []);
+  const [model, setModel] = useState<ModelState>({
+    phase: "checking",
+    doneBytes: 0,
+    totalBytes: MODEL_TOTAL_BYTES,
+    verifying: false,
+  });
+  const host = useMemo(
+    () => createScannerHost(() => createOnPhoneScanner(modelDir())),
+    [],
+  );
+  const [loadState, setLoadState] = useState<HostState>("idle");
+  useEffect(() => host.subscribe(setLoadState), [host]);
+  const download = useRef<AbortController | null>(null);
+  useEffect(() => {
+    if (!support.supported) return;
+    try {
+      const status = readModelStatus();
+      setModel((m) => ({
+        ...m,
+        phase: status.state === "ready" ? "ready" : "absent",
+        doneBytes:
+          MODEL_TOTAL_BYTES -
+          (status.state === "ready" ? 0 : status.remainingBytes),
+      }));
+    } catch {
+      setModel((m) => ({ ...m, phase: "absent" }));
+    }
+  }, [support]);
   useEffect(() => {
     let active = true;
     readSettings(AsyncStorage, initial)
@@ -120,17 +179,79 @@ export function AppProvider({ children }: React.PropsWithChildren) {
     (keepHistory: KeepHistory) => update({ keepHistory }),
     [update],
   );
+  const phoneService = useMemo(
+    () =>
+      createPhoneService({
+        storage: AsyncStorage,
+        getScanner: () => host.get(),
+      }),
+    [host],
+  );
+  // The model uses about 1 GB of memory: free it when the phone is not in use.
+  useEffect(() => {
+    if (settings.mode !== "phone") void host.release();
+  }, [host, settings.mode]);
+  const startDownload = useCallback(
+    (thenUse = false) => {
+      if (download.current || !support.supported) return;
+      const abort = new AbortController();
+      download.current = abort;
+      setModel((m) => ({
+        ...m,
+        phase: "downloading",
+        verifying: false,
+        error: undefined,
+      }));
+      startModelDownload(abort.signal, ({ doneBytes, totalBytes }) =>
+        setModel((m) => ({
+          ...m,
+          doneBytes,
+          totalBytes,
+          verifying: doneBytes >= totalBytes,
+        })),
+      )
+        .then(() => {
+          setModel((m) => ({ ...m, phase: "ready", verifying: false }));
+          if (thenUse) void update({ mode: "phone" });
+        })
+        .catch((error: unknown) => {
+          const cancelled =
+            error instanceof DownloadError && error.code === "CANCELLED";
+          setModel((m) => ({
+            ...m,
+            phase: cancelled ? "absent" : "error",
+            verifying: false,
+            error: cancelled
+              ? undefined
+              : error instanceof DownloadError
+                ? error.message
+                : "The download failed. Try again.",
+          }));
+        })
+        .finally(() => {
+          download.current = null;
+        });
+    },
+    [support, update],
+  );
+  const cancelDownload = useCallback(() => download.current?.abort(), []);
+  const phone = useMemo<PhoneModel>(
+    () => ({ support, model, loadState, startDownload, cancelDownload }),
+    [support, model, loadState, startDownload, cancelDownload],
+  );
   const service = useMemo(
     () =>
       settings.mode === "preview"
         ? preview
-        : createApiService(settings.backendUrl, {
-            platform: Platform.OS === "web" ? "web" : "native",
-            scanTimeoutMs: 180000,
-          }),
+        : settings.mode === "phone"
+          ? phoneService
+          : createApiService(settings.backendUrl, {
+              platform: Platform.OS === "web" ? "web" : "native",
+              scanTimeoutMs: 180000,
+            }),
     // Depend on the service-relevant fields only: an appearance change must not
     // rebuild the service (and abort a running scan).
-    [preview, settings.mode, settings.backendUrl],
+    [preview, phoneService, settings.mode, settings.backendUrl],
   );
   const resetPreview = useCallback(async () => {
     try {
@@ -161,6 +282,7 @@ export function AppProvider({ children }: React.PropsWithChildren) {
   return (
     <Context.Provider
       value={{
+        phone,
         ready,
         storageError,
         mode: settings.mode,

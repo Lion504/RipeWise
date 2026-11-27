@@ -29,7 +29,12 @@ import { useFocusEffect, useIsFocused } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAppController } from "../controller";
 import { produceName } from "../compare";
-import { type Photo, type Produce, type Ripeness } from "../types";
+import {
+  type AppMode,
+  type Photo,
+  type Produce,
+  type Ripeness,
+} from "../types";
 import {
   Badge,
   Button,
@@ -280,13 +285,7 @@ function CameraCorners({
 }
 
 /** Home panel: drifting glows, thick turning dial, corner brackets and the floating banana. */
-function HomeHero({
-  mode,
-  active,
-}: {
-  mode: "preview" | "api";
-  active: boolean;
-}) {
+function HomeHero({ mode, active }: { mode: AppMode; active: boolean }) {
   const { dark, colors: c, styles: s } = useTheme();
   const reduced = useReducedMotion();
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -568,7 +567,11 @@ function HomeHero({
               <Icon name="sparkle" size={16} color={c.accent} />
             </Animated.View>
             <Text style={[s.chip, { color: c.ink }]}>
-              {mode === "api" ? "Laptop server" : "Sample mode"}
+              {mode === "api"
+                ? "Laptop server"
+                : mode === "phone"
+                  ? "On this phone"
+                  : "Sample mode"}
             </Text>
           </View>
         </GlassPanel>
@@ -943,7 +946,7 @@ export function ReviewScreen({
   navigation,
   route,
 }: NativeStackScreenProps<ScanRoutes, "Review">) {
-  const { service, mode, recordScan } = useAppController();
+  const { service, mode, recordScan, phone } = useAppController();
   const { colors: c, styles: s } = useTheme();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -1017,7 +1020,7 @@ export function ReviewScreen({
       setError({
         code: "SAMPLE_IN_API",
         message:
-          "Take a camera photo to use API mode. The illustration cannot be sent for assessment.",
+          "Take a camera photo to get a real assessment. The illustration cannot be assessed.",
         retryable: false,
       });
       return;
@@ -1077,7 +1080,17 @@ export function ReviewScreen({
   const busyCopy =
     mode === "preview"
       ? "Preparing a sample assessment…"
-      : "Sending photo and waiting for assessment…";
+      : mode === "phone"
+        ? phone.loadState === "loading"
+          ? "Loading the model on this phone…"
+          : "Assessing on this phone…"
+        : "Sending photo and waiting for assessment…";
+  const modeName =
+    mode === "preview"
+      ? "Sample mode"
+      : mode === "phone"
+        ? "On this phone"
+        : "Laptop server";
   return (
     <Screen
       fill
@@ -1143,7 +1156,7 @@ export function ReviewScreen({
         <View style={styles.reviewLower}>
           {busy ? (
             <AnalysingPanel
-              modeLabel={mode === "preview" ? "Sample mode" : "Laptop server"}
+              modeLabel={modeName}
               progress={locked ? "Assessment ready." : busyCopy}
               produce={locked?.produce ?? null}
               locked={locked}
@@ -1161,7 +1174,9 @@ export function ReviewScreen({
                 <Text style={s.body}>
                   {mode === "preview"
                     ? "Preview mode shows a sample result.\nIt does not analyse this photo."
-                    : "Your photo is sent to your laptop server\nto assess visible ripeness."}
+                    : mode === "phone"
+                      ? "Your photo is assessed on this phone.\nIt is not sent anywhere."
+                      : "Your photo is sent to your laptop server\nto assess visible ripeness."}
                 </Text>
               </Arrive>
               {error && (

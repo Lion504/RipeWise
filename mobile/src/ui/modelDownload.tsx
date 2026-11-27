@@ -1,0 +1,70 @@
+import React from "react";
+import { Text, View } from "react-native";
+import { MODEL_TOTAL_MB } from "../onPhone/manifest";
+import type { PhoneModel } from "../controller";
+import { GlassButton } from "./glass";
+import { useTheme } from "./theme";
+import { useType } from "./lists";
+
+const mb = (bytes: number) => Math.round(bytes / 1e6);
+
+/** One line about the download, for rows and cards. */
+export function downloadLine(model: PhoneModel["model"]): string {
+  if (model.phase === "downloading")
+    return model.verifying
+      ? "Checking the downloaded files…"
+      : `Downloading ${mb(model.doneBytes)} of ${mb(model.totalBytes)} MB`;
+  if (model.phase === "error")
+    return model.error ?? "The download failed. Try again.";
+  if (
+    model.phase === "absent" &&
+    model.doneBytes > 0 &&
+    model.doneBytes < model.totalBytes
+  )
+    return `${mb(model.doneBytes)} of ${MODEL_TOTAL_MB} MB downloaded. It continues where it stopped.`;
+  return `The model is about ${MODEL_TOTAL_MB} MB.`;
+}
+
+/** Progress bar with the download line and a cancel button while it runs. */
+export function DownloadProgress({ phone }: { phone: PhoneModel }) {
+  const { colors: c } = useTheme();
+  const type = useType();
+  const { model } = phone;
+  const fraction = Math.min(1, model.doneBytes / Math.max(1, model.totalBytes));
+  return (
+    <View style={{ gap: 10 }}>
+      <View
+        accessibilityRole="progressbar"
+        accessibilityValue={{
+          min: 0,
+          max: 100,
+          now: Math.round(fraction * 100),
+        }}
+        style={{
+          height: 10,
+          borderRadius: 5,
+          backgroundColor: c.soft,
+          overflow: "hidden",
+        }}
+      >
+        <View
+          style={{
+            width: `${Math.round(fraction * 100)}%`,
+            height: "100%",
+            backgroundColor: c.accent,
+          }}
+        />
+      </View>
+      <Text style={type(500, 14, 20, c.muted)}>{downloadLine(model)}</Text>
+      {model.phase === "downloading" && (
+        <GlassButton
+          variant="secondary"
+          height={48}
+          onPress={phone.cancelDownload}
+        >
+          Pause download
+        </GlassButton>
+      )}
+    </View>
+  );
+}

@@ -9,6 +9,8 @@ import { GroupedCard, ListRow } from "./lists";
 import { GlassButton } from "./glass";
 import { RipeWiseLogo } from "./logo";
 import { useTheme } from "./theme";
+import { MODEL_TOTAL_MB } from "../onPhone/manifest";
+import { DownloadProgress } from "./modelDownload";
 
 export const FIRST_LAUNCH_KEY = "ripewise.first-launch.v1";
 
@@ -42,7 +44,64 @@ export function useFirstLaunch() {
 /** One-time "Before you start" screen. */
 export function FirstLaunchScreen({ onDone }: { onDone: () => void }) {
   const { colors: c, styles: s } = useTheme();
-  const { mode } = useAppController();
+  const { mode, phone } = useAppController();
+  const [downloading, setDownloading] = useState(false);
+  const canDownload =
+    phone.support.supported &&
+    phone.model.phase !== "checking" &&
+    phone.model.phase !== "ready";
+  // Leave this screen by itself once the model is complete.
+  useEffect(() => {
+    if (downloading && phone.model.phase === "ready") onDone();
+  }, [downloading, phone.model.phase, onDone]);
+  if (downloading)
+    return (
+      <View style={[styles.root, { backgroundColor: c.canvas }]}>
+        <Backdrop />
+        <SafeAreaView
+          style={styles.root}
+          edges={["top", "bottom", "left", "right"]}
+        >
+          <View style={[styles.content, { flex: 1, justifyContent: "center" }]}>
+            <Arrive index={0} style={{ gap: 16 }}>
+              <RipeWiseLogo size={72} />
+              <Text accessibilityRole="header" style={s.title}>
+                Getting the model
+              </Text>
+              <Text style={[s.secondary, { fontSize: 16, lineHeight: 24 }]}>
+                The ripeness model is being saved on this phone, so scans work
+                with no network. This happens once. If the connection drops, the
+                download continues where it stopped.
+              </Text>
+            </Arrive>
+            <Arrive index={1} style={{ gap: 12 }}>
+              <GroupedCard>
+                <View style={{ padding: 16 }}>
+                  <DownloadProgress phone={phone} />
+                </View>
+              </GroupedCard>
+              {phone.model.phase === "error" && (
+                <GlassButton onPress={() => phone.startDownload(true)}>
+                  Try again
+                </GlassButton>
+              )}
+              <GlassButton
+                variant="secondary"
+                onPress={() => {
+                  phone.cancelDownload();
+                  onDone();
+                }}
+              >
+                Skip for now
+              </GlassButton>
+              <Text style={[s.secondary, { textAlign: "center" }]}>
+                You can download it later in Settings.
+              </Text>
+            </Arrive>
+          </View>
+        </SafeAreaView>
+      </View>
+    );
   return (
     <View style={[styles.root, { backgroundColor: c.canvas }]}>
       <Backdrop />
@@ -62,8 +121,9 @@ export function FirstLaunchScreen({ onDone }: { onDone: () => void }) {
               </Text>
               <Text style={[s.secondary, { fontSize: 16, lineHeight: 24 }]}>
                 RipeWise reads the ripeness stage of a fruit or vegetable from
-                one photo. Photos are assessed by your laptop server, or you can
-                try sample mode.
+                one photo. Photos are assessed by the model on this phone after
+                a one-time download, by your laptop server, or you can try
+                sample mode.
               </Text>
             </Arrive>
             <Arrive index={1}>
@@ -87,6 +147,15 @@ export function FirstLaunchScreen({ onDone }: { onDone: () => void }) {
                   }
                 />
                 <ListRow
+                  icon="flash"
+                  title="Model download"
+                  sub={
+                    phone.support.supported
+                      ? `The on-phone model is about ${MODEL_TOTAL_MB} MB, saved in the app's own storage. Wi-Fi is best. You can skip it and use a laptop server or sample mode.`
+                      : `${phone.support.reason} Use a laptop server or sample mode.`
+                  }
+                />
+                <ListRow
                   icon="info"
                   title="No usage data"
                   sub="RipeWise collects none."
@@ -94,7 +163,23 @@ export function FirstLaunchScreen({ onDone }: { onDone: () => void }) {
               </GroupedCard>
             </Arrive>
             <Arrive index={2} style={{ gap: 12 }}>
-              <GlassButton onPress={onDone}>Agree and continue</GlassButton>
+              {canDownload ? (
+                <>
+                  <GlassButton
+                    onPress={() => {
+                      setDownloading(true);
+                      phone.startDownload(true);
+                    }}
+                  >
+                    {`Agree and download ${MODEL_TOTAL_MB} MB`}
+                  </GlassButton>
+                  <GlassButton variant="secondary" onPress={onDone}>
+                    Agree and skip the download
+                  </GlassButton>
+                </>
+              ) : (
+                <GlassButton onPress={onDone}>Agree and continue</GlassButton>
+              )}
               <Text style={[s.secondary, { textAlign: "center" }]}>
                 You can change these choices in Settings.
               </Text>

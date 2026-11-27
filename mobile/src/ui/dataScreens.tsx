@@ -121,6 +121,8 @@ function ScanThumb({
 function ModeChip({ sample }: { sample: boolean }) {
   const { colors: c, dark } = useTheme();
   const type = useType();
+  const { mode } = useAppController();
+  const onPhone = !sample && mode === "phone";
   return (
     <View
       style={{
@@ -137,9 +139,13 @@ function ModeChip({ sample }: { sample: boolean }) {
           : "rgba(255,255,255,0.7)",
       }}
     >
-      <Icon name={sample ? "leaf" : "laptop"} size={16} color={c.accent} />
+      <Icon
+        name={sample ? "leaf" : onPhone ? "flash" : "laptop"}
+        size={16}
+        color={c.accent}
+      />
       <Text style={type(600, 12, 16)}>
-        {sample ? "Sample mode" : "Laptop server"}
+        {sample ? "Sample mode" : onPhone ? "On this phone" : "Laptop server"}
       </Text>
     </View>
   );
