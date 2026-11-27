@@ -1,0 +1,123 @@
+import { describe, expect, test } from "bun:test";
+import { createScannerHost } from "../src/onPhone/host";
+import type { OnPhoneScanner } from "../src/onPhone";
+import { createPhoneService } from "../src/onPhone/phoneService";
+import { runScan } from "../src/onPhone/scan";
+import type { StorageAdapter } from "../src/types";
+
+function memory(): StorageAdapter {
+  const data = new Map<string, string>();
+  return {
+    getItem: async (k) => data.get(k) ?? null,
+    setItem: async (k, v) => void data.set(k, v),
+  };
+}
+const photo = { uri: "file:///p.jpg", width: 100, height: 100 };
+function scanner(answers: string[]): OnPhoneScanner {
+  return {
+    scan: (_p, expected) =>
+      runScan(async () => answers.shift() ?? "", "x", {
+        expectedProduce: expected,
+      }),
+    release: async () => undefined,
+  };
+}
+
+describe("phone service", () => {
+  test("scans, attaches the bundled guide and keeps history on the phone", async () => {
+    const service = createPhoneService({
+      storage: memory(),
+      getScanner: async () =>
+        scanner(['{"produce":"banana"}', '{"stage":"ripe"}']),
+    });
+    expect((await service.getHistory()).total).toBe(0);
+    const scan = await service.analysePhoto(photo);
+    expect(scan).toMatchObject({
+      status: "assessed",
+      produce: "banana",
+      ripeness: "ripe",
+      guide: { id: "banana-selection", version: "2" },
+    });
+    expect((await service.getHistory()).items.map((s) => s.id)).toEqual([
+      scan.id,
+    ]);
+    expect((await service.getScan(scan.id)).produce).toBe("banana");
+    const guide = await service.getGuide("banana");
+    expect(guide.id).toBe(scan.guide!.id);
+    await service.deleteScan(scan.id);
+    expect((await service.getHistory()).total).toBe(0);
+  });
+
+  test("unsupported photos get no guide; newest scan comes first", async () => {
+    const answers = [
+      '{"produce":"none"}',
+      '{"produce":"apple"}',
+      '{"stage":"mature"}',
+    ];
+    const service = createPhoneService({
+      storage: memory(),
+      getScanner: async () => scanner(answers),
+    });
+    const first = await service.analysePhoto(photo);
+    expect(first.guide).toBeNull();
+    const second = await service.analysePhoto(photo);
+    expect(second.guide).toEqual({ id: "apple-selection", version: "1" });
+    expect((await service.getHistory()).items[0]!.id).toBe(second.id);
+  });
+
+  test("bundled facts and guides exist for every fruit", async () => {
+    const service = createPhoneService({
+      storage: memory(),
+      getScanner: async () => scanner([]),
+    });
+    for (const p of ["banana", "apple", "tomato"] as const) {
+      expect((await service.getFacts(p)).nutrients).not.toBeNull();
+      expect((await service.getGuide(p)).points.length).toBeGreaterThan(3);
+    }
+  });
+
+  test("a cancelled scan is not saved and a failed load is a clear error", async () => {
+    const storage = memory();
+    const c = new AbortController();
+    const service = createPhoneService({
+      storage,
+      getScanner: async () => {
+        c.abort();
+        return scanner(['{"produce":"banana"}', '{"stage":"ripe"}']);
+      },
+    });
+    await expect(service.analysePhoto(photo, c.signal)).rejects.toThrow();
+    expect((await service.getHistory()).total).toBe(0);
+    const broken = createPhoneService({
+      storage,
+      getScanner: async () => {
+        throw new Error("oom");
+      },
+    });
+    await expect(broken.analysePhoto(photo)).rejects.toMatchObject({
+      code: "MODEL_UNAVAILABLE",
+    });
+  });
+});
+
+describe("scanner host", () => {
+  test("loads once, reports the loading state, and loads again after a failure", async () => {
+    let loads = 0;
+    let fail = true;
+    const host = createScannerHost(async () => {
+      loads += 1;
+      await new Promise((r) => setTimeout(r, 5));
+      if (fail) throw new Error("x");
+      return scanner([]);
+    });
+    const states: string[] = [];
+    host.subscribe((s) => states.push(s));
+    await expect(host.get()).rejects.toThrow();
+    fail = false;
+    await Promise.all([host.get(), host.get()]);
+    expect(loads).toBe(2);
+    expect(states).toEqual(["loading", "error", "loading", "ready"]);
+    await host.release();
+    expect(host.state).toBe("idle");
+  });
+});
