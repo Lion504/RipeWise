@@ -992,9 +992,14 @@ export function ReviewScreen({
   // result screen takes it over (it shows the photo and deletes it itself).
   const handedOff = useRef(false);
   const photoUri = useRef(route.params.photo.uri);
+  // The history copy of the photo is made from this file: never delete it first.
+  const saving = useRef<Promise<unknown> | null>(null);
   useEffect(
     () => () => {
-      if (!handedOff.current) deleteTempPhoto(photoUri.current);
+      if (handedOff.current) return;
+      const remove = () => deleteTempPhoto(photoUri.current);
+      if (saving.current) void saving.current.then(remove, remove);
+      else remove();
     },
     [],
   );
@@ -1056,7 +1061,8 @@ export function ReviewScreen({
         !route.params.sample && route.params.photo.uri.startsWith("file://")
           ? route.params.photo.uri
           : null;
-      void recordScan(scan.id, savable).catch(() => undefined);
+      saving.current = recordScan(scan.id, savable).catch(() => undefined);
+      await saving.current;
       if (request.signal.aborted) return;
       finished = true;
       // Type three lines from the real result, lock the scale on the real

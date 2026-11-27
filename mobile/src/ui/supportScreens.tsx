@@ -482,7 +482,7 @@ export function SettingsScreen({
         <View style={{ gap: 10 }}>
           <SectionLabel>Storage</SectionLabel>
           <GroupedCard>
-            <ListRow icon="camera" title="Photos" sub={countText} />
+            <ListRow icon="camera" title="Saved scans" sub={countText} />
             <View style={{ padding: 16, gap: 10 }}>
               <Button
                 destructive

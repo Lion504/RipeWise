@@ -165,7 +165,16 @@ export function AppProvider({ children }: React.PropsWithChildren) {
     pending.current = run.catch(() => {});
     return run;
   }, []);
-  const setMode = useCallback((mode: AppMode) => update({ mode }), [update]);
+  // Counts the user's own mode choices, so a finished download can tell
+  // whether the user picked something else while it ran.
+  const modeChoices = useRef(0);
+  const setMode = useCallback(
+    (mode: AppMode) => {
+      modeChoices.current += 1;
+      return update({ mode });
+    },
+    [update],
+  );
   const setAppearance = useCallback(
     (appearance: Appearance) => update({ appearance }),
     [update],
@@ -201,23 +210,30 @@ export function AppProvider({ children }: React.PropsWithChildren) {
       if (download.current || !support.supported) return;
       const abort = new AbortController();
       download.current = abort;
+      const choicesAtStart = modeChoices.current;
       setModel((m) => ({
         ...m,
         phase: "downloading",
         verifying: false,
         error: undefined,
       }));
-      startModelDownload(abort.signal, ({ doneBytes, totalBytes }) =>
-        setModel((m) => ({
-          ...m,
-          doneBytes,
-          totalBytes,
-          verifying: doneBytes >= totalBytes,
-        })),
-      )
+      // Inside the chain, so a failure to start also resets the state below.
+      Promise.resolve()
+        .then(() =>
+          startModelDownload(abort.signal, ({ doneBytes, totalBytes }) =>
+            setModel((m) => ({
+              ...m,
+              doneBytes,
+              totalBytes,
+              verifying: doneBytes >= totalBytes,
+            })),
+          ),
+        )
         .then(() => {
           setModel((m) => ({ ...m, phase: "ready", verifying: false }));
-          if (thenUse) void update({ mode: "phone" });
+          // Switch only if the user has not chosen another mode meanwhile.
+          if (thenUse && modeChoices.current === choicesAtStart)
+            void update({ mode: "phone" });
         })
         .catch((error: unknown) => {
           const cancelled =

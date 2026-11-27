@@ -103,11 +103,25 @@ export function readModelStatus(io: DownloadIO = nativeIO()): ModelStatus {
     : { state: "absent", remainingBytes: left };
 }
 
+/** Removes leftover range files from a download that was cut off. */
+export function cleanupRangeTemps(): void {
+  try {
+    const fs = fsModule();
+    const dir = new fs.Directory(uri(modelDir()));
+    if (!dir.exists) return;
+    for (const entry of dir.list())
+      if (/^\.range-.*\.tmp$/.test(entry.name)) entry.delete();
+  } catch {
+    // Not critical: the next download starts anyway.
+  }
+}
+
 export function startModelDownload(
   signal: AbortSignal,
   onProgress: (p: { doneBytes: number; totalBytes: number }) => void,
   files: ModelFile[] = MODEL_FILES,
 ) {
+  cleanupRangeTemps();
   return downloadModel({
     io: nativeIO(),
     dir: modelDir(),
