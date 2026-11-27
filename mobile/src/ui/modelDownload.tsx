@@ -27,7 +27,7 @@ export function downloadLine(model: PhoneModel["model"]): string {
 
 /** Progress bar with the download line and a cancel button while it runs. */
 export function DownloadProgress({ phone }: { phone: PhoneModel }) {
-  const { colors: c } = useTheme();
+  const { colors: c, dark } = useTheme();
   const type = useType();
   const { model } = phone;
   const fraction = Math.min(1, model.doneBytes / Math.max(1, model.totalBytes));
@@ -43,7 +43,8 @@ export function DownloadProgress({ phone }: { phone: PhoneModel }) {
         style={{
           height: 10,
           borderRadius: 5,
-          backgroundColor: c.soft,
+          // c.soft almost disappears on the dark surfaces, so the track is lighter there.
+          backgroundColor: dark ? "rgba(255,255,255,0.22)" : c.soft,
           overflow: "hidden",
         }}
       >

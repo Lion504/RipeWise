@@ -1157,6 +1157,7 @@ export function ReviewScreen({
           {busy ? (
             <AnalysingPanel
               modeLabel={modeName}
+              loadingModel={mode === "phone" && phone.loadState === "loading"}
               progress={locked ? "Assessment ready." : busyCopy}
               produce={locked?.produce ?? null}
               locked={locked}

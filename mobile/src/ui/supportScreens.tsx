@@ -286,7 +286,10 @@ export function SettingsScreen({
                       ? "Checking the model…"
                       : app.phone.model.phase === "downloading"
                         ? downloadLine(app.phone.model)
-                        : `Needs a one-time download of ${MODEL_TOTAL_MB} MB. Tap to start.`
+                        : app.phone.model.phase === "error" ||
+                            app.phone.model.doneBytes > 0
+                          ? "Download paused. Tap to continue."
+                          : `Needs a one-time download of ${MODEL_TOTAL_MB} MB. Tap to start.`
               }
               checked={app.mode === "phone"}
               disabled={
@@ -340,6 +343,17 @@ export function SettingsScreen({
                 )}
               </View>
             </GroupedCard>
+          )}
+        {app.phone.support.supported &&
+          (app.phone.model.phase === "ready" ||
+            app.phone.model.phase === "error") && (
+            <GlassButton
+              variant="secondary"
+              height={48}
+              onPress={() => void app.phone.redownload()}
+            >
+              Delete and download the model again
+            </GlassButton>
           )}
         {app.mode === "api" && (
           <View

@@ -1,6 +1,9 @@
-// Prepares a photo for the model like backend/app/services/images.py: the
-// centred square the preview shows, resized to 256 px (the release's image
-// preparation: shorter side at least 256 px) and saved as JPEG quality 95.
+// Prepares a photo for the model: the centred square the preview shows, shrunk
+// to at most 256 px and saved as JPEG quality 95. The published release's own
+// preparation keeps the aspect ratio and enlarges small photos to a shorter side
+// of 256 px; on the three test photos (172 to 224 px) enlarging gave the same
+// answers and was slower, and camera photos are far larger than 256 px, so the
+// square crop is kept and small photos are not enlarged.
 import { squareCropRect } from "../ui/squareCrop";
 import type { Photo } from "../types";
 

@@ -65,6 +65,25 @@ describe("phone service", () => {
     expect((await service.getHistory()).items[0]!.id).toBe(second.id);
   });
 
+  test("trims to the keep setting and removes the photos of trimmed scans", async () => {
+    const removed: string[] = [];
+    const answers = Array(3)
+      .fill(['{"produce":"banana"}', '{"stage":"ripe"}'])
+      .flat();
+    const service = createPhoneService({
+      storage: memory(),
+      getScanner: async () => scanner(answers),
+      keepLimit: () => 2,
+      removePhoto: async (id) => void removed.push(id),
+    });
+    const a = await service.analysePhoto(photo);
+    await service.analysePhoto(photo);
+    expect(removed).toEqual([]);
+    await service.analysePhoto(photo);
+    expect((await service.getHistory()).total).toBe(2);
+    expect(removed).toEqual([a.id]);
+  });
+
   test("bundled facts and guides exist for every fruit", async () => {
     const service = createPhoneService({
       storage: memory(),

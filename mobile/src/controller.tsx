@@ -15,6 +15,7 @@ import { DownloadError } from "./onPhone/download";
 import { createScannerHost, type HostState } from "./onPhone/host";
 import { MODEL_TOTAL_BYTES } from "./onPhone/manifest";
 import {
+  deleteModel,
   modelDir,
   readModelStatus,
   startModelDownload,
@@ -57,6 +58,8 @@ export type PhoneModel = {
   /** Starts or resumes the download; `thenUse` switches to "On this phone" when done. */
   startDownload(thenUse?: boolean): void;
   cancelDownload(): void;
+  /** Deletes the downloaded model (and any partial download) and downloads it again. */
+  redownload(): Promise<void>;
 };
 
 type Controller = {
@@ -184,6 +187,8 @@ export function AppProvider({ children }: React.PropsWithChildren) {
       createPhoneService({
         storage: AsyncStorage,
         getScanner: () => host.get(),
+        keepLimit: () => historyLimit(current.current.keepHistory),
+        removePhoto: deletePhoto,
       }),
     [host],
   );
@@ -235,10 +240,46 @@ export function AppProvider({ children }: React.PropsWithChildren) {
     [support, update],
   );
   const cancelDownload = useCallback(() => download.current?.abort(), []);
+  const redownload = useCallback(async () => {
+    download.current?.abort();
+    await host.release();
+    try {
+      deleteModel();
+    } catch {
+      // A missing folder is fine; the download recreates it.
+    }
+    setModel((m) => ({
+      ...m,
+      phase: "absent",
+      doneBytes: 0,
+      verifying: false,
+      error: undefined,
+    }));
+    if (current.current.mode === "phone") await update({ mode: "preview" });
+    // Wait for an aborted download to let go before starting the new one.
+    while (download.current) await new Promise((r) => setTimeout(r, 50));
+    startDownload(true);
+  }, [host, startDownload, update]);
   const phone = useMemo<PhoneModel>(
-    () => ({ support, model, loadState, startDownload, cancelDownload }),
-    [support, model, loadState, startDownload, cancelDownload],
+    () => ({
+      support,
+      model,
+      loadState,
+      startDownload,
+      cancelDownload,
+      redownload,
+    }),
+    [support, model, loadState, startDownload, cancelDownload, redownload],
   );
+  // "On this phone" cannot run without the model: fall back to sample mode.
+  useEffect(() => {
+    if (
+      ready &&
+      settings.mode === "phone" &&
+      (model.phase === "absent" || model.phase === "error")
+    )
+      void update({ mode: "preview" }).catch(() => undefined);
+  }, [ready, settings.mode, model.phase, update]);
   const service = useMemo(
     () =>
       settings.mode === "preview"

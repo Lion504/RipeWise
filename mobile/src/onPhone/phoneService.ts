@@ -20,7 +20,8 @@ import type {
 import type { OnPhoneScanner } from "./index";
 
 export const PHONE_HISTORY_KEY = "ripewise.phone-history.v1";
-const MAX_SCANS = 200;
+/** Storage cap when the user keeps everything (one row of local storage). */
+const HARD_CAP = 1000;
 
 type BundledGuide = Guide & { stage_points?: unknown };
 const guides = bundled.guides as unknown as Record<Produce, BundledGuide>;
@@ -38,6 +39,10 @@ export type PhoneServiceOptions = {
   storage: StorageAdapter;
   /** Loads the model if needed (this is the "Model loading" step). */
   getScanner(signal?: AbortSignal): Promise<OnPhoneScanner>;
+  /** How many of the newest scans to keep (the "Keep history" setting); null keeps all. */
+  keepLimit?(): number | null;
+  /** Deletes the saved photo of a scan that was trimmed from history. */
+  removePhoto?(id: string): Promise<void>;
 };
 
 function argProduce(value: Produce | AbortSignal | undefined): Produce {
@@ -134,6 +139,7 @@ export function createPhoneService(
         scan = await scanner.scan(photo, expectedProduce);
       } catch (error) {
         if (error instanceof AppError) throw error;
+        console.warn("[onphone] scan failed:", String(error));
         throw new AppError(
           "MODEL_UNAVAILABLE",
           "The model could not assess this photo. Try again.",
@@ -148,9 +154,13 @@ export function createPhoneService(
       if (signal?.aborted)
         throw new AppError("CANCELLED", "Request cancelled.");
       const saved = scan;
-      await mutate(async () =>
-        write([saved, ...(await read())].slice(0, MAX_SCANS)),
-      );
+      await mutate(async () => {
+        const all = [saved, ...(await read())];
+        const keep = Math.min(options.keepLimit?.() ?? HARD_CAP, HARD_CAP);
+        await write(all.slice(0, keep));
+        for (const gone of all.slice(keep))
+          void options.removePhoto?.(gone.id)?.catch(() => undefined);
+      });
       return saved;
     },
     getFacts: async (produceOrSignal, maybeSignal) => {
