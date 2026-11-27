@@ -11,6 +11,10 @@ An Android school project that reads the visible ripeness stage of a banana, app
 - Model serving: local Qwen3.5-0.8B through llama.cpp, with four small ripeness add-ons (see [models/ripeness-addons](models/ripeness-addons/README.md)).
 - Experiments: Colab with PyTorch and reusable Python modules.
 
+## Licences
+
+The fine-tuned ripeness model is released under CC BY-NC 4.0, so it is for non-commercial use only. Credits and licences for the model, the base model, llama.cpp and llama.rn, the datasets, the font and the illustration are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The licence of the RipeWise source code itself has not been chosen yet.
+
 ## Project documents
 
 - [Developer notes and repository map](DEV.md)

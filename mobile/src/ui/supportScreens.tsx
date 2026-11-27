@@ -48,6 +48,61 @@ import { useReducedMotion, useTheme } from "./theme";
 
 const appVersion: string = require("../../app.json").expo.version;
 
+type LicenceCredit = {
+  name: string;
+  text: string;
+  url?: string;
+  linkLabel?: string;
+};
+
+// Keep in step with THIRD_PARTY_NOTICES.md at the repository root.
+const LICENCE_CREDITS: LicenceCredit[] = [
+  {
+    name: "RipeWise ripeness add-ons",
+    text: "Licence CC BY-NC 4.0. For non-commercial use only. Four LoRA add-ons by timo6677, trained for this project.",
+    url: "https://huggingface.co/timo6677/qwen3.5-0.8b-fruit-ripeness-lora",
+    linkLabel: "Model page on Hugging Face",
+  },
+  {
+    name: "Qwen3.5-0.8B (base model)",
+    text: "Copyright Qwen team, Alibaba Cloud. Licence Apache 2.0. The base model files are redistributed unchanged except for GGUF conversion and 4-bit quantisation. The model ships no NOTICE file.",
+    url: "https://huggingface.co/Qwen/Qwen3.5-0.8B",
+    linkLabel: "Qwen3.5-0.8B on Hugging Face",
+  },
+  {
+    name: "llama.cpp and llama.rn",
+    text: "MIT licence. Copyright The ggml authors (llama.cpp) and Jhen-Jie Hong (llama.rn). They run the model on this phone.",
+  },
+  {
+    name: "BananaImageBD v2",
+    text: "Ferdaus, Prito, Rasel, Ahmed, Saykot, Shanta, Akter, Das, Islam, Hasan and Ali (2024), Mendeley Data. CC BY 4.0.",
+  },
+  {
+    name: "BananaID and Banana Prata Catarina",
+    text: "Mutrofin, Fatichah, Yuniarti and Setiawan (2025); Martins Neto (2023), Mendeley Data. CC BY 4.0.",
+  },
+  {
+    name: "Multi-Stage Apple Dataset",
+    text: "Wang and Wang (2026), Mendeley Data, version 4. The record says CC BY 4.0, the paper says CC BY-NC 4.0. RipeWise follows the stricter one, non-commercial.",
+  },
+  {
+    name: "Tomato datasets",
+    text: "OpenField-BD Tomato Maturity: Rahim and Rahman (2026), Zenodo. Unified Tomato Detection and Ripeness Dataset: Karkooti (2026), Hugging Face. Both CC BY 4.0.",
+  },
+  {
+    name: "Plus Jakarta Sans",
+    text: "Copyright 2020 The Plus Jakarta Sans Project Authors. SIL Open Font License 1.1.",
+  },
+  {
+    name: "USDA guide sources",
+    text: "Ripeness guides cite United States Department of Agriculture publications. Nutrition values come from Fruityvice.",
+  },
+  {
+    name: "Illustration",
+    text: "The banana illustration was created with an image generation tool.",
+  },
+];
+
 const APPEARANCE_OPTIONS = [
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
@@ -1014,8 +1069,32 @@ export function AboutScreen({
         <Text style={type(400, 14, 20, c.muted)}>
           Guide sources: USDA. Nutrition: Fruityvice.
         </Text>
-        <Text style={type(400, 14, 20, c.muted)}>
-          Open-source licences and dataset credits.
+      </View>
+      <View style={card}>
+        <Text style={type(700, 13, 18, c.accent)}>Licences and credits</Text>
+        {LICENCE_CREDITS.map((item) => (
+          <View key={item.name} style={{ gap: 2, paddingTop: 6 }}>
+            <Text style={type(600, 15, 22)}>{item.name}</Text>
+            <Text style={type(400, 14, 20, c.muted)}>{item.text}</Text>
+            {item.url ? (
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={`Open ${item.name}`}
+                onPress={() =>
+                  void Linking.openURL(item.url ?? "").catch(() => {})
+                }
+                style={{ minHeight: 44, justifyContent: "center" }}
+              >
+                <Text style={type(600, 14, 20, c.accent)}>
+                  {item.linkLabel}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ))}
+        <Text style={[type(400, 14, 20, c.muted), { paddingTop: 8 }]}>
+          Full licence texts are in THIRD_PARTY_NOTICES.md in the RipeWise
+          source repository.
         </Text>
       </View>
       <Text style={[type(400, 12, 16, c.muted), { textAlign: "center" }]}>
