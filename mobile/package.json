@@ -17,6 +17,7 @@
     "expo-image-manipulator": "~58.0.16",
     "expo-splash-screen": "~58.0.14",
     "expo-system-ui": "~58.0.7",
+    "llama.rn": "0.12.9",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": ">=0.88.1 <0.89.0",
@@ -44,5 +45,8 @@
   "engines": {
     "node": ">=24.3.0 <25.0.0"
   },
-  "main": "index.ts"
+  "main": "index.ts",
+  "trustedDependencies": [
+    "llama.rn"
+  ]
 }
