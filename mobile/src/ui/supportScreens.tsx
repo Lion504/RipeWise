@@ -45,6 +45,7 @@ import { BottomSheet } from "./sheet";
 import { stageColour, stageName } from "./stageScale";
 import { showHelp, showSettings, type RootRoutes } from "./routes";
 import { useReducedMotion, useTheme } from "./theme";
+import { THIRD_PARTY_NOTICES } from "../thirdPartyNotices";
 
 const appVersion: string = require("../../app.json").expo.version;
 
@@ -75,19 +76,39 @@ const LICENCE_CREDITS: LicenceCredit[] = [
   },
   {
     name: "BananaImageBD v2",
-    text: "Ferdaus, Prito, Rasel, Ahmed, Saykot, Shanta, Akter, Das, Islam, Hasan and Ali (2024), Mendeley Data. CC BY 4.0.",
+    text: "Ferdaus, Prito, Rasel, Ahmed, Saykot, Shanta, Akter, Das, Islam, Hasan and Ali (2024), Mendeley Data. CC BY 4.0. https://doi.org/10.17632/ptfscwtnyz.2",
+    url: "https://doi.org/10.17632/ptfscwtnyz.2",
+    linkLabel: "Dataset DOI",
   },
   {
-    name: "BananaID and Banana Prata Catarina",
-    text: "Mutrofin, Fatichah, Yuniarti and Setiawan (2025); Martins Neto (2023), Mendeley Data. CC BY 4.0.",
+    name: "BananaID v1",
+    text: "Mutrofin, Fatichah, Yuniarti and Setiawan (2025), Mendeley Data. CC BY 4.0. https://doi.org/10.17632/h6n5srjjyw.1",
+    url: "https://doi.org/10.17632/h6n5srjjyw.1",
+    linkLabel: "Dataset DOI",
+  },
+  {
+    name: "Banana Prata Catarina v1",
+    text: "Martins Neto (2023), Mendeley Data. CC BY 4.0. https://doi.org/10.17632/7vb4djkbrc.1",
+    url: "https://doi.org/10.17632/7vb4djkbrc.1",
+    linkLabel: "Dataset DOI",
   },
   {
     name: "Multi-Stage Apple Dataset",
-    text: "Wang and Wang (2026), Mendeley Data, version 4. The record says CC BY 4.0, the paper says CC BY-NC 4.0. RipeWise follows the stricter one, non-commercial.",
+    text: "Wang and Wang (2026), Mendeley Data, version 4. The record says CC BY 4.0, the paper says CC BY-NC 4.0. RipeWise follows the stricter one, non-commercial. https://doi.org/10.17632/gfcmdbvw65.4",
+    url: "https://doi.org/10.17632/gfcmdbvw65.4",
+    linkLabel: "Dataset DOI",
   },
   {
-    name: "Tomato datasets",
-    text: "OpenField-BD Tomato Maturity: Rahim and Rahman (2026), Zenodo. Unified Tomato Detection and Ripeness Dataset: Karkooti (2026), Hugging Face. Both CC BY 4.0.",
+    name: "OpenField-BD Tomato Maturity",
+    text: "Rahim and Rahman (2026), Zenodo. CC BY 4.0. https://doi.org/10.5281/zenodo.20176021",
+    url: "https://doi.org/10.5281/zenodo.20176021",
+    linkLabel: "Dataset DOI",
+  },
+  {
+    name: "Unified Tomato Detection and Ripeness",
+    text: "Karkooti (2026), Hugging Face. CC BY 4.0. https://huggingface.co/datasets/ParsaVictor/tomato-ripeness-detection",
+    url: "https://huggingface.co/datasets/ParsaVictor/tomato-ripeness-detection",
+    linkLabel: "Dataset page",
   },
   {
     name: "Plus Jakarta Sans",
@@ -1016,6 +1037,7 @@ export function AboutScreen({
   const { colors: c, dark } = useTheme();
   const type = useType();
   const { mode } = useAppController();
+  const [fullTexts, setFullTexts] = useState(false);
   const card = {
     backgroundColor: dark ? c.card : "#FFFFFF",
     borderWidth: 1,
@@ -1046,8 +1068,8 @@ export function AboutScreen({
         <Text style={type(700, 13, 18, c.accent)}>Recognised today</Text>
         <Text style={type(600, 16, 24)}>Banana · Apple · Tomato</Text>
         <Text style={type(400, 14, 20, c.muted)}>
-          Other items are answered with “not supported yet”. More can be added
-          as the model learns them.
+          Photos of other things may be wrongly read as one of these fruits.
+          More can be added as the model learns them.
         </Text>
       </View>
       <View style={card}>
@@ -1065,9 +1087,6 @@ export function AboutScreen({
         <Text style={type(400, 14, 20, c.muted)}>
           Model: Qwen3.5-0.8B with RipeWise ripeness add-ons, on this phone or
           on the laptop server.
-        </Text>
-        <Text style={type(400, 14, 20, c.muted)}>
-          Guide sources: USDA. Nutrition: Fruityvice.
         </Text>
       </View>
       <View style={card}>
@@ -1092,10 +1111,21 @@ export function AboutScreen({
             ) : null}
           </View>
         ))}
-        <Text style={[type(400, 14, 20, c.muted), { paddingTop: 8 }]}>
-          Full licence texts are in THIRD_PARTY_NOTICES.md in the RipeWise
-          source repository.
-        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: fullTexts }}
+          onPress={() => setFullTexts((v) => !v)}
+          style={{ minHeight: 44, justifyContent: "center", paddingTop: 8 }}
+        >
+          <Text style={type(600, 14, 20, c.accent)}>
+            {fullTexts ? "Hide full licence texts" : "Show full licence texts"}
+          </Text>
+        </Pressable>
+        {fullTexts ? (
+          <Text selectable style={type(400, 12, 18, c.muted)}>
+            {THIRD_PARTY_NOTICES}
+          </Text>
+        ) : null}
       </View>
       <Text style={[type(400, 12, 16, c.muted), { textAlign: "center" }]}>
         A university project

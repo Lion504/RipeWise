@@ -38,6 +38,7 @@
     "start": "expo start",
     "android": "expo run:android",
     "web": "expo start --web",
+    "notices": "node scripts/syncNotices.js",
     "typecheck": "tsc --noEmit",
     "test": "bun test tests",
     "export:android": "expo export --platform android --output-dir dist/android",
