@@ -101,6 +101,20 @@ describe("downloadModel", () => {
     expect(disk.get("/m/a.bin")).toBe(20 * MB + 5);
   });
 
+  test("progress does not count a partly written range twice", async () => {
+    const { io, disk } = fakeIO();
+    disk.set("/m/a.bin.part", 2 * CHUNK_BYTES + 1000);
+    const seen: number[] = [];
+    await run(io, {
+      onProgress: (p: { doneBytes: number }) => seen.push(p.doneBytes),
+    });
+    expect(seen[0]).toBe(2 * CHUNK_BYTES);
+    expect(Math.max(...seen)).toBe(23 * MB + 5);
+    expect(seen.every((d) => d <= 23 * MB + 5)).toBe(true);
+    // Only the last range (the last two reports) reaches the total.
+    expect(seen.slice(0, -2).every((d) => d < 23 * MB + 5)).toBe(true);
+  });
+
   test("skips finished files", async () => {
     const { io, disk, requests } = fakeIO();
     disk.set("/m/a.bin", 20 * MB + 5);

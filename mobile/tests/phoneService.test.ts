@@ -120,4 +120,40 @@ describe("scanner host", () => {
     await host.release();
     expect(host.state).toBe("idle");
   });
+
+  test("a release during a load never leaves two models, and the stale load is dropped", async () => {
+    let live = 0;
+    let peak = 0;
+    let loads = 0;
+    const host = createScannerHost(async () => {
+      loads += 1;
+      live += 1;
+      peak = Math.max(peak, live);
+      await new Promise((r) => setTimeout(r, 10));
+      return {
+        scan: async () => {
+          throw new Error("unused");
+        },
+        release: async () => {
+          live -= 1;
+        },
+      };
+    });
+    const first = host.get();
+    const stale = first.then(
+      () => "loaded",
+      () => "dropped",
+    );
+    const released = host.release();
+    const second = host.get();
+    await released;
+    expect(await stale).toBe("dropped");
+    await second;
+    expect(host.state).toBe("ready");
+    expect(peak).toBe(1);
+    expect(live).toBe(1);
+    expect(loads).toBe(2);
+    await host.release();
+    expect(live).toBe(0);
+  });
 });

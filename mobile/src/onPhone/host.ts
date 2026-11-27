@@ -17,6 +17,10 @@ export function createScannerHost(
 ): ScannerHost {
   let state: HostState = "idle";
   let pending: Promise<OnPhoneScanner> | null = null;
+  // Every load and release runs after the one before it, so two model
+  // contexts (about 1 GB each) never exist at once.
+  let tail: Promise<unknown> = Promise.resolve();
+  let generation = 0;
   const listeners = new Set<(s: HostState) => void>();
   const set = (next: HostState) => {
     state = next;
@@ -32,30 +36,44 @@ export function createScannerHost(
     },
     get() {
       if (!pending) {
+        const mine = generation;
         set("loading");
-        pending = load().then(
-          (scanner) => {
+        const attempt = tail.then(load).then(
+          async (scanner) => {
+            if (mine !== generation) {
+              // Released while loading: free the new model, report nothing.
+              await scanner.release().catch(() => undefined);
+              throw new Error("The model was released while it loaded.");
+            }
             set("ready");
             return scanner;
           },
           (error) => {
-            pending = null;
-            set("error");
+            if (mine === generation) {
+              pending = null;
+              set("error");
+            }
             throw error;
           },
         );
+        pending = attempt;
+        tail = attempt.catch(() => undefined);
       }
       return pending;
     },
-    async release() {
+    release() {
+      generation += 1;
       const current = pending;
       pending = null;
       set("idle");
-      if (current)
-        await current.then(
+      const done = tail.then(() =>
+        current?.then(
           (s) => s.release(),
           () => undefined,
-        );
+        ),
+      );
+      tail = done.catch(() => undefined);
+      return done.then(() => undefined);
     },
   };
 }

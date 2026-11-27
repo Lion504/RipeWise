@@ -58,7 +58,7 @@ export type DownloadOptions = {
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-/** Bytes still to fetch, counting finished files and partial progress. */
+/** Bytes still to fetch, counting finished files and whole ranges already saved. */
 export function remainingBytes(
   io: Pick<DownloadIO, "size">,
   dir: string,
@@ -68,7 +68,10 @@ export function remainingBytes(
   for (const f of files) {
     const done = io.size(`${dir}/${f.path}`);
     if (done === f.size) continue;
-    left += f.size - Math.min(io.size(`${dir}/${f.path}.part`) ?? 0, f.size);
+    // A download continues from the last whole range, so a partly written
+    // range counts as not downloaded.
+    const part = Math.min(io.size(`${dir}/${f.path}.part`) ?? 0, f.size);
+    left += f.size - part + (part % CHUNK_BYTES);
   }
   return left;
 }

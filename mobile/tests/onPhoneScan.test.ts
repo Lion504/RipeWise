@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { extractJson, runScan, type PassRequest } from "../src/onPhone/scan";
 import { parseScan } from "../src/services";
 import { createEngine } from "../src/onPhone/engine";
+import { createOnPhoneScanner } from "../src/onPhone";
 import {
   PASS1_PROMPT,
   STAGE_ENUM,
@@ -184,5 +185,76 @@ describe("engine", () => {
       "lora tomato_stage.gguf",
     ]);
     expect(order.at(-1)).toBe("release");
+  });
+});
+
+describe("scanner", () => {
+  function setup(badAnswer = false) {
+    const events: string[] = [];
+    let n = 0;
+    const context = {
+      applyLoraAdapters: async (l: { path: string }[]) => {
+        events.push(`lora ${l[0]!.path.split("/").pop()}`);
+        await new Promise((r) => setTimeout(r, 3));
+      },
+      clearCache: async () => undefined,
+      completion: async (p: { messages: { content: unknown }[] }) => {
+        events.push("completion");
+        await new Promise((r) => setTimeout(r, 3));
+        const first = String(p.messages[0]!.content).includes("first step");
+        const content = badAnswer
+          ? "nonsense"
+          : first
+            ? '{"produce":"banana"}'
+            : '{"stage":"ripe"}';
+        return {
+          content,
+          text: content,
+          timings: {
+            prompt_n: 1,
+            prompt_ms: 1,
+            predicted_n: 1,
+            predicted_ms: 1,
+          },
+        };
+      },
+      release: async () => undefined,
+    } as never;
+    const deleted: string[] = [];
+    const prepared: string[] = [];
+    const scanner = createOnPhoneScanner("/m", () => {}, {
+      loadEngine: async () => createEngine(context, "/m"),
+      prepare: async () => {
+        const uri = `file:///tmp/p${n++}.jpg`;
+        prepared.push(uri);
+        events.push(`prepare ${uri}`);
+        return uri;
+      },
+      deleteTemp: (uri) => void deleted.push(uri),
+    });
+    return { events, deleted, prepared, scanner };
+  }
+  const photo = { uri: "file:///x.jpg", width: 10, height: 10 };
+
+  test("overlapping scans run one after the other and clean up", async () => {
+    const { events, deleted, prepared, scanner } = setup();
+    const s = await scanner;
+    const [a, b] = await Promise.all([s.scan(photo), s.scan(photo)]);
+    expect(a.ripeness).toBe("ripe");
+    expect(b.ripeness).toBe("ripe");
+    // The second scan starts only after the first one's passes are done.
+    const second = events.indexOf(`prepare ${prepared[1]}`);
+    expect(
+      events.slice(0, second).filter((e) => e === "completion"),
+    ).toHaveLength(2);
+    expect(deleted.sort()).toEqual([...prepared].sort());
+  });
+
+  test("the temporary image is deleted when the scan fails", async () => {
+    const { deleted, prepared, scanner } = setup(true);
+    const s = await scanner;
+    await expect(s.scan(photo)).rejects.toThrow();
+    expect(deleted).toEqual(prepared);
+    expect(prepared).toHaveLength(1);
   });
 });
