@@ -1,6 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { extractJson, runScan, type PassRequest } from "../src/onPhone/scan";
 import { parseScan } from "../src/services";
+import { createEngine } from "../src/onPhone/engine";
+import {
+  PASS1_PROMPT,
+  STAGE_ENUM,
+  STAGE_TO_RIPENESS,
+  stagePrompt,
+} from "../src/onPhone/prompts";
+import { readFileSync } from "node:fs";
 
 function runner(answers: string[]) {
   const seen: PassRequest[] = [];
@@ -30,7 +38,19 @@ describe("on-phone scan", () => {
     const ok = runner(["not json", '{"produce":"banana"}', '{"stage":"ripe"}']);
     expect((await runScan(ok.run, "x")).produce).toBe("banana");
     const bad = runner(["nope", '{"produce":"pear"}']);
-    expect(runScan(bad.run, "x")).rejects.toThrow();
+    await expect(runScan(bad.run, "x")).rejects.toThrow();
+    expect(bad.seen).toHaveLength(2);
+    const stage = runner([
+      '{"produce":"tomato"}',
+      "garbage",
+      '{"stage":"maybe"}',
+    ]);
+    await expect(runScan(stage.run, "x")).rejects.toThrow();
+    expect(stage.seen.map((r) => r.addon)).toEqual([
+      "pass1",
+      "tomato",
+      "tomato",
+    ]);
   });
 
   test("none and unclear stop after pass 1", async () => {
@@ -60,5 +80,109 @@ describe("on-phone scan", () => {
   test("extractJson strips code fences and surrounding text", () => {
     expect(extractJson('```json\n{"a":1}\n```')).toEqual({ a: 1 });
     expect(extractJson('ok {"a":1} done')).toEqual({ a: 1 });
+  });
+});
+
+describe("prompts match the backend", () => {
+  const source = readFileSync(
+    new URL("../../backend/app/services/addon_prompts.py", import.meta.url),
+    "utf8",
+  );
+  // The published release names no project in the two opening lines.
+  const release = (text: string) =>
+    text.replace("the RipeWise produce", "a produce");
+  test("pass 1 prompt", () => {
+    const m = source.match(/PASS1_PROMPT = """([\s\S]*?)"""/)!;
+    expect(PASS1_PROMPT).toBe(release(m[1]!));
+  });
+  test("stage prompts, stage lists and mapping", () => {
+    const m = source.match(/def stage_prompt[\s\S]*?return f"""([\s\S]*?)"""/)!;
+    for (const fruit of ["banana", "apple", "tomato"] as const) {
+      const answers = STAGE_ENUM[fruit].map((x) => `"${x}"`).join(" | ");
+      const expected = m[1]!
+        .replace("{fruit}", fruit)
+        .replace("{STAGE_DESC[fruit]}", stagePrompt(fruit).split("\n")[1]!)
+        .replace("{answers}", answers)
+        .replace('{{"stage"', '{"stage"')
+        .replace("}}", "}");
+      expect(stagePrompt(fruit)).toBe(release(expected));
+    }
+    expect(Object.keys(STAGE_TO_RIPENESS.apple)).toEqual([
+      "immature",
+      "semi-mature",
+      "mature",
+    ]);
+  });
+});
+
+describe("engine", () => {
+  function fakeContext(order: string[]) {
+    return {
+      applyLoraAdapters: async (l: { path: string }[]) => {
+        order.push(`lora ${l[0]!.path.split("/").pop()}`);
+        await new Promise((r) => setTimeout(r, 5));
+      },
+      clearCache: async () => {
+        order.push("clear");
+      },
+      completion: async () => {
+        order.push("completion");
+        await new Promise((r) => setTimeout(r, 5));
+        return {
+          content: '{"produce":"banana"}',
+          text: "",
+          timings: {
+            prompt_n: 1,
+            prompt_ms: 1,
+            predicted_n: 1,
+            predicted_ms: 1,
+          },
+        };
+      },
+      release: async () => {
+        order.push("release");
+      },
+    } as never;
+  }
+  const req = (addon: PassRequest["addon"]): PassRequest => ({
+    addon,
+    system: "s",
+    user: "u",
+    schema: "{}",
+  });
+
+  test("switches the add-on only when it changes", async () => {
+    const order: string[] = [];
+    const engine = createEngine(fakeContext(order), "/m");
+    await engine.run(req("pass1"), "file:///i.jpg");
+    await engine.run(req("pass1"), "file:///i.jpg");
+    await engine.run(req("banana"), "file:///i.jpg");
+    expect(order).toEqual([
+      "lora fruit_naming.gguf",
+      "clear",
+      "completion",
+      "completion",
+      "lora banana_stage.gguf",
+      "clear",
+      "completion",
+    ]);
+  });
+
+  test("serial jobs never interleave and release waits for them", async () => {
+    const order: string[] = [];
+    const engine = createEngine(fakeContext(order), "/m");
+    const a = engine.serial(async () => {
+      await engine.run(req("pass1"), "x");
+      await engine.run(req("apple"), "x");
+    });
+    const b = engine.serial(() => engine.run(req("tomato"), "x"));
+    const done = engine.release();
+    await Promise.all([a, b, done]);
+    expect(order.filter((x) => x.startsWith("lora"))).toEqual([
+      "lora fruit_naming.gguf",
+      "lora apple_stage.gguf",
+      "lora tomato_stage.gguf",
+    ]);
+    expect(order.at(-1)).toBe("release");
   });
 });

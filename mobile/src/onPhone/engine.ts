@@ -3,13 +3,14 @@
 import type { LlamaContext } from "llama.rn";
 import type { PassRequest, PassRunner } from "./scan";
 
-export const BASE_FILE = "Qwen3.5-0.8B-Q4_K_M.gguf";
-export const MMPROJ_FILE = "mmproj-BF16.gguf";
+// Paths inside the model folder (the same layout as the Hugging Face release).
+export const BASE_FILE = "base/Qwen3.5-0.8B-Q4_K_M.gguf";
+export const MMPROJ_FILE = "base/mmproj-BF16.gguf";
 export const ADDON_FILES = {
-  pass1: "pass1_ep4.gguf",
-  banana: "banana_ep6.gguf",
-  apple: "apple_ep6.gguf",
-  tomato: "tomato_ep5.gguf",
+  pass1: "addons/fruit_naming.gguf",
+  banana: "addons/banana_stage.gguf",
+  apple: "addons/apple_stage.gguf",
+  tomato: "addons/tomato_stage.gguf",
 } as const;
 
 /** 4 threads was fastest on the test phone (8 stalled on the little cores). */
@@ -20,7 +21,10 @@ export const PASS_MAX_TOKENS = 64;
 export type EngineLog = (message: string) => void;
 
 export type Engine = {
+  /** One pass. Call it inside `serial` (a whole scan holds the lock). */
   run: PassRunner;
+  /** Runs `job` after every earlier pass or scan has finished. */
+  serial<T>(job: () => Promise<T>): Promise<T>;
   release(): Promise<void>;
 };
 
@@ -49,22 +53,57 @@ export async function loadEngine(
     ctx_shift: false,
   });
   lap("model loaded");
-  const ok = await context.initMultimodal({
-    path: `${root}/${MMPROJ_FILE}`,
-    use_gpu: false,
-  });
+  let ok = false;
+  try {
+    ok = await context.initMultimodal({
+      path: `${root}/${MMPROJ_FILE}`,
+      use_gpu: false,
+    });
+  } catch (error) {
+    await context.release().catch(() => undefined);
+    throw error;
+  }
   lap("projector loaded");
   if (!ok) {
-    await context.release();
+    await context.release().catch(() => undefined);
     throw new Error("The vision projector could not be loaded.");
   }
+  return createEngine(context, root, log);
+}
 
+type Context = Pick<
+  LlamaContext,
+  "applyLoraAdapters" | "clearCache" | "completion" | "release"
+>;
+
+/** Wraps a loaded context. Exported so the add-on switching can be tested. */
+export function createEngine(
+  context: Context,
+  root: string,
+  log: EngineLog = () => {},
+): Engine {
+  let t = Date.now();
+  const lap = (what: string) => {
+    const now = Date.now();
+    log(`${what} ${now - t} ms`);
+    t = now;
+  };
   let current: string | null = null;
-  const run = async (request: PassRequest, imageUri: string) => {
+  // One pass at a time: the add-on and the prompt cache are shared state.
+  let queue: Promise<unknown> = Promise.resolve();
+  const serial = <T>(job: () => Promise<T>): Promise<T> => {
+    const result = queue.then(job, job);
+    queue = result.catch(() => undefined);
+    return result;
+  };
+  const runPass: PassRunner = async (
+    request: PassRequest,
+    imageUri: string,
+  ) => {
     if (current !== request.addon) {
       t = Date.now();
       await context.applyLoraAdapters([
-        { path: `${root}/addons/${ADDON_FILES[request.addon]}`, scaled: 1 },
+        { path: `${root}/${ADDON_FILES[request.addon]}`, scaled: 1 },
       ]);
       await context.clearCache(false);
       current = request.addon;
@@ -99,5 +138,9 @@ export async function loadEngine(
     );
     return result.content ?? result.text;
   };
-  return { run, release: () => context.release() };
+  return {
+    run: runPass,
+    serial,
+    release: () => serial(() => context.release()),
+  };
 }

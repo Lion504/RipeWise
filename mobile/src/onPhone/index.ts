@@ -1,6 +1,6 @@
 import type { Photo, Produce, Scan } from "../types";
 import { loadEngine, type Engine, type EngineLog } from "./engine";
-import { prepareForModel } from "./image";
+import { deleteTemp, prepareForModel } from "./image";
 import { runScan, type PassLog } from "./scan";
 
 export type OnPhoneScanner = {

@@ -1,11 +1,14 @@
 // Prompts, answer schemas and fixed result texts for the two-pass ripeness
 // add-ons. A line-for-line port of backend/app/services/addon_prompts.py
-// (round 29): change them only together with a new training round.
+// (round 29), with the project name taken out of the two opening lines, as in
+// the published model release (two_pass_client.py at the pinned revision). The
+// add-ons were trained with exactly these words: change them only together
+// with a new training round.
 import type { Produce, Ripeness } from "../types";
 
 export type Pass1Answer = "banana" | "apple" | "tomato" | "none" | "unclear";
 
-export const PASS1_PROMPT = `You are the first step of the RipeWise produce scanner.
+export const PASS1_PROMPT = `You are the first step of a produce scanner.
 Look at the photo and say which produce item it shows.
 Answer with a single JSON object: {"produce": "banana" | "apple" | "tomato" | "none" | "unclear"}
 - banana, apple or tomato: the photo clearly shows that fruit.
@@ -48,7 +51,7 @@ export const STAGE_TO_RIPENESS: Record<Produce, Record<string, Ripeness>> = {
 
 export function stagePrompt(fruit: Produce): string {
   const answers = STAGE_ENUM[fruit].map((x) => `"${x}"`).join(" | ");
-  return `You are the ripeness step of the RipeWise produce scanner. The photo shows a ${fruit}.
+  return `You are the ripeness step of a produce scanner. The photo shows a ${fruit}.
 ${STAGE_DESC[fruit]}
 If the photo is too blurry or dark to judge, answer 'unclear'.
 Answer with a single JSON object: {"stage": ${answers}}

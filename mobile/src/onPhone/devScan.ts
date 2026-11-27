@@ -24,21 +24,24 @@ async function main() {
     const dir = new fs.Directory(fs.Paths.document, "model").uri;
     const t0 = Date.now();
     const scanner = await createOnPhoneScanner(dir, say);
-    say(`ready after ${Date.now() - t0} ms`);
-    for (const p of photos) {
-      const t = Date.now();
-      const scan = await scanner.scan(p);
-      say(
-        `RESULT ${p.name} total=${Date.now() - t} ms ${JSON.stringify({
-          status: scan.status,
-          produce: scan.produce,
-          ripeness: scan.ripeness,
-          selection_note: scan.selection_note,
-        })}`,
-      );
+    try {
+      say(`ready after ${Date.now() - t0} ms`);
+      for (const p of photos) {
+        const t = Date.now();
+        const scan = await scanner.scan(p);
+        say(
+          `RESULT ${p.name} total=${Date.now() - t} ms ${JSON.stringify({
+            status: scan.status,
+            produce: scan.produce,
+            ripeness: scan.ripeness,
+            selection_note: scan.selection_note,
+          })}`,
+        );
+      }
+      say("DONE");
+    } finally {
+      await scanner.release();
     }
-    say("DONE");
-    await scanner.release();
   } catch (error) {
     say(`ERROR ${String(error)}`);
   }
