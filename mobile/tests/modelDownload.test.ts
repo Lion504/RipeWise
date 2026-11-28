@@ -22,6 +22,7 @@ const files = [
 
 function fakeIO(opts: { failRanges?: number; corrupt?: number } = {}) {
   const disk = new Map<string, number>();
+  const record = new Map<string, string>();
   let failRanges = opts.failRanges ?? 0;
   let corrupt = opts.corrupt ?? 0;
   const requests: string[] = [];
@@ -49,6 +50,8 @@ function fakeIO(opts: { failRanges?: number; corrupt?: number } = {}) {
       disk.delete(from);
     },
     remove: async (p) => void disk.delete(p),
+    installed: (p) => record.get(p) ?? null,
+    markInstalled: (p, sha) => void record.set(p, sha),
     sha256: async (p) => {
       if (corrupt > 0) {
         corrupt -= 1;
@@ -57,7 +60,7 @@ function fakeIO(opts: { failRanges?: number; corrupt?: number } = {}) {
       return files.find((f) => p.includes(f.path))!.sha256;
     },
   };
-  return { io, disk, requests };
+  return { io, disk, requests, record };
 }
 const run = (io: DownloadIO, extra = {}) =>
   downloadModel({
@@ -116,11 +119,33 @@ describe("downloadModel", () => {
   });
 
   test("skips finished files", async () => {
-    const { io, disk, requests } = fakeIO();
+    const { io, disk, requests, record } = fakeIO();
     disk.set("/m/a.bin", 20 * MB + 5);
+    record.set("/m/a.bin", "sha-a");
     await run(io);
     expect(requests.every((r) => r.startsWith("b.bin"))).toBe(true);
     expect(remainingBytes(io, "/m", files)).toBe(0);
+  });
+
+  test("fetches a file again when it is from another release", async () => {
+    const { io, disk, requests, record } = fakeIO();
+    // Same size as the new file, but verified against an older checksum.
+    disk.set("/m/a.bin", 20 * MB + 5);
+    record.set("/m/a.bin", "sha-old");
+    disk.set("/m/b.bin", 3 * MB);
+    record.set("/m/b.bin", "sha-b");
+    expect(remainingBytes(io, "/m", files)).toBe(20 * MB + 5);
+    await run(io);
+    expect(requests.every((r) => r.startsWith("a.bin"))).toBe(true);
+    expect(record.get("/m/a.bin")).toBe("sha-a");
+    expect(remainingBytes(io, "/m", files)).toBe(0);
+  });
+
+  test("records each file's checksum once it is in place", async () => {
+    const { io, record } = fakeIO();
+    await run(io);
+    expect(record.get("/m/a.bin")).toBe("sha-a");
+    expect(record.get("/m/b.bin")).toBe("sha-b");
   });
 
   test("retries a failed range", async () => {

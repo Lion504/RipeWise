@@ -2,7 +2,12 @@
 // file operations behind the resumable download.
 import type * as FileSystem from "expo-file-system";
 import { downloadModel, remainingBytes, type DownloadIO } from "./download";
-import { MODEL_FILES, MODEL_REVISION, type ModelFile } from "./manifest";
+import {
+  FIRST_RELEASE_SHA256,
+  MODEL_FILES,
+  MODEL_REVISION,
+  type ModelFile,
+} from "./manifest";
 
 const fsModule = () => require("expo-file-system") as typeof FileSystem;
 const BLOCK = 4 * 1024 * 1024;
@@ -27,6 +32,37 @@ function ensureParent(path: string) {
     intermediates: true,
   });
 }
+
+const RECORD_FILE = "installed.json";
+
+/**
+ * Checksums of the files in the model folder, by path inside it. A folder with
+ * no record was filled by the first release, which did not write one.
+ */
+function readInstalled(): Record<string, string> {
+  try {
+    const fs = fsModule();
+    const file = new fs.File(uri(`${modelDir()}/${RECORD_FILE}`));
+    if (!file.exists) return { ...FIRST_RELEASE_SHA256 };
+    const parsed: unknown = JSON.parse(file.textSync());
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
+      return parsed as Record<string, string>;
+  } catch {
+    // An unreadable record means nothing is known: files are fetched again.
+  }
+  return {};
+}
+
+function writeInstalled(record: Record<string, string>) {
+  const fs = fsModule();
+  const path = `${modelDir()}/${RECORD_FILE}`;
+  ensureParent(path);
+  const file = new fs.File(uri(path));
+  if (!file.exists) file.create();
+  file.writeSync(JSON.stringify(record));
+}
+
+const inModelDir = (path: string) => path.slice(modelDir().length + 1);
 
 export function nativeIO(): DownloadIO {
   const fs = fsModule();
@@ -88,13 +124,17 @@ export function nativeIO(): DownloadIO {
       if (file.exists) file.delete();
     },
     sha256: (path) => new fs.File(uri(path)).digest("SHA-256"),
+    installed: (path) => readInstalled()[inModelDir(path)] ?? null,
+    markInstalled(path, sha256) {
+      writeInstalled({ ...readInstalled(), [inModelDir(path)]: sha256 });
+    },
   };
 }
 
 export type ModelStatus =
   { state: "ready" } | { state: "absent"; remainingBytes: number };
 
-/** The model is ready when every file is present at its exact size. */
+/** The model is ready when every file is present and is the pinned release's. */
 export function readModelStatus(io: DownloadIO = nativeIO()): ModelStatus {
   const dir = modelDir();
   const left = remainingBytes(io, dir, MODEL_FILES);

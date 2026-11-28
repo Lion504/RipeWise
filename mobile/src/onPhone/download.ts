@@ -32,6 +32,10 @@ export type DownloadIO = {
   rename(from: string, to: string): Promise<void>;
   remove(path: string): Promise<void>;
   sha256(path: string): Promise<string>;
+  /** Checksum recorded for a finished file, or null when none is known. */
+  installed(path: string): string | null;
+  /** Records the checksum of a file that was just verified and put in place. */
+  markInstalled(path: string, sha256: string): void;
 };
 
 export class DownloadError extends Error {
@@ -58,16 +62,28 @@ export type DownloadOptions = {
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
+/**
+ * A file is finished when it has the right size and was verified against the
+ * checksum the app now expects. Two releases can have files of the same size,
+ * so the size alone does not tell them apart.
+ */
+function isCurrent(
+  io: Pick<DownloadIO, "size" | "installed">,
+  target: string,
+  file: ModelFile,
+): boolean {
+  return io.size(target) === file.size && io.installed(target) === file.sha256;
+}
+
 /** Bytes still to fetch, counting finished files and whole ranges already saved. */
 export function remainingBytes(
-  io: Pick<DownloadIO, "size">,
+  io: Pick<DownloadIO, "size" | "installed">,
   dir: string,
   files: ModelFile[],
 ): number {
   let left = 0;
   for (const f of files) {
-    const done = io.size(`${dir}/${f.path}`);
-    if (done === f.size) continue;
+    if (isCurrent(io, `${dir}/${f.path}`, f)) continue;
     // A download continues from the last whole range, so a partly written
     // range counts as not downloaded.
     const part = Math.min(io.size(`${dir}/${f.path}.part`) ?? 0, f.size);
@@ -97,7 +113,7 @@ export async function downloadModel(o: DownloadOptions): Promise<void> {
   for (const file of files) {
     const target = `${dir}/${file.path}`;
     const part = `${target}.part`;
-    if (io.size(target) === file.size) continue;
+    if (isCurrent(io, target, file)) continue;
     for (let verify = 1; ; verify++) {
       let have = Math.min(io.size(part) ?? 0, file.size);
       have -= have % CHUNK_BYTES; // continue from the last whole range
@@ -143,6 +159,7 @@ export async function downloadModel(o: DownloadOptions): Promise<void> {
       const actual = await io.sha256(part);
       if (actual === file.sha256) {
         await io.rename(part, target);
+        io.markInstalled(target, actual);
         break;
       }
       await io.remove(part);
