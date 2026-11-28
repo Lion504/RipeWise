@@ -251,7 +251,7 @@ export function AppProvider({ children }: React.PropsWithChildren) {
             update: false,
           }));
           // The next scan loads the new files.
-          void host.release();
+          void host.release().catch(() => undefined);
           // Switch only if the user has not chosen another mode meanwhile.
           if (thenUse && modeChoices.current === choicesAtStart)
             void update({ mode: "phone" });

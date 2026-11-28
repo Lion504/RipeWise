@@ -70,3 +70,54 @@ export function scanCardState(args: {
     ? { card: "paused", button: "resume" }
     : { card: "missing", button: "download" };
 }
+
+/** What the main button of the Scan screen is, given the camera permission. */
+export function scanMainButton(
+  button: ScanButton,
+  cameraDenied: boolean,
+): ScanButton | "permission" {
+  // Getting the model comes first: without it the camera is of no use yet.
+  if (button !== "camera") return button;
+  return cameraDenied ? "permission" : "camera";
+}
+
+/** What a tap on the Settings "On this phone" row does on a supported phone. */
+export function phoneRowAction(args: {
+  mode: AppMode;
+  model: ModelStateLike;
+}): "select" | "download" {
+  const { mode, model } = args;
+  return modelUsable(model) && !(mode === "phone" && model.update === true)
+    ? "select"
+    : "download";
+}
+
+/**
+ * The sub-line of the Settings "On this phone" row on a supported phone. It
+ * names what a tap does. Null while downloading: the caller shows the progress.
+ */
+export function phoneRowText(args: {
+  mode: AppMode;
+  model: ModelStateLike;
+  totalMb: number;
+}): string | null {
+  const { mode, model, totalMb } = args;
+  if (model.phase === "ready")
+    return "Works offline. Photos stay on the phone.";
+  if (model.phase === "checking") return "Checking the model…";
+  if (model.phase === "downloading") return null;
+  const tapDownloads = phoneRowAction({ mode, model }) === "download";
+  if (model.update === true) {
+    if (model.phase === "error")
+      return tapDownloads
+        ? "Update download failed. Tap to try again."
+        : "Works offline. The update download failed.";
+    return tapDownloads
+      ? "Model update ready. Tap to download."
+      : "Works offline. A model update is ready.";
+  }
+  if (model.phase === "error") return "Download failed. Tap to try again.";
+  return model.doneBytes > 0
+    ? "Download paused. Tap to continue."
+    : `Needs a one-time download of ${totalMb} MB. Tap to start.`;
+}

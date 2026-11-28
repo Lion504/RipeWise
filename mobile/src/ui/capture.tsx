@@ -60,7 +60,7 @@ import { stageName } from "./stageScale";
 import { GroupedCard, ListRow } from "./lists";
 import { DownloadProgress, updateMb } from "./modelDownload";
 import { MODEL_TOTAL_MB } from "../onPhone/manifest";
-import { scanCardState } from "../onPhone/modelState";
+import { scanCardState, scanMainButton } from "../onPhone/modelState";
 import { squareCropRect } from "./squareCrop";
 import { handoffDelay } from "./typing";
 import { showHelp, showSettings, type ScanRoutes } from "./routes";
@@ -751,6 +751,7 @@ export function CaptureScreen({
     supported: phone.support.supported,
     model: phone.model,
   });
+  const mainButton = scanMainButton(modelCard.button, denied);
 
   if (!live) {
     return (
@@ -827,7 +828,7 @@ export function CaptureScreen({
                 )}
               </GroupedCard>
             )}
-            {denied ? (
+            {mainButton === "permission" ? (
               <Button
                 onPress={() => {
                   if (Platform.OS === "web") showHelp();
@@ -838,15 +839,15 @@ export function CaptureScreen({
                   ? "Camera access help"
                   : "Open phone settings"}
               </Button>
-            ) : modelCard.button === "camera" ? (
+            ) : mainButton === "camera" ? (
               <Button icon="camera" onPress={() => void openCamera()}>
                 Open camera
               </Button>
-            ) : modelCard.button !== "none" ? (
+            ) : mainButton !== "none" ? (
               <Button onPress={() => phone.startDownload(true)}>
-                {modelCard.button === "download"
+                {mainButton === "download"
                   ? "Download model"
-                  : modelCard.button === "resume"
+                  : mainButton === "resume"
                     ? "Resume download"
                     : "Try again"}
               </Button>

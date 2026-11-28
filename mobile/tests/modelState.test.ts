@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
   modelUsable,
+  phoneRowAction,
+  phoneRowText,
   scanCardState,
+  scanMainButton,
   scanModelLabel,
   shouldUseSample,
   type ModelStateLike,
@@ -125,5 +128,89 @@ describe("scanCardState", () => {
     expect(
       scanCardState({ mode: "phone", supported: false, model: m("absent") }),
     ).toEqual({ card: "none", button: "camera" });
+  });
+});
+
+describe("scanMainButton", () => {
+  test("the camera button gives way to the permission button when access is off", () => {
+    expect(scanMainButton("camera", false)).toBe("camera");
+    expect(scanMainButton("camera", true)).toBe("permission");
+  });
+  test("getting the model comes before the camera permission", () => {
+    for (const button of ["download", "resume", "retry", "none"] as const) {
+      expect(scanMainButton(button, true)).toBe(button);
+      expect(scanMainButton(button, false)).toBe(button);
+    }
+  });
+});
+
+describe("the Settings On this phone row", () => {
+  const row = (
+    mode: "phone" | "api" | "preview",
+    model: ModelStateLike,
+  ): [string, string | null] => [
+    phoneRowAction({ mode, model }),
+    phoneRowText({ mode, model, totalMb: 813 }),
+  ];
+  test("a ready model is selected by a tap", () => {
+    for (const mode of ["phone", "api", "preview"] as const)
+      expect(row(mode, m("ready"))).toEqual([
+        "select",
+        "Works offline. Photos stay on the phone.",
+      ]);
+  });
+  test("a waiting update is downloaded by a tap only when the mode is already phone", () => {
+    const model = m("absent", { update: true, doneBytes: 800 });
+    expect(row("phone", model)).toEqual([
+      "download",
+      "Model update ready. Tap to download.",
+    ]);
+    for (const mode of ["api", "preview"] as const)
+      expect(row(mode, model)).toEqual([
+        "select",
+        "Works offline. A model update is ready.",
+      ]);
+  });
+  test("a failed update names the retry only where a tap retries", () => {
+    const model = m("error", { update: true, doneBytes: 800 });
+    expect(row("phone", model)).toEqual([
+      "download",
+      "Update download failed. Tap to try again.",
+    ]);
+    expect(row("api", model)).toEqual([
+      "select",
+      "Works offline. The update download failed.",
+    ]);
+  });
+  test("without a usable model a tap always downloads", () => {
+    for (const mode of ["phone", "api", "preview"] as const) {
+      expect(row(mode, m("absent"))).toEqual([
+        "download",
+        "Needs a one-time download of 813 MB. Tap to start.",
+      ]);
+      expect(row(mode, m("absent", { doneBytes: 5 }))).toEqual([
+        "download",
+        "Download paused. Tap to continue.",
+      ]);
+      expect(row(mode, m("error"))).toEqual([
+        "download",
+        "Download failed. Tap to try again.",
+      ]);
+    }
+  });
+  test("checking has its own text and downloading leaves the text to the progress line", () => {
+    expect(
+      phoneRowText({ mode: "phone", model: m("checking"), totalMb: 813 }),
+    ).toBe("Checking the model…");
+    expect(
+      phoneRowText({ mode: "phone", model: m("downloading"), totalMb: 813 }),
+    ).toBeNull();
+    expect(
+      phoneRowText({
+        mode: "api",
+        model: m("downloading", { update: true }),
+        totalMb: 813,
+      }),
+    ).toBeNull();
   });
 });
