@@ -628,7 +628,7 @@ export function SettingsScreen({
             <ListRow
               icon="info"
               title="Usage data"
-              sub="RipeWise collects none. Check for updates contacts GitHub only when you tap it."
+              sub="RipeWise collects none. The model download comes from Hugging Face and Check for updates asks GitHub, each only when you start it."
             />
           </GroupedCard>
         </View>
