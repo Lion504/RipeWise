@@ -22,6 +22,7 @@ export type IconName =
   | "info"
   | "flash"
   | "down"
+  | "download"
   | "sparkle";
 
 const paths: Record<IconName, string> = {
@@ -45,6 +46,7 @@ const paths: Record<IconName, string> = {
   info: "M12 11v6M12 7h.01",
   flash: "M13 2L4 14h7l-1 8 9-12h-7z",
   down: "M5 9l7 7 7-7",
+  download: "M12 4v11M7 10l5 5 5-5M5 20h14",
   sparkle:
     "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z",
 };

@@ -561,6 +561,7 @@ function TypedLines({
 export function AnalysingPanel({
   modeLabel,
   progress,
+  loadingModel = false,
   produce,
   locked,
   result,
@@ -570,6 +571,8 @@ export function AnalysingPanel({
 }: {
   modeLabel: string;
   progress: string;
+  /** The model is starting: say so instead of the usual stage titles. */
+  loadingModel?: boolean;
   produce: Produce | null;
   /** The real stage, once the result is in; the scale locks on it. */
   locked: { ripeness: Ripeness | null } | null;
@@ -587,13 +590,13 @@ export function AnalysingPanel({
   const twinkle = useLoop(1600, !reduced);
   const [phase, setPhase] = useState(0);
   useEffect(() => {
-    if (reduced || locked) return;
+    if (reduced || locked || loadingModel) return;
     const timer = setTimeout(
       () => setPhase((value) => Math.min(value + 1, PHASES.length - 1)),
       1800,
     );
     return () => clearTimeout(timer);
-  }, [phase, reduced, locked]);
+  }, [phase, reduced, locked, loadingModel]);
   // A light sweep: the title stays readable (never below 80% opacity).
   const opacity = shimmer.interpolate({
     inputRange: [0, 0.5, 1],
@@ -617,16 +620,20 @@ export function AnalysingPanel({
         accessibilityRole="header"
         style={[s.titleSm, { color: c.ink, opacity: reduced ? 1 : opacity }]}
       >
-        {PHASES[locked ? PHASES.length - 1 : phase]}
+        {loadingModel
+          ? "Loading the model…"
+          : PHASES[locked ? PHASES.length - 1 : phase]}
       </Animated.Text>
       {result ? (
         <TypedLines lines={result.lines} onDone={onTyped} />
       ) : (
         <View style={{ minHeight: LINES_HEIGHT }}>
           <Text numberOfLines={1} style={[s.secondary, { color: c.muted }]}>
-            {modeLabel === "Sample mode"
-              ? "Preparing a sample result"
-              : PHASE_NOTES[locked ? PHASES.length - 1 : phase]}
+            {loadingModel
+              ? "Starting the model on this phone. This takes a few seconds."
+              : modeLabel === "Sample mode"
+                ? "Preparing a sample result"
+                : PHASE_NOTES[locked ? PHASES.length - 1 : phase]}
           </Text>
         </View>
       )}
