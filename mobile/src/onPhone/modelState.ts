@@ -10,6 +10,31 @@ export type ModelStateLike = {
   error?: string;
 };
 
+const mbOf = (bytes: number) => Math.round(bytes / 1e6);
+
+/**
+ * Progress of a model update, counted from 0 over the update only. `doneBytes`
+ * and `totalBytes` describe the whole model; `base` is `doneBytes` when the
+ * update download started. Never negative, never above the total, never NaN.
+ */
+export function updateProgress(args: {
+  doneBytes: number;
+  totalBytes: number;
+  base: number;
+}): { doneMb: number; totalMb: number; fraction: number } {
+  const num = (n: number) => (Number.isFinite(n) ? n : 0);
+  const total = Math.max(0, num(args.totalBytes) - num(args.base));
+  const done = Math.min(
+    total,
+    Math.max(0, num(args.doneBytes) - num(args.base)),
+  );
+  return {
+    doneMb: mbOf(done),
+    totalMb: mbOf(total),
+    fraction: total > 0 ? done / total : 0,
+  };
+}
+
 /** A model is on the phone: the current one, or an older complete one with an update waiting. */
 export function modelUsable(model: ModelStateLike): boolean {
   return model.phase === "ready" || model.update === true;

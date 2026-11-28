@@ -7,6 +7,7 @@ import {
   scanMainButton,
   scanModelLabel,
   shouldUseSample,
+  updateProgress,
   type ModelStateLike,
 } from "../src/onPhone/modelState";
 import {
@@ -212,5 +213,34 @@ describe("the Settings On this phone row", () => {
         totalMb: 813,
       }),
     ).toBeNull();
+  });
+});
+
+describe("updateProgress", () => {
+  const total = 813e6;
+  const base = 800e6;
+  const at = (done: number, b = base) =>
+    updateProgress({ doneBytes: done, totalBytes: total, base: b });
+  test("counts from 0 over the update only", () => {
+    expect(at(800e6)).toEqual({ doneMb: 0, totalMb: 13, fraction: 0 });
+    expect(at(806e6)).toEqual({ doneMb: 6, totalMb: 13, fraction: 6 / 13 });
+    expect(at(813e6)).toEqual({ doneMb: 13, totalMb: 13, fraction: 1 });
+  });
+  test("is clamped", () => {
+    expect(at(700e6).doneMb).toBe(0);
+    expect(at(700e6).fraction).toBe(0);
+    expect(at(900e6)).toEqual({ doneMb: 13, totalMb: 13, fraction: 1 });
+  });
+  test("never divides by zero or shows NaN", () => {
+    expect(at(813e6, 813e6)).toEqual({ doneMb: 0, totalMb: 0, fraction: 0 });
+    expect(at(813e6, 900e6)).toEqual({ doneMb: 0, totalMb: 0, fraction: 0 });
+    const bad = updateProgress({
+      doneBytes: NaN,
+      totalBytes: Infinity,
+      base: NaN,
+    });
+    expect(Number.isNaN(bad.fraction)).toBe(false);
+    expect(Number.isNaN(bad.doneMb)).toBe(false);
+    expect(Number.isNaN(bad.totalMb)).toBe(false);
   });
 });

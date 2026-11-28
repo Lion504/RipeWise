@@ -1,6 +1,7 @@
 import React from "react";
 import { Text, View } from "react-native";
 import { MODEL_TOTAL_MB } from "../onPhone/manifest";
+import { updateProgress } from "../onPhone/modelState";
 import type { PhoneModel } from "../controller";
 import { GlassButton } from "./glass";
 import { useTheme } from "./theme";
@@ -12,12 +13,25 @@ const mb = (bytes: number) => Math.round(bytes / 1e6);
 export const updateMb = (model: PhoneModel["model"]) =>
   mb(model.totalBytes - model.doneBytes);
 
+/** Update download progress; null for a normal download of the whole model. */
+const updatePart = (model: PhoneModel["model"]) =>
+  model.update && model.updateBase !== undefined
+    ? updateProgress({
+        doneBytes: model.doneBytes,
+        totalBytes: model.totalBytes,
+        base: model.updateBase,
+      })
+    : null;
+
 /** One line about the download, for rows and cards. */
 export function downloadLine(model: PhoneModel["model"]): string {
-  if (model.phase === "downloading")
-    return model.verifying
-      ? "Checking the downloaded files…"
+  if (model.phase === "downloading") {
+    if (model.verifying) return "Checking the downloaded files…";
+    const part = updatePart(model);
+    return part
+      ? `Downloading the update: ${part.doneMb} of ${part.totalMb} MB`
       : `Downloading ${mb(model.doneBytes)} of ${mb(model.totalBytes)} MB`;
+  }
   if (model.phase === "error")
     return model.error ?? "The download failed. Try again.";
   if (model.phase === "absent" && model.update)
@@ -36,7 +50,9 @@ export function DownloadProgress({ phone }: { phone: PhoneModel }) {
   const { colors: c, dark } = useTheme();
   const type = useType();
   const { model } = phone;
-  const fraction = Math.min(1, model.doneBytes / Math.max(1, model.totalBytes));
+  const fraction =
+    updatePart(model)?.fraction ??
+    Math.min(1, model.doneBytes / Math.max(1, model.totalBytes));
   return (
     <View style={{ gap: 10 }}>
       <View
