@@ -39,4 +39,4 @@ bun run export:android
 bun run export:web
 ```
 
-Contract tests use in-memory storage and mocked fetch, with no provider or model requests. The generated `android/`, web exports and APKs are ignored. Release builds are signed with a local keystore that is kept outside the repository (`plugins/withReleaseSigning.js`); a release build fails when no signing key is configured. Released APKs are on the repository's releases page.
+Contract tests use in-memory storage and mocked fetch, with no provider or model requests. The generated `android/`, web exports and APKs are ignored. Release builds are signed with a local keystore that is kept outside the repository (`plugins/withReleaseSigning.js`). A Gradle task with "release" in its name stops when no signing key is configured, unless `RIPEWISE_ALLOW_DEBUG_SIGNING=1` is set, which signs with the debug key instead. Released APKs are on the repository's releases page, which opens only for people with access while the repository is private.
