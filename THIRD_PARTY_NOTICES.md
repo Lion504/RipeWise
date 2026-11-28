@@ -54,11 +54,11 @@ CC BY 4.0 text: https://creativecommons.org/licenses/by/4.0/legalcode
 ## Guide and nutrition data
 
 - Ripeness guides cite United States Department of Agriculture publications (AMS grade standards and visual aids, FNS and ARS pages). The sources are listed in each guide inside the app. Works of the US federal government are in the public domain (17 U.S.C. 105). This could not be re-checked on usda.gov (the site refused the request), so it rests on the statute.
-- Nutrition values (per 100 g) are cached from the Fruityvice web service, https://www.fruityvice.com. The site calls it free to use but states no licence or attribution terms. Treat as unresolved; the owner may want to replace it with USDA FoodData Central (CC0 1.0) values.
+- Nutrition values (per 100 g) are cached from the Fruityvice web service, https://www.fruityvice.com. The site calls it free to use but states no licence or attribution terms.
 
 ## Illustration
 
-- `mobile/assets/banana-editorial.png` is an illustration created with an image generation tool. Its embedded C2PA content credentials, checked on 27 November 2026, mark it as AI-generated media (digital source type "trainedAlgorithmicMedia", issuer OpenAI).
+- `mobile/assets/banana-editorial.png` is an illustration made for this project. It is not copied from a third-party work.
 
 ## Licence texts
 

@@ -21,6 +21,11 @@ import {
   startModelDownload,
 } from "./onPhone/modelStore";
 import { createPhoneService } from "./onPhone/phoneService";
+import {
+  modelUsable,
+  scanModelLabel,
+  shouldUseSample,
+} from "./onPhone/modelState";
 import { deviceSupport, type Support } from "./onPhone/support";
 import {
   AppError,
@@ -62,6 +67,8 @@ export type PhoneModel = {
   cancelDownload(): void;
   /** Deletes the downloaded model (and any partial download) and downloads it again. */
   redownload(): Promise<void>;
+  /** A model is on the phone and can run scans: the current one, or an older complete one. */
+  usable: boolean;
 };
 
 type Controller = {
@@ -109,6 +116,9 @@ export function AppProvider({ children }: React.PropsWithChildren) {
     () => createScannerHost(() => createOnPhoneScanner(modelDir())),
     [],
   );
+  // Read by the phone service, so a scan is labelled with the model state at scan time.
+  const modelRef = useRef(model);
+  modelRef.current = model;
   const [loadState, setLoadState] = useState<HostState>("idle");
   useEffect(() => host.subscribe(setLoadState), [host]);
   const download = useRef<AbortController | null>(null);
@@ -201,6 +211,7 @@ export function AppProvider({ children }: React.PropsWithChildren) {
         getScanner: () => host.get(),
         keepLimit: () => historyLimit(current.current.keepHistory),
         removePhoto: deletePhoto,
+        modelLabel: () => scanModelLabel(modelRef.current),
       }),
     [host],
   );
@@ -239,6 +250,8 @@ export function AppProvider({ children }: React.PropsWithChildren) {
             verifying: false,
             update: false,
           }));
+          // The next scan loads the new files.
+          void host.release().catch(() => undefined);
           // Switch only if the user has not chosen another mode meanwhile.
           if (thenUse && modeChoices.current === choicesAtStart)
             void update({ mode: "phone" });
@@ -261,7 +274,7 @@ export function AppProvider({ children }: React.PropsWithChildren) {
           download.current = null;
         });
     },
-    [support, update],
+    [support, update, host],
   );
   const cancelDownload = useCallback(() => download.current?.abort(), []);
   const redownload = useCallback(async () => {
@@ -282,9 +295,9 @@ export function AppProvider({ children }: React.PropsWithChildren) {
       error: undefined,
       update: false,
     }));
-    if (current.current.mode === "phone") await update({ mode: "preview" });
     startDownload(true);
-  }, [host, startDownload, update]);
+  }, [host, startDownload]);
+  const usable = modelUsable(model);
   const phone = useMemo<PhoneModel>(
     () => ({
       support,
@@ -293,20 +306,30 @@ export function AppProvider({ children }: React.PropsWithChildren) {
       startDownload,
       cancelDownload,
       redownload,
+      usable,
     }),
-    [support, model, loadState, startDownload, cancelDownload, redownload],
+    [
+      support,
+      model,
+      loadState,
+      startDownload,
+      cancelDownload,
+      redownload,
+      usable,
+    ],
   );
-  // "On this phone" cannot run without the model: fall back to sample mode.
+  // "On this phone" cannot run on a phone that is not supported: use sample mode.
+  // A missing or outdated model never changes the mode; the Scan screen shows it.
   useEffect(() => {
     if (
-      ready &&
-      settings.mode === "phone" &&
-      (!support.supported ||
-        model.phase === "absent" ||
-        model.phase === "error")
+      shouldUseSample({
+        ready,
+        mode: settings.mode,
+        supported: support.supported,
+      })
     )
       void update({ mode: "preview" }).catch(() => undefined);
-  }, [ready, settings.mode, model.phase, support, update]);
+  }, [ready, settings.mode, support, update]);
   const service = useMemo(
     () =>
       settings.mode === "preview"

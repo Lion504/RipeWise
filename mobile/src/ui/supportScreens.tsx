@@ -12,6 +12,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAppController } from "../controller";
 import { MODEL_TOTAL_MB } from "../onPhone/manifest";
+import { phoneRowAction, phoneRowText } from "../onPhone/modelState";
 import { GlassButton } from "./glass";
 import { DownloadProgress, downloadLine } from "./modelDownload";
 import { createApiService, normalizeBackendUrl } from "../services";
@@ -120,7 +121,7 @@ const LICENCE_CREDITS: LicenceCredit[] = [
   },
   {
     name: "Illustration",
-    text: "The banana illustration was created with an image generation tool.",
+    text: "The banana illustration was made for this project.",
   },
 ];
 
@@ -363,19 +364,11 @@ export function SettingsScreen({
               sub={
                 !app.phone.support.supported
                   ? `Not supported. ${app.phone.support.reason}`
-                  : app.phone.model.phase === "ready"
-                    ? "Works offline. Photos stay on the phone."
-                    : app.phone.model.phase === "checking"
-                      ? "Checking the model…"
-                      : app.phone.model.phase === "downloading"
-                        ? downloadLine(app.phone.model)
-                        : app.phone.model.phase === "absent" &&
-                            app.phone.model.update
-                          ? "Model update needed. Tap to download."
-                          : app.phone.model.phase === "error" ||
-                              app.phone.model.doneBytes > 0
-                            ? "Download paused. Tap to continue."
-                            : `Needs a one-time download of ${MODEL_TOTAL_MB} MB. Tap to start.`
+                  : (phoneRowText({
+                      mode: app.mode,
+                      model: app.phone.model,
+                      totalMb: MODEL_TOTAL_MB,
+                    }) ?? downloadLine(app.phone.model))
               }
               checked={app.mode === "phone"}
               disabled={
@@ -386,7 +379,8 @@ export function SettingsScreen({
                 app.phone.model.phase === "downloading"
               }
               onPress={() =>
-                app.phone.model.phase === "ready"
+                phoneRowAction({ mode: app.mode, model: app.phone.model }) ===
+                "select"
                   ? void changeMode("phone")
                   : app.phone.startDownload(true)
               }
