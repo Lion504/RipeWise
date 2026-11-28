@@ -185,4 +185,107 @@ describe("downloadModel", () => {
     const error = await run(io, { signal: c.signal }).catch((e) => e);
     expect(error.code).toBe("CANCELLED");
   });
+  test("a cancel ends the download even when the running range never finishes", async () => {
+    const { io, disk } = fakeIO();
+    const c = new AbortController();
+    let calls = 0;
+    const hung: DownloadIO = {
+      ...io,
+      fetchRange: (url, start, end, signal, onBytes) => {
+        calls += 1;
+        if (calls < 2) return io.fetchRange(url, start, end, signal, onBytes);
+        // The second range is cancelled while it runs and never settles.
+        setTimeout(() => c.abort(), 0);
+        return new Promise<string>(() => undefined);
+      },
+    };
+    const error = await run(hung, { signal: c.signal }).catch((e) => e);
+    expect(error).toBeInstanceOf(DownloadError);
+    expect(error.code).toBe("CANCELLED");
+    // Only the first range was written.
+    expect(disk.get("/m/a.bin.part")).toBe(CHUNK_BYTES);
+  });
+  test("a cancel while a file is being checked puts nothing in place", async () => {
+    const { io, disk, record } = fakeIO();
+    const c = new AbortController();
+    let release = () => {};
+    const slow: DownloadIO = {
+      ...io,
+      sha256: async (p) => {
+        await new Promise<void>((r) => (release = r));
+        return io.sha256(p);
+      },
+    };
+    const pending = run(slow, { signal: c.signal }).catch((e) => e);
+    for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
+    c.abort();
+    expect((await pending).code).toBe("CANCELLED");
+    release();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(disk.has("/m/a.bin")).toBe(false);
+    expect(disk.get("/m/a.bin.part")).toBe(files[0].size);
+    expect(record.size).toBe(0);
+  });
+  test("a cancel during the wait between tries sends no further request", async () => {
+    const { io, requests } = fakeIO({ failRanges: 10 });
+    const c = new AbortController();
+    let release = () => {};
+    const pending = run(io, {
+      signal: c.signal,
+      wait: () => new Promise<void>((r) => (release = r)),
+    }).catch((e) => e);
+    await new Promise((r) => setTimeout(r, 0));
+    c.abort();
+    expect((await pending).code).toBe("CANCELLED");
+    const sent = requests.length;
+    release();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(requests.length).toBe(sent);
+  });
+  test("no progress is reported after a cancel", async () => {
+    const { io } = fakeIO();
+    const c = new AbortController();
+    let late: (n: number) => void = () => {};
+    let calls = 0;
+    const hung: DownloadIO = {
+      ...io,
+      fetchRange: (url, start, end, signal, onBytes) => {
+        calls += 1;
+        if (calls < 2) return io.fetchRange(url, start, end, signal, onBytes);
+        late = onBytes;
+        setTimeout(() => c.abort(), 0);
+        return new Promise<string>(() => undefined);
+      },
+    };
+    let reports = 0;
+    const error = await run(hung, {
+      signal: c.signal,
+      onProgress: () => (reports += 1),
+    }).catch((e) => e);
+    expect(error.code).toBe("CANCELLED");
+    const before = reports;
+    late(1024);
+    expect(reports).toBe(before);
+  });
+  test("a range that arrives after the cancel is not written", async () => {
+    const { io, disk } = fakeIO();
+    const c = new AbortController();
+    let release = () => {};
+    let calls = 0;
+    const late: DownloadIO = {
+      ...io,
+      fetchRange: async (url, start, end, signal, onBytes) => {
+        calls += 1;
+        if (calls === 2) await new Promise<void>((r) => (release = r));
+        return io.fetchRange(url, start, end, signal, onBytes);
+      },
+    };
+    const pending = run(late, { signal: c.signal }).catch((e) => e);
+    await new Promise((r) => setTimeout(r, 0));
+    c.abort();
+    expect((await pending).code).toBe("CANCELLED");
+    release();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(disk.get("/m/a.bin.part")).toBe(CHUNK_BYTES);
+  });
 });

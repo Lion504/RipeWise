@@ -92,7 +92,38 @@ export function remainingBytes(
   return left;
 }
 
+/**
+ * Downloads the files. A cancel ends it at once with CANCELLED, also when the
+ * step that is running never finishes after the cancel (seen on a phone: the
+ * state stayed "downloading" although nothing arrived any more).
+ */
 export async function downloadModel(o: DownloadOptions): Promise<void> {
+  const { signal } = o;
+  let onAbort = () => {};
+  const cancelled = new Promise<never>((_, reject) => {
+    onAbort = () => reject(new DownloadError("CANCELLED", "Cancelled."));
+  });
+  // The steps go on to their next cancel check by themselves; what they report
+  // after the cancel is of no interest and must not reach the screen.
+  let live = true;
+  const steps = runDownload({
+    ...o,
+    onProgress: (p) => {
+      if (live) o.onProgress?.(p);
+    },
+  });
+  steps.catch(() => undefined);
+  if (signal.aborted) onAbort();
+  else signal.addEventListener("abort", onAbort, { once: true });
+  try {
+    await Promise.race([steps, cancelled]);
+  } finally {
+    live = false;
+    signal.removeEventListener("abort", onAbort);
+  }
+}
+
+async function runDownload(o: DownloadOptions): Promise<void> {
   const { io, dir, files, signal } = o;
   const attempts = o.attempts ?? 4;
   const wait = o.wait ?? sleep;
@@ -123,6 +154,8 @@ export async function downloadModel(o: DownloadOptions): Promise<void> {
         let chunk: string | null = null;
         let seen = 0;
         for (let attempt = 1; ; attempt++) {
+          // No new request once cancelled, also after a wait between tries.
+          check();
           try {
             chunk = await io.fetchRange(
               fileUrl(file),
@@ -150,6 +183,8 @@ export async function downloadModel(o: DownloadOptions): Promise<void> {
             await wait((o.backoffMs ?? 1500) * 2 ** (attempt - 1));
           }
         }
+        // Nothing is written for a download that was cancelled meanwhile.
+        check();
         await io.appendChunk(chunk, part, have);
         // Count the range exactly once, whatever the progress callback saw.
         done += end - have + 1 - seen;
@@ -157,6 +192,8 @@ export async function downloadModel(o: DownloadOptions): Promise<void> {
         report();
       }
       const actual = await io.sha256(part);
+      // A cancelled download puts no file in place and removes nothing.
+      check();
       if (actual === file.sha256) {
         await io.rename(part, target);
         io.markInstalled(target, actual);
