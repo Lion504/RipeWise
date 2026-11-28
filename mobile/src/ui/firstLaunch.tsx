@@ -80,9 +80,12 @@ export function FirstLaunchScreen({ onDone }: { onDone: () => void }) {
                   <DownloadProgress phone={phone} />
                 </View>
               </GroupedCard>
-              {phone.model.phase === "error" && (
+              {(phone.model.phase === "error" ||
+                phone.model.phase === "absent") && (
                 <GlassButton onPress={() => phone.startDownload(true)}>
-                  Try again
+                  {phone.model.phase === "error"
+                    ? "Try again"
+                    : "Resume download"}
                 </GlassButton>
               )}
               <GlassButton

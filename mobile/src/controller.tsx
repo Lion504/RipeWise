@@ -233,7 +233,12 @@ export function AppProvider({ children }: React.PropsWithChildren) {
           ),
         )
         .then(() => {
-          setModel((m) => ({ ...m, phase: "ready", verifying: false }));
+          setModel((m) => ({
+            ...m,
+            phase: "ready",
+            verifying: false,
+            update: false,
+          }));
           // Switch only if the user has not chosen another mode meanwhile.
           if (thenUse && modeChoices.current === choicesAtStart)
             void update({ mode: "phone" });
@@ -275,6 +280,7 @@ export function AppProvider({ children }: React.PropsWithChildren) {
       doneBytes: 0,
       verifying: false,
       error: undefined,
+      update: false,
     }));
     if (current.current.mode === "phone") await update({ mode: "preview" });
     startDownload(true);

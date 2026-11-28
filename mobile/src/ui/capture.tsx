@@ -1220,7 +1220,9 @@ export function ReviewScreen({
                     error.code === "MODEL_UNAVAILABLE") && (
                     <ListRow
                       icon="settings"
-                      title="Check connection"
+                      title={
+                        mode === "phone" ? "Open Settings" : "Check connection"
+                      }
                       onPress={showSettings}
                     />
                   )}
