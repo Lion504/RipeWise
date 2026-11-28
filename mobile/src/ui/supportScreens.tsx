@@ -371,11 +371,12 @@ export function SettingsScreen({
                         ? downloadLine(app.phone.model)
                         : app.phone.model.phase === "absent" &&
                             app.phone.model.update
-                          ? "Model update needed. Tap to download."
-                          : app.phone.model.phase === "error" ||
-                              app.phone.model.doneBytes > 0
-                            ? "Download paused. Tap to continue."
-                            : `Needs a one-time download of ${MODEL_TOTAL_MB} MB. Tap to start.`
+                          ? "Model update ready. Tap to download."
+                          : app.phone.model.phase === "error"
+                            ? "Download failed. Tap to try again."
+                            : app.phone.model.doneBytes > 0
+                              ? "Download paused. Tap to continue."
+                              : `Needs a one-time download of ${MODEL_TOTAL_MB} MB. Tap to start.`
               }
               checked={app.mode === "phone"}
               disabled={
@@ -386,7 +387,8 @@ export function SettingsScreen({
                 app.phone.model.phase === "downloading"
               }
               onPress={() =>
-                app.phone.model.phase === "ready"
+                app.phone.usable &&
+                !(app.mode === "phone" && app.phone.model.update)
                   ? void changeMode("phone")
                   : app.phone.startDownload(true)
               }

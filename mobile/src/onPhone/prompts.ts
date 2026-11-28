@@ -150,3 +150,6 @@ export const UNCLEAR_STAGE_TEXTS: Texts = {
 
 /** Label stored with phone scans: the released add-ons, by pinned revision. */
 export const PHONE_MODEL_LABEL = `qwen3.5-0.8b + ripeness add-ons (release ${MODEL_REVISION.slice(0, 7)})`;
+/** Label stored when the scan ran on an older, complete model while an update was waiting. */
+export const PHONE_MODEL_UPDATE_LABEL =
+  "qwen3.5-0.8b + ripeness add-ons (earlier release, update waiting)";

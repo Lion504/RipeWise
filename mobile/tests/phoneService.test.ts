@@ -48,6 +48,20 @@ describe("phone service", () => {
     expect((await service.getHistory()).total).toBe(0);
   });
 
+  test("saves each scan with the label from modelLabel", async () => {
+    const service = createPhoneService({
+      storage: memory(),
+      getScanner: async () =>
+        scanner(['{"produce":"banana"}', '{"stage":"ripe"}']),
+      modelLabel: () => "test label",
+    });
+    const scan = await service.analysePhoto(photo);
+    expect(scan.inference.model).toBe("test label");
+    expect((await service.getHistory()).items[0]!.inference.model).toBe(
+      "test label",
+    );
+  });
+
   test("unsupported photos get no guide; newest scan comes first", async () => {
     const answers = [
       '{"produce":"none"}',

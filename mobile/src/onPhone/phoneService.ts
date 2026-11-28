@@ -18,6 +18,7 @@ import type {
   StorageAdapter,
 } from "../types";
 import type { OnPhoneScanner } from "./index";
+import { PHONE_MODEL_LABEL } from "./prompts";
 
 export const PHONE_HISTORY_KEY = "ripewise.phone-history.v1";
 /** Storage cap when the user keeps everything (one row of local storage). */
@@ -43,6 +44,8 @@ export type PhoneServiceOptions = {
   keepLimit?(): number | null;
   /** Deletes the saved photo of a scan that was trimmed from history. */
   removePhoto?(id: string): Promise<void>;
+  /** The model label saved with each scan; read when the scan runs. */
+  modelLabel?(): string;
 };
 
 function argProduce(value: Produce | AbortSignal | undefined): Produce {
@@ -134,6 +137,7 @@ export function createPhoneService(
         );
       }
       active(signal);
+      const label = options.modelLabel?.() ?? PHONE_MODEL_LABEL;
       let scan: Scan;
       try {
         scan = await scanner.scan(photo, expectedProduce);
@@ -146,6 +150,7 @@ export function createPhoneService(
           true,
         );
       }
+      scan = { ...scan, inference: { ...scan.inference, model: label } };
       // The same guide a laptop scan carries: the latest bundled guide for the fruit.
       if (scan.status === "assessed" && scan.produce) {
         const { id, version } = guides[scan.produce];
