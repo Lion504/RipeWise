@@ -229,12 +229,10 @@ function ResultContent({
             }}
           >
             <Icon name="info" size={32} color={c.ink} />
-            <Text style={type(700, 20, 28)}>
-              This fruit isn’t supported yet
-            </Text>
+            <Text style={type(700, 20, 28)}>No supported fruit found</Text>
             <Text style={type(400, 16, 24)}>
-              RipeWise currently supports: banana, apple and tomato. Try a photo
-              with one supported fruit clearly in view.
+              RipeWise can assess bananas, apples and tomatoes. Try a photo with
+              one of them clearly in view.
             </Text>
           </View>
         </Arrive>
