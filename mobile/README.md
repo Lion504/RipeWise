@@ -1,6 +1,6 @@
 # RipeWise phone UI
 
-Expo / React Native Android interface with a browser preview. Light and dark themes (Settings → Appearance: Light, Dark or System) with fresh green surfaces, glass controls and flexible layouts based on the version 2 design. Preview mode is enabled on first launch.
+Expo / React Native Android interface with a browser preview. Light and dark themes (Settings → Appearance: Light, Dark or System) with fresh green surfaces, glass controls and flexible layouts based on the version 2 design. The app opens in Preview mode. It switches to On this phone by itself only when the download started on the first-launch screen finishes; otherwise the mode is chosen in Settings.
 
 ## Run locally
 
@@ -20,14 +20,15 @@ just mobile-android
 
 Just loads the root `.env`, including `EXPO_PUBLIC_API_URL`. Direct commands inside `mobile/` do not load the root environment: supply the public URL in your shell or enter it in Settings. Never put secrets in `EXPO_PUBLIC_` values. Settings saved on the device override the initial environment default.
 
-## Preview and API modes
+## Modes
 
+- **On this phone:** downloads the ripeness model once (813 MB) from Hugging Face, then assesses photos on the phone with no server and no network. The Scan screen shows when the model is missing, downloading, paused, failed or has an update waiting.
 - **Preview mode:** clearly labelled sample assessments, nutrition and draft guide. A photo is never analysed in this mode. Sample history and settings persist locally, with a reset action in Settings. Deleting preview records changes only this device's sample history.
-- **API mode:** requests the endpoints in [the API contract](../docs/API.md). It does not fall back to sample results when the server fails. Backend availability does not establish model readiness; a backend can return explicitly labelled mock assessments.
-- **Photos:** capture and review use temporary camera images. History stores assessment fields without image data or photo paths. Real API mode sends a photo to the configured server only when the user requests analysis.
+- **Laptop server:** requests the endpoints in [the API contract](../docs/API.md). It does not fall back to sample results when the server fails. Backend availability does not establish model readiness; a backend can return explicitly labelled mock assessments.
+- **Photos:** capture and review use temporary camera images. History stores assessment fields without image data or photo paths. Laptop server mode sends a photo to the configured server only when the user requests analysis.
 - **Check for updates:** Settings → Check for updates asks GitHub for the latest release when you tap it, and opens the release page in the browser if a newer version exists. The request carries no account or device details (GitHub sees the phone's IP address, as with any web request), and the app does not install anything. While the repository is private, GitHub answers "not found" and the row reports "Could not check for updates".
 
-The tested backend connection uses the same local Wi-Fi network. The Android plugin enables cleartext HTTP application-wide; it does not restrict HTTP to a particular host. App API requests use the address saved in Settings. Use HTTPS when connecting outside a trusted local network. Physical phone checks passed against the actual HTTP backend in explicitly labelled mock mode, with SQLite persistence and nutrition-provider recovery. Local model assessment remains unready; see [verified results and limitations](../docs/TEST_RESULTS.md).
+The tested backend connection uses the same local Wi-Fi network. The Android plugin enables cleartext HTTP application-wide; it does not restrict HTTP to a particular host. App API requests use the address saved in Settings. Use HTTPS when connecting outside a trusted local network. Physical phone checks passed against the actual HTTP backend in explicitly labelled mock mode, with SQLite persistence and nutrition-provider recovery. Laptop server mode with the local model was last checked on 3 November, when its assessments were not yet ready; see [verified results and limitations](../docs/TEST_RESULTS.md).
 
 ## Checks
 

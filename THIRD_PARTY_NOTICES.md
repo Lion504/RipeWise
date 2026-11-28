@@ -1,6 +1,6 @@
 # Third-party notices
 
-RipeWise is a non-commercial university project. It uses the models, software, data and fonts below under their own licences. The RipeWise add-on model is licensed **CC BY-NC 4.0: non-commercial use only.** The licence of the RipeWise source code itself has not been chosen yet, so no root LICENSE file exists.
+RipeWise is a non-commercial university project. It uses the models, software, data and fonts below under their own licences. The RipeWise add-on model is licensed **CC BY-NC 4.0: non-commercial use only.** The RipeWise source code itself is under the MIT licence (see the `LICENSE` file); that licence does not cover the model or the datasets.
 
 Facts below were checked against the publisher pages on 27 November 2026. Where two sources disagree, the stricter licence is applied.
 

@@ -67,7 +67,7 @@ API and MCP access resolve `DATABASE_PATH` from shared settings, relative to the
 
 Routine commands are defined in the root `Justfile`.
 
-Automated tests use isolated storage and controlled model/provider responses. Physical phone/API/SQLite and nutrition-provider checks passed, while local model output and recognition remain unready; see [verified results and limitations](TEST_RESULTS.md).
+Automated tests use isolated storage and controlled model/provider responses. Physical phone/API/SQLite and nutrition-provider checks passed, while the laptop model output and recognition were not ready when last checked on 3 November (on-phone scanning in release 1.0.2 is described separately); see [verified results and limitations](TEST_RESULTS.md).
 
 ```bash
 # Start backend server with auto-reload on http://127.0.0.1:8000
