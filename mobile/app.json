@@ -33,6 +33,7 @@
       ],
       "./plugins/withLocalApi.js",
       "./plugins/withReleaseSigning.js",
+      "./plugins/withNoForcedDark.js",
       "expo-font",
       [
         "expo-splash-screen",
