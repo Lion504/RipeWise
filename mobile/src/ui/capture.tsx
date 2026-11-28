@@ -802,14 +802,14 @@ export function CaptureScreen({
               <GroupedCard>
                 {modelCard.card === "update-ready" ? (
                   <ListRow
-                    icon="down"
+                    icon="download"
                     title="Model update ready"
                     sub={`${updateMb(phone.model)} MB. Scans still work until you update.`}
                     onPress={() => phone.startDownload(true)}
                   />
                 ) : modelCard.card === "update-failed" ? (
                   <ListRow
-                    icon="down"
+                    icon="download"
                     danger
                     title="Update download failed"
                     sub={phone.model.error ?? "Tap to try again."}
@@ -817,7 +817,7 @@ export function CaptureScreen({
                   />
                 ) : modelCard.card === "missing" ? (
                   <ListRow
-                    icon="down"
+                    icon="download"
                     title="The model is not on this phone yet"
                     sub={`${MODEL_TOTAL_MB} MB, one-time download. After that, scans need no network.`}
                   />
