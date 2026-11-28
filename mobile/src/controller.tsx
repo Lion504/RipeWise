@@ -25,6 +25,7 @@ import {
   modelUsable,
   scanModelLabel,
   shouldUseSample,
+  stoppedProgress,
 } from "./onPhone/modelState";
 import { deviceSupport, type Support } from "./onPhone/support";
 import {
@@ -55,6 +56,8 @@ export type ModelState = {
   verifying: boolean;
   /** The model is here but a newer release replaced some of its files. */
   update?: boolean;
+  /** For an update: doneBytes when its download first started, so progress counts from 0. */
+  updateBase?: number;
   error?: string;
 };
 export type PhoneModel = {
@@ -230,6 +233,8 @@ export function AppProvider({ children }: React.PropsWithChildren) {
         phase: "downloading",
         verifying: false,
         error: undefined,
+        // Kept over Pause, Resume and a failed try, so "of N MB" stays the same.
+        updateBase: m.update ? (m.updateBase ?? m.doneBytes) : undefined,
       }));
       // Inside the chain, so a failure to start also resets the state below.
       Promise.resolve()
@@ -249,6 +254,7 @@ export function AppProvider({ children }: React.PropsWithChildren) {
             phase: "ready",
             verifying: false,
             update: false,
+            updateBase: undefined,
           }));
           // The next scan loads the new files.
           void host.release().catch(() => undefined);
@@ -259,10 +265,43 @@ export function AppProvider({ children }: React.PropsWithChildren) {
         .catch((error: unknown) => {
           const cancelled =
             error instanceof DownloadError && error.code === "CANCELLED";
+          // What is really on the phone now; the last report may count a range
+          // that was not kept.
+          let diskDoneBytes: number | undefined;
+          let complete = false;
+          try {
+            const status = readModelStatus();
+            complete = status.state === "ready";
+            diskDoneBytes =
+              MODEL_TOTAL_BYTES -
+              (status.state === "ready" ? 0 : status.remainingBytes);
+          } catch {
+            diskDoneBytes = undefined;
+          }
+          if (complete) {
+            // The stop came after the last file was in place: the model is
+            // complete. The mode is left alone, because the user stopped it.
+            setModel((m) => ({
+              ...m,
+              phase: "ready",
+              doneBytes: MODEL_TOTAL_BYTES,
+              verifying: false,
+              update: false,
+              updateBase: undefined,
+              error: undefined,
+            }));
+            void host.release().catch(() => undefined);
+            return;
+          }
           setModel((m) => ({
             ...m,
             phase: cancelled ? "absent" : "error",
             verifying: false,
+            ...stoppedProgress({
+              doneBytes: m.doneBytes,
+              updateBase: m.updateBase,
+              diskDoneBytes,
+            }),
             error: cancelled
               ? undefined
               : error instanceof DownloadError
@@ -294,6 +333,7 @@ export function AppProvider({ children }: React.PropsWithChildren) {
       verifying: false,
       error: undefined,
       update: false,
+      updateBase: undefined,
     }));
     startDownload(true);
   }, [host, startDownload]);

@@ -57,10 +57,14 @@ import {
   type AnalysingResult,
 } from "./analysing";
 import { stageName } from "./stageScale";
-import { GroupedCard, ListRow } from "./lists";
+import { GroupedCard, InfoLine, ListRow } from "./lists";
 import { DownloadProgress, updateMb } from "./modelDownload";
 import { MODEL_TOTAL_MB } from "../onPhone/manifest";
-import { scanCardState, scanMainButton } from "../onPhone/modelState";
+import {
+  scanCardState,
+  scanMainButton,
+  showCameraRefusedHint,
+} from "../onPhone/modelState";
 import { squareCropRect } from "./squareCrop";
 import { handoffDelay } from "./typing";
 import { showHelp, showSettings, type ScanRoutes } from "./routes";
@@ -752,6 +756,16 @@ export function CaptureScreen({
     model: phone.model,
   });
   const mainButton = scanMainButton(modelCard.button, denied);
+  // The red message already says it right after a refusal; the hint stays until that is cleared.
+  const refusedHint =
+    !message &&
+    !!permission &&
+    showCameraRefusedHint({
+      status: permission.status,
+      granted: permission.granted,
+      canAskAgain: permission.canAskAgain,
+      mainButton,
+    });
 
   if (!live) {
     return (
@@ -802,14 +816,14 @@ export function CaptureScreen({
               <GroupedCard>
                 {modelCard.card === "update-ready" ? (
                   <ListRow
-                    icon="down"
+                    icon="download"
                     title="Model update ready"
-                    sub={`${updateMb(phone.model)} MB. Scans still work until you update.`}
+                    sub={`${updateMb(phone.model)} MB to download. Scans still work until you update.`}
                     onPress={() => phone.startDownload(true)}
                   />
                 ) : modelCard.card === "update-failed" ? (
                   <ListRow
-                    icon="down"
+                    icon="download"
                     danger
                     title="Update download failed"
                     sub={phone.model.error ?? "Tap to try again."}
@@ -817,7 +831,7 @@ export function CaptureScreen({
                   />
                 ) : modelCard.card === "missing" ? (
                   <ListRow
-                    icon="down"
+                    icon="download"
                     title="The model is not on this phone yet"
                     sub={`${MODEL_TOTAL_MB} MB, one-time download. After that, scans need no network.`}
                   />
@@ -827,6 +841,11 @@ export function CaptureScreen({
                   </View>
                 )}
               </GroupedCard>
+            )}
+            {refusedHint && (
+              <InfoLine>
+                Camera access was refused. Tap Open camera to allow it.
+              </InfoLine>
             )}
             {mainButton === "permission" ? (
               <Button
