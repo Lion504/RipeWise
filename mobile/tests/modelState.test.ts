@@ -6,6 +6,7 @@ import {
   scanCardState,
   scanMainButton,
   scanModelLabel,
+  showCameraRefusedHint,
   shouldUseSample,
   updateProgress,
   type ModelStateLike,
@@ -242,5 +243,37 @@ describe("updateProgress", () => {
     expect(Number.isNaN(bad.fraction)).toBe(false);
     expect(Number.isNaN(bad.doneMb)).toBe(false);
     expect(Number.isNaN(bad.totalMb)).toBe(false);
+  });
+});
+
+describe("showCameraRefusedHint", () => {
+  const hint = (
+    status: string,
+    granted: boolean,
+    canAskAgain: boolean,
+    mainButton: Parameters<typeof showCameraRefusedHint>[0]["mainButton"],
+  ) => showCameraRefusedHint({ status, granted, canAskAgain, mainButton });
+  test("shows when refused once, can ask again and the button is Open camera", () => {
+    expect(hint("denied", false, true, "camera")).toBe(true);
+  });
+  test("not for a user who was never asked", () => {
+    expect(hint("undetermined", false, true, "camera")).toBe(false);
+  });
+  test("not when granted", () => {
+    expect(hint("granted", true, true, "camera")).toBe(false);
+    expect(hint("denied", true, true, "camera")).toBe(false);
+  });
+  test("not when refused for good", () => {
+    expect(hint("denied", false, false, "camera")).toBe(false);
+  });
+  test("not when the main button is something else", () => {
+    for (const button of [
+      "permission",
+      "download",
+      "resume",
+      "retry",
+      "none",
+    ] as const)
+      expect(hint("denied", false, true, button)).toBe(false);
   });
 });

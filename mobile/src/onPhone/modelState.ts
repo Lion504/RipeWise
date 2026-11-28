@@ -106,6 +106,25 @@ export function scanMainButton(
   return cameraDenied ? "permission" : "camera";
 }
 
+/**
+ * Whether the Scan screen tells the user that camera access was refused once
+ * but can be asked for again. Never for a user who was not asked yet, and not
+ * when refused for good (the "Camera access is off" card covers that).
+ */
+export function showCameraRefusedHint(args: {
+  status: string;
+  granted: boolean;
+  canAskAgain: boolean;
+  mainButton: ScanButton | "permission";
+}): boolean {
+  return (
+    args.status === "denied" &&
+    !args.granted &&
+    args.canAskAgain &&
+    args.mainButton === "camera"
+  );
+}
+
 /** What a tap on the Settings "On this phone" row does on a supported phone. */
 export function phoneRowAction(args: {
   mode: AppMode;
