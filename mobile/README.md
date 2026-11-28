@@ -39,4 +39,4 @@ bun run export:android
 bun run export:web
 ```
 
-Contract tests use in-memory storage and mocked fetch, with no provider or model requests. The generated `android/`, web exports and APKs are ignored. This branch supplies app source and reproducible dependency locks; signing and release distribution remain separate work.
+Contract tests use in-memory storage and mocked fetch, with no provider or model requests. The generated `android/`, web exports and APKs are ignored. Release builds are signed with a local keystore that is kept outside the repository (`plugins/withReleaseSigning.js`); a release build fails when no signing key is configured. Released APKs are on the repository's releases page.
