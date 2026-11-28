@@ -654,7 +654,7 @@ export function SettingsScreen({
             />
             <View accessibilityLiveRegion="polite">
               <ListRow
-                icon={update.status === "available" ? "down" : "check"}
+                icon={update.status === "available" ? "download" : "check"}
                 title={updateText.title}
                 sub={updateText.sub}
                 external={update.status === "available"}
