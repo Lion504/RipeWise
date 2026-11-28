@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Alert,
   Animated,
   Linking,
   Platform,
@@ -13,6 +14,11 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAppController } from "../controller";
 import { MODEL_TOTAL_MB } from "../onPhone/manifest";
 import { phoneRowAction, phoneRowText } from "../onPhone/modelState";
+import {
+  checkForUpdate,
+  updateRowText,
+  type UpdateRowState,
+} from "../appUpdate";
 import { GlassButton } from "./glass";
 import { DownloadProgress, downloadLine } from "./modelDownload";
 import { createApiService, normalizeBackendUrl } from "../services";
@@ -156,6 +162,8 @@ export function SettingsScreen({
   // Saved scans in the active history: undefined while counting, null if unknown.
   const [count, setCount] = useState<number | null | undefined>(undefined);
   const request = useRef<AbortController | null>(null);
+  const [update, setUpdate] = useState<UpdateRowState>({ status: "idle" });
+  const updateRequest = useRef<AbortController | null>(null);
   const focused = useRef(false);
   const { service } = app;
   useEffect(() => {
@@ -183,6 +191,10 @@ export function SettingsScreen({
       return () => {
         focused.current = false;
         request.current?.abort();
+        updateRequest.current?.abort();
+        setUpdate((now) =>
+          now.status === "checking" ? { status: "idle" } : now,
+        );
         stop();
       };
     }, [refreshCount]),
@@ -281,6 +293,27 @@ export function SettingsScreen({
       if (!controller.signal.aborted) setChecking(false);
     }
   };
+  const checkUpdate = async () => {
+    if (update.status === "checking") return;
+    const controller = new AbortController();
+    updateRequest.current = controller;
+    setUpdate({ status: "checking" });
+    const result = await checkForUpdate({
+      fetch: (url, init) => fetch(url, init),
+      currentVersion: appVersion,
+      signal: controller.signal,
+    });
+    if (!controller.signal.aborted) setUpdate(result);
+  };
+  const openRelease = async (url: string) => {
+    try {
+      if (new URL(url).protocol !== "https:") throw new Error("Invalid link");
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert("Download page unavailable", "The page could not be opened.");
+    }
+  };
+  const updateText = updateRowText(update, appVersion);
   const restore = async () => {
     setPending(true);
     setError(undefined);
@@ -595,7 +628,7 @@ export function SettingsScreen({
             <ListRow
               icon="info"
               title="Usage data"
-              sub="RipeWise collects none."
+              sub="RipeWise collects none. Check for updates contacts GitHub only when you tap it."
             />
           </GroupedCard>
         </View>
@@ -618,11 +651,20 @@ export function SettingsScreen({
               sub="Photo tips and how results work"
               onPress={showHelp}
             />
-            <ListRow
-              icon="check"
-              title="Check for updates"
-              sub={`Version ${appVersion}`}
-            />
+            <View accessibilityLiveRegion="polite">
+              <ListRow
+                icon={update.status === "available" ? "down" : "check"}
+                title={updateText.title}
+                sub={updateText.sub}
+                external={update.status === "available"}
+                disabled={update.status === "checking"}
+                onPress={
+                  update.status === "available"
+                    ? () => void openRelease(update.url)
+                    : () => void checkUpdate()
+                }
+              />
+            </View>
             <ListRow
               icon="leaf"
               title="About RipeWise"
