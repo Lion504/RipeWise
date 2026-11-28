@@ -32,6 +32,6 @@ The fine-tuned ripeness model is released under CC BY-NC 4.0, so the model is fo
 - [Dataset sources and evaluation method](docs/DATASETS.md)
 - [Implementation and testing status](docs/TEST_RESULTS.md)
 
-To scan with the model, start the model server with `just model-server` (the model folder is set with `MODEL_DIR`), then run the backend with `MODEL_MODE=model` in `.env`. The default is `mock`, which needs no model.
+For Laptop server mode, start the model server with `just model-server` (the model folder is set with `MODEL_DIR`), then run the backend with `MODEL_MODE=model` in `.env`. The default is `mock`, which needs no model.
 
 Run `just` to list the root setup commands. See [dependency setup](DEV.md#dependency-setup) for prerequisites and usage.

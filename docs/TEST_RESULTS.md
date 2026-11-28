@@ -1,6 +1,6 @@
 # Implementation and testing status
 
-Version 1.0.2 is released. The app, the HTTP API and the SQLite storage have automated checks, and the released code was checked on one physical phone. The app can now scan on the phone itself with the fine-tuned ripeness model; no real fruit has been scanned on a phone yet, so the phone checks show that a scan runs and what the app displays, not how accurate it is. Model accuracy was measured separately on held-out test photos. The newest section comes first; the sections from early November describe earlier builds and are kept as a record.
+Version 1.0.2 is released. The app, the HTTP API and the SQLite storage have automated checks, and test builds made from the merged branches were checked on one physical phone; the released APK itself was only installed and opened. The app can now scan on the phone itself with the fine-tuned ripeness model; no real fruit has been scanned on a phone yet, so the phone checks show that a scan runs and what the app displays, not how accurate it is. Model accuracy was measured separately on held-out test photos. The newest section comes first; the sections from early November describe earlier builds and are kept as a record.
 
 ## Release 1.0.2 — 28 November 2026
 
@@ -8,7 +8,7 @@ Signed APK, package `fi.ripewise.mobile`, version 1.0.2 (build 5), arm64-v8a onl
 
 - APK SHA256: `02ca72003f52bacb6c8505d3ab29df3baa2239acf6fe30713b91781fb0ac33c7`
 
-**Automated checks.** The local Jenkins job `RipeWise-PR-checks` (build 27) passed on the release commit: Python lock files, formatting and lint, **298 backend tests**, mobile formatting, TypeScript, **218 mobile tests** and the Expo dependency check. The same steps are defined for GitHub Actions in `.github/workflows/checks.yml`; for this release they were run with the local Jenkins job.
+**Automated checks.** The local Jenkins job `RipeWise-PR-checks` (build 27) passed on 0542d46, the commit before the release merge, which has the same files as the release commit 501c07d: Python lock files, formatting and lint, **298 backend tests**, mobile formatting, TypeScript, **218 mobile tests** and the Expo dependency check. The same steps are defined for GitHub Actions in `.github/workflows/checks.yml`; for this release they were run with the local Jenkins job.
 
 **Phone checks.** One phone: Xiaomi MI 8, Android 10. The released APK itself was only installed over the previous build and opened: it started in "On this phone" mode with the model in place. The checks below were done on the same day with signed test builds made from the branches before they were merged; the version number was raised after them.
 
@@ -20,12 +20,13 @@ Signed APK, package `fi.ripewise.mobile`, version 1.0.2 (build 5), arm64-v8a onl
 - After camera access was refused once, the Scan screen says so on the next start.
 - "Check for updates" ends in "Could not check for updates", which is expected while the repository is private.
 - With the phone's own night mode on, the app's Light, Dark and System settings each show the app's own look.
-- No crash was seen during these runs.
 
 **Not checked.**
 
 - A real banana, apple or tomato on a phone. Every phone scan was of an object that is not a fruit.
 - Accuracy on phone photos. Accuracy was measured on held-out test photos only; see [model training](MODEL_TRAINING.md) and the [model card](https://huggingface.co/timo6677/qwen3.5-0.8b-fruit-ripeness-lora).
+- Any scan, download or update with the released APK itself, and a fresh install of it (first-launch screen).
+- Laptop server mode with this release; the last phone-to-backend check was on 3 November.
 - The "Version X is available" result of "Check for updates".
 - Any phone other than the MI 8, and any Android version other than 10.
 - Speed, memory, battery and temperature over many scans.
@@ -65,7 +66,7 @@ Package `fi.ripewise.mobile`, version 0.1.0, arm64-v8a, minimum API 24 / target 
 
 Native results belong to this exact APK and frozen test inputs. Earlier builds are recorded separately below.
 
-| Target                                      | Current verified result                                                                                                                                           |
+| Target                                      | Verified result for that build                                                                                                                                           |
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Android 16 / API 36 emulator                | **3/3 consecutive complete runs** of frozen suite V6; one JUnit master with twelve nested flows per run                                                           |
 | MI 8 Explorer Edition / Android 10 / API 29 | **3/3 consecutive complete fresh runs** on the unchanged APK and frozen phone inputs; twelve nested flows per master. Focused physical qualifications also passed |
@@ -78,7 +79,7 @@ The earlier phone invocation passed once in 1329.515 seconds, then failed the co
 
 The complete emulator suite uses an explicitly synthetic, disposable local HTTP fixture. It covers Preview/API isolation, sample assessment and guide navigation, history/deletion/empty-state persistence, Settings validation, Facts, camera capture/review/retake, denied-permission recovery, background permission grant, multipart upload, partial/unclear/unsupported assessments, cancellation, manual recovery and pagination. V6 adds the focused-address reset-dialog regression to the existing pagination coverage. No automatic retries are credited as new passing runs.
 
-Current-build physical qualifications passed:
+Physical qualifications for that build passed:
 
 - Settings address editing and validation with the software keyboard; the input remains visible and usable.
 - Leaving a held health request and returning without a stale result or permanently busy control; an explicit new check recovers.
