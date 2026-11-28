@@ -1,5 +1,14 @@
 # RipeWise
 
+[![Release](https://img.shields.io/badge/release-1.0.2-2e7d32)](https://github.com/Lion504/RipeWise/releases/latest)
+[![Android](https://img.shields.io/badge/Android-7.0%2B%20%28arm64%29-3ddc84?logo=android&logoColor=white)](#install-on-android)
+[![Code licence](https://img.shields.io/badge/code%20licence-MIT-blue)](LICENSE)
+[![Model licence](https://img.shields.io/badge/model%20licence-CC%20BY--NC%204.0-lightgrey)](THIRD_PARTY_NOTICES.md)
+![Expo SDK](https://img.shields.io/badge/Expo%20SDK-58-000020?logo=expo&logoColor=white)
+![React Native](https://img.shields.io/badge/React%20Native-0.88-61dafb?logo=react&logoColor=black)
+![Python](https://img.shields.io/badge/Python-3.12%2B-3776ab?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-backend-009688?logo=fastapi&logoColor=white)
+
 An Android school project that reads the visible ripeness stage of a banana, apple or tomato from one photo, to help buyers make their own produce-selection decisions.
 
 **Status:** version 1.0.2 is released as a signed Android APK (see [Install on Android](#install-on-android)). The app has three modes. "On this phone" downloads the ripeness model once (813 MB) and then scans on the phone, with no server and no network. "Laptop server" sends the photo to the FastAPI backend in `backend/`, with the model server running on the laptop. "Preview mode" shows sample results. The app covers camera capture with a square crop, the assessment result with a stage scale, a 7-day history with compare, nutrition facts, settings, and light and dark themes; see the [mobile app instructions](mobile/README.md). The FastAPI endpoints, SQLite storage, LangChain tool adapter and MCP server are implemented in `backend/`. What was checked, and what was not, is in [verified results and limitations](docs/TEST_RESULTS.md).
