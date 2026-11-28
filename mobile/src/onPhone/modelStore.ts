@@ -64,9 +64,12 @@ function writeInstalled(record: Record<string, string>) {
 
 const inModelDir = (path: string) => path.slice(modelDir().length + 1);
 
+// One counter for the whole app run, so a new download never reuses the name of
+// a range file that a cancelled download may still hold.
+let counter = 0;
+
 export function nativeIO(): DownloadIO {
   const fs = fsModule();
-  let counter = 0;
   return {
     freeBytes: () => fs.Paths.availableDiskSpace,
     size(path) {
