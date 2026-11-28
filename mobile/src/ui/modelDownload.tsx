@@ -8,6 +8,10 @@ import { useType } from "./lists";
 
 const mb = (bytes: number) => Math.round(bytes / 1e6);
 
+/** Size of the update still to download, in MB. */
+export const updateMb = (model: PhoneModel["model"]) =>
+  mb(model.totalBytes - model.doneBytes);
+
 /** One line about the download, for rows and cards. */
 export function downloadLine(model: PhoneModel["model"]): string {
   if (model.phase === "downloading")
@@ -17,7 +21,7 @@ export function downloadLine(model: PhoneModel["model"]): string {
   if (model.phase === "error")
     return model.error ?? "The download failed. Try again.";
   if (model.phase === "absent" && model.update)
-    return `A model update of ${mb(model.totalBytes - model.doneBytes)} MB is ready to download.`;
+    return `A model update of ${updateMb(model)} MB is ready to download.`;
   if (
     model.phase === "absent" &&
     model.doneBytes > 0 &&

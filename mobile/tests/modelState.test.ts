@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   modelUsable,
+  scanCardState,
   scanModelLabel,
   shouldUseSample,
   type ModelStateLike,
@@ -66,5 +67,63 @@ describe("scanModelLabel", () => {
     expect(scanModelLabel(m("ready", { update: false }))).toBe(
       PHONE_MODEL_LABEL,
     );
+  });
+});
+
+describe("scanCardState", () => {
+  const on = (model: ModelStateLike) =>
+    scanCardState({ mode: "phone", supported: true, model });
+  test("a: ready or checking shows no card and the camera", () => {
+    expect(on(m("ready"))).toEqual({ card: "none", button: "camera" });
+    expect(on(m("checking"))).toEqual({ card: "none", button: "camera" });
+  });
+  test("b-d: an update keeps the camera and shows a card", () => {
+    const up = { update: true, doneBytes: 100 };
+    expect(on(m("absent", up))).toEqual({
+      card: "update-ready",
+      button: "camera",
+    });
+    expect(on(m("downloading", up))).toEqual({
+      card: "update-downloading",
+      button: "camera",
+    });
+    expect(on(m("error", up))).toEqual({
+      card: "update-failed",
+      button: "camera",
+    });
+  });
+  test("e: no model, nothing downloaded", () => {
+    expect(on(m("absent"))).toEqual({ card: "missing", button: "download" });
+    expect(on(m("absent", { update: false }))).toEqual({
+      card: "missing",
+      button: "download",
+    });
+  });
+  test("f: paused download", () => {
+    expect(on(m("absent", { doneBytes: 10 }))).toEqual({
+      card: "paused",
+      button: "resume",
+    });
+  });
+  test("g: downloading has no main button", () => {
+    expect(on(m("downloading", { doneBytes: 10 }))).toEqual({
+      card: "downloading",
+      button: "none",
+    });
+  });
+  test("h: failed download offers try again", () => {
+    expect(on(m("error", { error: "x" }))).toEqual({
+      card: "failed",
+      button: "retry",
+    });
+  });
+  test("api, preview and unsupported phones show nothing", () => {
+    for (const mode of ["api", "preview"] as const)
+      expect(
+        scanCardState({ mode, supported: true, model: m("absent") }),
+      ).toEqual({ card: "none", button: "camera" });
+    expect(
+      scanCardState({ mode: "phone", supported: false, model: m("absent") }),
+    ).toEqual({ card: "none", button: "camera" });
   });
 });

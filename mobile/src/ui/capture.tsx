@@ -58,6 +58,9 @@ import {
 } from "./analysing";
 import { stageName } from "./stageScale";
 import { GroupedCard, ListRow } from "./lists";
+import { DownloadProgress, updateMb } from "./modelDownload";
+import { MODEL_TOTAL_MB } from "../onPhone/manifest";
+import { scanCardState } from "../onPhone/modelState";
 import { squareCropRect } from "./squareCrop";
 import { handoffDelay } from "./typing";
 import { showHelp, showSettings, type ScanRoutes } from "./routes";
@@ -628,7 +631,7 @@ function FlashPill({ on, onPress }: { on: boolean; onPress: () => void }) {
 export function CaptureScreen({
   navigation,
 }: NativeStackScreenProps<ScanRoutes, "Capture">) {
-  const { mode } = useAppController();
+  const { mode, phone } = useAppController();
   const { colors: c, styles: s, dark } = useTheme();
   const reduced = useReducedMotion();
   const { width, height } = useWindowDimensions();
@@ -743,6 +746,11 @@ export function CaptureScreen({
   const live = enabled && permission?.granted && focused;
   const frame = Math.min(width - 48, 342);
   const header = <Header title="RipeWise" settings={showSettings} />;
+  const modelCard = scanCardState({
+    mode,
+    supported: phone.support.supported,
+    model: phone.model,
+  });
 
   if (!live) {
     return (
@@ -789,6 +797,36 @@ export function CaptureScreen({
                 Explore sample
               </Button>
             )}
+            {modelCard.card !== "none" && (
+              <GroupedCard>
+                {modelCard.card === "update-ready" ? (
+                  <ListRow
+                    icon="down"
+                    title="Model update ready"
+                    sub={`${updateMb(phone.model)} MB. Scans still work until you update.`}
+                    onPress={() => phone.startDownload(true)}
+                  />
+                ) : modelCard.card === "update-failed" ? (
+                  <ListRow
+                    icon="down"
+                    danger
+                    title="Update download failed"
+                    sub={phone.model.error ?? "Tap to try again."}
+                    onPress={() => phone.startDownload(true)}
+                  />
+                ) : modelCard.card === "missing" ? (
+                  <ListRow
+                    icon="down"
+                    title="The model is not on this phone yet"
+                    sub={`${MODEL_TOTAL_MB} MB, one-time download. After that, scans need no network.`}
+                  />
+                ) : (
+                  <View style={{ padding: 16 }}>
+                    <DownloadProgress phone={phone} />
+                  </View>
+                )}
+              </GroupedCard>
+            )}
             {denied ? (
               <Button
                 onPress={() => {
@@ -800,11 +838,19 @@ export function CaptureScreen({
                   ? "Camera access help"
                   : "Open phone settings"}
               </Button>
-            ) : (
+            ) : modelCard.button === "camera" ? (
               <Button icon="camera" onPress={() => void openCamera()}>
                 Open camera
               </Button>
-            )}
+            ) : modelCard.button !== "none" ? (
+              <Button onPress={() => phone.startDownload(true)}>
+                {modelCard.button === "download"
+                  ? "Download model"
+                  : modelCard.button === "resume"
+                    ? "Resume download"
+                    : "Try again"}
+              </Button>
+            ) : null}
           </View>
         </View>
       </Screen>
