@@ -55,6 +55,8 @@ export type ModelState = {
   verifying: boolean;
   /** The model is here but a newer release replaced some of its files. */
   update?: boolean;
+  /** For an update: doneBytes when its download first started, so progress counts from 0. */
+  updateBase?: number;
   error?: string;
 };
 export type PhoneModel = {
@@ -230,6 +232,8 @@ export function AppProvider({ children }: React.PropsWithChildren) {
         phase: "downloading",
         verifying: false,
         error: undefined,
+        // Kept over Pause and Resume; a failed download starts over from what is left.
+        updateBase: m.update ? (m.updateBase ?? m.doneBytes) : undefined,
       }));
       // Inside the chain, so a failure to start also resets the state below.
       Promise.resolve()
@@ -249,6 +253,7 @@ export function AppProvider({ children }: React.PropsWithChildren) {
             phase: "ready",
             verifying: false,
             update: false,
+            updateBase: undefined,
           }));
           // The next scan loads the new files.
           void host.release().catch(() => undefined);
@@ -263,6 +268,7 @@ export function AppProvider({ children }: React.PropsWithChildren) {
             ...m,
             phase: cancelled ? "absent" : "error",
             verifying: false,
+            updateBase: cancelled ? m.updateBase : undefined,
             error: cancelled
               ? undefined
               : error instanceof DownloadError
@@ -294,6 +300,7 @@ export function AppProvider({ children }: React.PropsWithChildren) {
       verifying: false,
       error: undefined,
       update: false,
+      updateBase: undefined,
     }));
     startDownload(true);
   }, [host, startDownload]);

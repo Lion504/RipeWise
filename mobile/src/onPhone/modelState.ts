@@ -10,6 +10,31 @@ export type ModelStateLike = {
   error?: string;
 };
 
+const mbOf = (bytes: number) => Math.round(bytes / 1e6);
+
+/**
+ * Progress of a model update, counted from 0 over the update only. `doneBytes`
+ * and `totalBytes` describe the whole model; `base` is `doneBytes` when the
+ * update download started. Never negative, never above the total, never NaN.
+ */
+export function updateProgress(args: {
+  doneBytes: number;
+  totalBytes: number;
+  base: number;
+}): { doneMb: number; totalMb: number; fraction: number } {
+  const num = (n: number) => (Number.isFinite(n) ? n : 0);
+  const total = Math.max(0, num(args.totalBytes) - num(args.base));
+  const done = Math.min(
+    total,
+    Math.max(0, num(args.doneBytes) - num(args.base)),
+  );
+  return {
+    doneMb: mbOf(done),
+    totalMb: mbOf(total),
+    fraction: total > 0 ? done / total : 0,
+  };
+}
+
 /** A model is on the phone: the current one, or an older complete one with an update waiting. */
 export function modelUsable(model: ModelStateLike): boolean {
   return model.phase === "ready" || model.update === true;
@@ -79,6 +104,25 @@ export function scanMainButton(
   // Getting the model comes first: without it the camera is of no use yet.
   if (button !== "camera") return button;
   return cameraDenied ? "permission" : "camera";
+}
+
+/**
+ * Whether the Scan screen tells the user that camera access was refused once
+ * but can be asked for again. Never for a user who was not asked yet, and not
+ * when refused for good (the "Camera access is off" card covers that).
+ */
+export function showCameraRefusedHint(args: {
+  status: string;
+  granted: boolean;
+  canAskAgain: boolean;
+  mainButton: ScanButton | "permission";
+}): boolean {
+  return (
+    args.status === "denied" &&
+    !args.granted &&
+    args.canAskAgain &&
+    args.mainButton === "camera"
+  );
 }
 
 /** What a tap on the Settings "On this phone" row does on a supported phone. */
