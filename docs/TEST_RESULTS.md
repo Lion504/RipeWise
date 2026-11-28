@@ -10,7 +10,7 @@ Signed APK, package `fi.ripewise.mobile`, version 1.0.2 (build 5), arm64-v8a onl
 
 **Automated checks.** The local Jenkins job `RipeWise-PR-checks` (build 27) passed on the release commit: Python lock files, formatting and lint, **298 backend tests**, mobile formatting, TypeScript, **218 mobile tests** and the Expo dependency check. The same steps are defined for GitHub Actions in `.github/workflows/checks.yml`; for this release they were run with the local Jenkins job.
 
-**Phone checks.** One phone: Xiaomi MI 8, Android 10. The APK was installed over the previous build, kept the downloaded model and started in "On this phone" mode. The screens below were checked on that phone with signed builds of the same code before the version number was raised:
+**Phone checks.** One phone: Xiaomi MI 8, Android 10. The released APK itself was only installed over the previous build and opened: it started in "On this phone" mode with the model in place. The checks below were done on the same day with signed test builds made from the branches before they were merged; the version number was raised after them.
 
 - Model download (813 MB): progress, pause and resume, a forced network failure followed by "Try again", and the first-launch download with pause, resume and "Skip for now".
 - Model update from the earlier model release: the app stays in "On this phone", the Scan screen offers the update, a scan before updating is saved with the label "earlier release, update waiting", and a scan after the 13 MB update with the label of the current release.
@@ -20,7 +20,7 @@ Signed APK, package `fi.ripewise.mobile`, version 1.0.2 (build 5), arm64-v8a onl
 - After camera access was refused once, the Scan screen says so on the next start.
 - "Check for updates" ends in "Could not check for updates", which is expected while the repository is private.
 - With the phone's own night mode on, the app's Light, Dark and System settings each show the app's own look.
-- No crash appeared in the device log during these runs.
+- No crash was seen during these runs.
 
 **Not checked.**
 
