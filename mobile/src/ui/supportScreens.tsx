@@ -153,6 +153,7 @@ export function SettingsScreen({
   const [noticeMode, setNoticeMode] = useState<AppMode | null>(null);
   const [reset, setReset] = useState(false);
   const [deleteAsk, setDeleteAsk] = useState(false);
+  const [modelAsk, setModelAsk] = useState(false);
   // Saved scans in the active history: undefined while counting, null if unknown.
   const [count, setCount] = useState<number | null | undefined>(undefined);
   const request = useRef<AbortController | null>(null);
@@ -432,7 +433,7 @@ export function SettingsScreen({
             <GlassButton
               variant="secondary"
               height={48}
-              onPress={() => void app.phone.redownload()}
+              onPress={() => setModelAsk(true)}
             >
               Delete and download the model again
             </GlassButton>
@@ -645,6 +646,29 @@ export function SettingsScreen({
             Reset samples
           </Button>
           <Button secondary disabled={pending} onPress={() => setReset(false)}>
+            Cancel
+          </Button>
+        </BottomSheet>
+      )}
+      {modelAsk && (
+        <BottomSheet
+          title="Delete the model and download it again?"
+          onClose={() => setModelAsk(false)}
+        >
+          <Text style={type(400, 16, 24)}>
+            The model on this phone is deleted first. Scans on this phone do not
+            work until the {MODEL_TOTAL_MB} MB download has finished.
+          </Text>
+          <Button
+            destructive
+            onPress={() => {
+              setModelAsk(false);
+              void app.phone.redownload();
+            }}
+          >
+            Delete and download
+          </Button>
+          <Button secondary onPress={() => setModelAsk(false)}>
             Cancel
           </Button>
         </BottomSheet>
