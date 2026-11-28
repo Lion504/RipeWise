@@ -13,6 +13,12 @@ An Android school project that reads the visible ripeness stage of a banana, app
 
 **Status:** version 1.0.2 is released as a signed Android APK (see [Install on Android](#install-on-android)). The app has three modes. "On this phone" downloads the ripeness model once (813 MB) and then scans on the phone, with no server and no network. "Laptop server" sends the photo to the FastAPI backend in `backend/`, with the model server running on the laptop. "Preview mode" shows sample results. The app covers camera capture with a square crop, the assessment result with a stage scale, a 7-day history with compare, nutrition facts, settings, and light and dark themes; see the [mobile app instructions](mobile/README.md). The FastAPI endpoints, SQLite storage, LangChain tool adapter and MCP server are implemented in `backend/`. What was checked, and what was not, is in [verified results and limitations](docs/TEST_RESULTS.md).
 
+## See it on a phone
+
+A real scan on the phone in "On this phone" mode, from photo to result, then History and Nutrition. The photo is of blank paper, so the result is "No supported fruit found". The waiting part of the scan is shown six times faster.
+
+<img src="docs/phone-demo.gif" alt="RipeWise on an Android phone: taking a photo, the on-phone assessment, the result, History and Nutrition" width="260">
+
 ## Install on Android
 
 Scan the code, or open the [latest release](https://github.com/Lion504/RipeWise/releases/latest), and download the APK. The release page lists the SHA-256 of the file. While this repository is private, the link only opens for people with access.
