@@ -13,13 +13,17 @@ const mb = (bytes: number) => Math.round(bytes / 1e6);
 export const updateMb = (model: PhoneModel["model"]) =>
   mb(model.totalBytes - model.doneBytes);
 
-/** Update download progress; null for a normal download of the whole model. */
+/**
+ * Update download progress; null for a normal download of the whole model.
+ * Before an update download has started in this app run, nothing of it counts
+ * as done yet.
+ */
 const updatePart = (model: PhoneModel["model"]) =>
-  model.update && model.updateBase !== undefined
+  model.update
     ? updateProgress({
         doneBytes: model.doneBytes,
         totalBytes: model.totalBytes,
-        base: model.updateBase,
+        base: model.updateBase ?? model.doneBytes,
       })
     : null;
 

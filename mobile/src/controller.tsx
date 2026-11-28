@@ -25,6 +25,7 @@ import {
   modelUsable,
   scanModelLabel,
   shouldUseSample,
+  stoppedProgress,
 } from "./onPhone/modelState";
 import { deviceSupport, type Support } from "./onPhone/support";
 import {
@@ -232,7 +233,7 @@ export function AppProvider({ children }: React.PropsWithChildren) {
         phase: "downloading",
         verifying: false,
         error: undefined,
-        // Kept over Pause and Resume; a failed download starts over from what is left.
+        // Kept over Pause, Resume and a failed try, so "of N MB" stays the same.
         updateBase: m.update ? (m.updateBase ?? m.doneBytes) : undefined,
       }));
       // Inside the chain, so a failure to start also resets the state below.
@@ -264,11 +265,26 @@ export function AppProvider({ children }: React.PropsWithChildren) {
         .catch((error: unknown) => {
           const cancelled =
             error instanceof DownloadError && error.code === "CANCELLED";
+          // What is really on the phone now; the last report may count a range
+          // that was not kept.
+          let diskDoneBytes: number | undefined;
+          try {
+            const status = readModelStatus();
+            diskDoneBytes =
+              MODEL_TOTAL_BYTES -
+              (status.state === "ready" ? 0 : status.remainingBytes);
+          } catch {
+            diskDoneBytes = undefined;
+          }
           setModel((m) => ({
             ...m,
             phase: cancelled ? "absent" : "error",
             verifying: false,
-            updateBase: cancelled ? m.updateBase : undefined,
+            ...stoppedProgress({
+              doneBytes: m.doneBytes,
+              updateBase: m.updateBase,
+              diskDoneBytes,
+            }),
             error: cancelled
               ? undefined
               : error instanceof DownloadError
