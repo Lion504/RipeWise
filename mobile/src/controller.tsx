@@ -268,13 +268,30 @@ export function AppProvider({ children }: React.PropsWithChildren) {
           // What is really on the phone now; the last report may count a range
           // that was not kept.
           let diskDoneBytes: number | undefined;
+          let complete = false;
           try {
             const status = readModelStatus();
+            complete = status.state === "ready";
             diskDoneBytes =
               MODEL_TOTAL_BYTES -
               (status.state === "ready" ? 0 : status.remainingBytes);
           } catch {
             diskDoneBytes = undefined;
+          }
+          if (complete) {
+            // The stop came after the last file was in place: the model is
+            // complete. The mode is left alone, because the user stopped it.
+            setModel((m) => ({
+              ...m,
+              phase: "ready",
+              doneBytes: MODEL_TOTAL_BYTES,
+              verifying: false,
+              update: false,
+              updateBase: undefined,
+              error: undefined,
+            }));
+            void host.release().catch(() => undefined);
+            return;
           }
           setModel((m) => ({
             ...m,
