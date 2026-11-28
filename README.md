@@ -2,7 +2,7 @@
 
 An Android school project that reads the visible ripeness stage of a banana, apple or tomato from one photo, to help buyers make their own produce-selection decisions.
 
-**Status:** the Expo phone app has light and dark themes and covers camera capture with a square crop, the assessment result with a stage scale, a 7-day history with compare, nutrition facts, settings and a sample mode that needs no server. See the [mobile app instructions](mobile/README.md). The FastAPI endpoints, SQLite storage, LangChain tool adapter and MCP server are implemented in `backend/`. With the model server running, a scan names the fruit and grades its ripeness through the add-ons; see [verified results and limitations](docs/TEST_RESULTS.md).
+**Status:** version 1.0.2 is released as a signed Android APK (see [Install on Android](#install-on-android)). The app has three modes. "On this phone" downloads the ripeness model once (813 MB) and then scans on the phone, with no server and no network. "Laptop server" sends the photo to the FastAPI backend in `backend/`, with the model server running on the laptop. "Preview mode" shows sample results. The app covers camera capture with a square crop, the assessment result with a stage scale, a 7-day history with compare, nutrition facts, settings, and light and dark themes; see the [mobile app instructions](mobile/README.md). The FastAPI endpoints, SQLite storage, LangChain tool adapter and MCP server are implemented in `backend/`. What was checked, and what was not, is in [verified results and limitations](docs/TEST_RESULTS.md).
 
 ## Install on Android
 
@@ -19,7 +19,7 @@ Scan the code, or open the [latest release](https://github.com/Lion504/RipeWise/
 
 ## Licences
 
-The fine-tuned ripeness model is released under CC BY-NC 4.0, so it is for non-commercial use only. Credits and licences for the model, the base model, llama.cpp and llama.rn, the datasets, the font and the illustration are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The licence of the RipeWise source code itself has not been chosen yet.
+The fine-tuned ripeness model is released under CC BY-NC 4.0, so the model is for non-commercial use only. Credits and licences for the model, the base model, llama.cpp and llama.rn, the datasets, the font and the illustration are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The RipeWise source code is under the [MIT licence](LICENSE). That licence covers the code only, not the model or the datasets.
 
 ## Project documents
 
