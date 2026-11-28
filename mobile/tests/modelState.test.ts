@@ -8,6 +8,7 @@ import {
   scanModelLabel,
   showCameraRefusedHint,
   shouldUseSample,
+  stoppedProgress,
   updateProgress,
   type ModelStateLike,
 } from "../src/onPhone/modelState";
@@ -275,5 +276,48 @@ describe("showCameraRefusedHint", () => {
       "none",
     ] as const)
       expect(hint("denied", false, true, button)).toBe(false);
+  });
+});
+
+describe("stoppedProgress", () => {
+  test("shows what is really on the phone, not the last report", () => {
+    expect(stoppedProgress({ doneBytes: 808, diskDoneBytes: 800 })).toEqual({
+      doneBytes: 800,
+      updateBase: undefined,
+    });
+  });
+  test("keeps the start point of an update over a pause or a failed try", () => {
+    expect(
+      stoppedProgress({ doneBytes: 808, updateBase: 800, diskDoneBytes: 806 }),
+    ).toEqual({ doneBytes: 806, updateBase: 800 });
+  });
+  test("an update that failed in its first range shows 0 of the full update on the next try", () => {
+    const total = 813;
+    const stopped = stoppedProgress({
+      doneBytes: 808,
+      updateBase: 800,
+      diskDoneBytes: 800,
+    });
+    expect(stopped).toEqual({ doneBytes: 800, updateBase: 800 });
+    const p = updateProgress({
+      doneBytes: stopped.doneBytes * 1e6,
+      totalBytes: total * 1e6,
+      base: stopped.updateBase! * 1e6,
+    });
+    expect([p.doneMb, p.totalMb, p.fraction]).toEqual([0, 13, 0]);
+  });
+  test("the start point never lies above what is on the phone", () => {
+    expect(
+      stoppedProgress({ doneBytes: 808, updateBase: 800, diskDoneBytes: 700 }),
+    ).toEqual({ doneBytes: 700, updateBase: 700 });
+  });
+  test("keeps the last report when the phone could not be read", () => {
+    expect(stoppedProgress({ doneBytes: 808, updateBase: 800 })).toEqual({
+      doneBytes: 808,
+      updateBase: 800,
+    });
+    expect(
+      stoppedProgress({ doneBytes: 808, diskDoneBytes: Number.NaN }),
+    ).toEqual({ doneBytes: 808, updateBase: undefined });
   });
 });

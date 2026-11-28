@@ -35,6 +35,31 @@ export function updateProgress(args: {
   };
 }
 
+/**
+ * The numbers to show once a download has stopped (paused or failed). The last
+ * progress report can include a range that was not kept, so the amount really
+ * on the phone (`diskDoneBytes`, when it could be read) replaces it. The start
+ * point of an update is kept, so its "of N MB" does not change on a new try.
+ */
+export function stoppedProgress(args: {
+  doneBytes: number;
+  updateBase?: number;
+  diskDoneBytes?: number;
+}): { doneBytes: number; updateBase?: number } {
+  const disk = args.diskDoneBytes;
+  const doneBytes =
+    disk !== undefined && Number.isFinite(disk) && disk >= 0
+      ? disk
+      : args.doneBytes;
+  return {
+    doneBytes,
+    updateBase:
+      args.updateBase === undefined
+        ? undefined
+        : Math.min(args.updateBase, doneBytes),
+  };
+}
+
 /** A model is on the phone: the current one, or an older complete one with an update waiting. */
 export function modelUsable(model: ModelStateLike): boolean {
   return model.phase === "ready" || model.update === true;
