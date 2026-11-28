@@ -120,7 +120,7 @@ const LICENCE_CREDITS: LicenceCredit[] = [
   },
   {
     name: "Illustration",
-    text: "The banana illustration was created with an image generation tool.",
+    text: "The banana illustration was made for this project.",
   },
 ];
 
