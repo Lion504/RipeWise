@@ -132,7 +132,13 @@ export function nativeIO(): DownloadIO {
 }
 
 export type ModelStatus =
-  { state: "ready" } | { state: "absent"; remainingBytes: number };
+  | { state: "ready" }
+  | {
+      state: "absent";
+      remainingBytes: number;
+      /** Every file is here, but a newer release replaced some of them. */
+      update: boolean;
+    };
 
 /** The model is ready when every file is present and is the pinned release's. */
 export function readModelStatus(io: DownloadIO = nativeIO()): ModelStatus {
@@ -140,7 +146,13 @@ export function readModelStatus(io: DownloadIO = nativeIO()): ModelStatus {
   const left = remainingBytes(io, dir, MODEL_FILES);
   return left === 0
     ? { state: "ready" }
-    : { state: "absent", remainingBytes: left };
+    : {
+        state: "absent",
+        remainingBytes: left,
+        update: MODEL_FILES.every(
+          (f) => io.size(`${dir}/${f.path}`) === f.size,
+        ),
+      };
 }
 
 /** Removes leftover range files from a download that was cut off. */

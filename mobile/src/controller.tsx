@@ -48,6 +48,8 @@ export type ModelState = {
   totalBytes: number;
   /** All bytes are here and the files are being checked. */
   verifying: boolean;
+  /** The model is here but a newer release replaced some of its files. */
+  update?: boolean;
   error?: string;
 };
 export type PhoneModel = {
@@ -120,6 +122,7 @@ export function AppProvider({ children }: React.PropsWithChildren) {
         doneBytes:
           MODEL_TOTAL_BYTES -
           (status.state === "ready" ? 0 : status.remainingBytes),
+        update: status.state === "absent" && status.update,
       }));
     } catch {
       setModel((m) => ({ ...m, phase: "absent" }));

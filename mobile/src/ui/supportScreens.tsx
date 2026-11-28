@@ -369,10 +369,13 @@ export function SettingsScreen({
                       ? "Checking the model…"
                       : app.phone.model.phase === "downloading"
                         ? downloadLine(app.phone.model)
-                        : app.phone.model.phase === "error" ||
-                            app.phone.model.doneBytes > 0
-                          ? "Download paused. Tap to continue."
-                          : `Needs a one-time download of ${MODEL_TOTAL_MB} MB. Tap to start.`
+                        : app.phone.model.phase === "absent" &&
+                            app.phone.model.update
+                          ? "Model update needed. Tap to download."
+                          : app.phone.model.phase === "error" ||
+                              app.phone.model.doneBytes > 0
+                            ? "Download paused. Tap to continue."
+                            : `Needs a one-time download of ${MODEL_TOTAL_MB} MB. Tap to start.`
               }
               checked={app.mode === "phone"}
               disabled={
@@ -421,7 +424,9 @@ export function SettingsScreen({
                   >
                     {app.phone.model.phase === "error"
                       ? "Try again"
-                      : "Resume download"}
+                      : app.phone.model.update
+                        ? "Download update"
+                        : "Resume download"}
                   </GlassButton>
                 )}
               </View>
