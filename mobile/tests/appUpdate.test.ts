@@ -28,6 +28,12 @@ describe("compareVersions", () => {
       expect(compareVersions(bad, "1.0")).toBeNull();
     expect(compareVersions("1.0", "latest")).toBeNull();
   });
+  test("a part with more than nine digits is not a version", () => {
+    const huge = "9".repeat(400);
+    expect(compareVersions(huge, huge)).toBeNull();
+    expect(compareVersions("1.1234567890", "1.0")).toBeNull();
+    expect(compareVersions("1.123456789", "1.0")).toBeGreaterThan(0);
+  });
 });
 
 describe("checkForUpdate", () => {
@@ -77,6 +83,24 @@ describe("checkForUpdate", () => {
     });
     expect(aborted).toBe(true);
   });
+  test("a huge release number is not offered as an update", async () => {
+    const tag = `v${"9".repeat(400)}`;
+    expect(await run(reply(200, { tag_name: tag }))).toEqual({
+      status: "unavailable",
+    });
+  });
+  test("a signal that is already aborted sends no request", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    let calls = 0;
+    const count: UpdateFetch = async () => {
+      calls += 1;
+      return { status: 200, json: async () => ({ tag_name: "v9.0.0" }) };
+    };
+    const result = await run(count, "1.0.0", { signal: controller.signal });
+    expect(result).toEqual({ status: "unavailable" });
+    expect(calls).toBe(0);
+  });
   test("an aborted signal cancels the request", async () => {
     const controller = new AbortController();
     const hang: UpdateFetch = (_url, init) =>
@@ -113,6 +137,10 @@ describe("checkForUpdate", () => {
       "http://github.com/Lion504/RipeWise/releases/tag/v2",
       "https://github.com/Lion504/RipeWise/releases/../../evil",
       "https://github.com/Lion504/RipeWise/releases/tag/..",
+      "https://github.com/Lion504/RipeWise/releases/tag/.",
+      "https://github.com/Lion504/RipeWise/releases/tag/-x",
+      "https://github.com/Lion504/Other/releases/tag/v2",
+      "https://github.com/Lion504/RipeWise/releases/tag/v2\n",
       "https://github.com/Lion504/RipeWise/releases/tag/%2e%2e/x",
       "https://github.com/Lion504/RipeWise/releases/tag/v2/../../../x",
       "https://github.com/Lion504/RipeWise/releases/tag/v2?x=1",

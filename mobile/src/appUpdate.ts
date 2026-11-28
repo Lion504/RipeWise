@@ -5,7 +5,7 @@ const LATEST_PAGE = `${REPO_URL}latest`;
 // Only a plain release page of this repository is opened; anything else falls
 // back to the fixed page.
 const RELEASE_PAGE =
-  /^https:\/\/github\.com\/Lion504\/RipeWise\/releases\/tag\/[A-Za-z0-9._-]+$/;
+  /^https:\/\/github\.com\/Lion504\/RipeWise\/releases\/tag\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 export type UpdateResult =
   | { status: "latest" }
@@ -25,7 +25,8 @@ export type UpdateFetch = (
 /** Dotted numeric parts of a version, or null if it is not a plain version. */
 function parts(value: string): number[] | null {
   const text = value.startsWith("v") ? value.slice(1) : value;
-  if (!/^\d+(\.\d+)*$/.test(text)) return null;
+  // At most nine digits a part, so the numbers stay exact.
+  if (!/^\d{1,9}(\.\d{1,9})*$/.test(text)) return null;
   return text.split(".").map(Number);
 }
 

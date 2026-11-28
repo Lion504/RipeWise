@@ -193,6 +193,7 @@ export function SettingsScreen({
         focused.current = false;
         request.current?.abort();
         updateRequest.current?.abort();
+        updateRequest.current = null;
         setUpdate((now) =>
           now.status === "checking" ? { status: "idle" } : now,
         );
@@ -295,7 +296,8 @@ export function SettingsScreen({
     }
   };
   const checkUpdate = async () => {
-    if (update.status === "checking") return;
+    // One check at a time, also for two taps before the screen has redrawn.
+    if (updateRequest.current) return;
     const controller = new AbortController();
     updateRequest.current = controller;
     setUpdate({ status: "checking" });
@@ -304,6 +306,7 @@ export function SettingsScreen({
       currentVersion: appVersion,
       signal: controller.signal,
     });
+    if (updateRequest.current === controller) updateRequest.current = null;
     if (!controller.signal.aborted) setUpdate(result);
   };
   const openRelease = async (url: string) => {
