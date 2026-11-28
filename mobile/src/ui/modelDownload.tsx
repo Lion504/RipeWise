@@ -39,7 +39,7 @@ export function downloadLine(model: PhoneModel["model"]): string {
   if (model.phase === "error")
     return model.error ?? "The download failed. Try again.";
   if (model.phase === "absent" && model.update)
-    return `A model update of ${updateMb(model)} MB is ready to download.`;
+    return `A model update is ready: ${updateMb(model)} MB to download.`;
   if (
     model.phase === "absent" &&
     model.doneBytes > 0 &&

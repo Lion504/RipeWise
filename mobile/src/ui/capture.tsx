@@ -818,7 +818,7 @@ export function CaptureScreen({
                   <ListRow
                     icon="download"
                     title="Model update ready"
-                    sub={`${updateMb(phone.model)} MB. Scans still work until you update.`}
+                    sub={`${updateMb(phone.model)} MB to download. Scans still work until you update.`}
                     onPress={() => phone.startDownload(true)}
                   />
                 ) : modelCard.card === "update-failed" ? (
