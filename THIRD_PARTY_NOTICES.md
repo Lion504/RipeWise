@@ -7,7 +7,7 @@ Facts below were checked against the publisher pages on 27 November 2026. Where 
 ## Models
 
 ### RipeWise ripeness add-ons (fine-tuned model)
-- Four LoRA add-ons (GGUF) for Qwen3.5-0.8B, by timo6677 (Hugging Face) / Lion504 (GitHub). Release `371805bfbc6e7e3dc67adb8d2136d657d7a41f3e`.
+- Four LoRA add-ons (GGUF) for Qwen3.5-0.8B, by timo6677 (Hugging Face) / Lion504 (GitHub). Release `e1474948ab85a440178421a6f8f1a44ae99edccf`.
 - Licence: **Creative Commons Attribution-NonCommercial 4.0 (CC BY-NC 4.0)**, https://creativecommons.org/licenses/by-nc/4.0/legalcode
 - Source: https://huggingface.co/timo6677/qwen3.5-0.8b-fruit-ripeness-lora
 - Non-commercial use only. Not for food-safety decisions, spoilage detection or commercial grading.

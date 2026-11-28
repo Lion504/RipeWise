@@ -33,7 +33,7 @@ describe("on-phone scan", () => {
     });
     expect(scan.limitations).toHaveLength(3);
     expect(scan.inference.model).toBe(
-      "qwen3.5-0.8b + ripeness add-ons (release 371805b)",
+      "qwen3.5-0.8b + ripeness add-ons (release e147494)",
     );
     expect(() => parseScan(JSON.parse(JSON.stringify(scan)))).not.toThrow();
   });
