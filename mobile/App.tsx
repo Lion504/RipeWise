@@ -20,6 +20,7 @@ import { ThemeProvider, useTheme } from "./src/ui/theme";
 import { Backdrop } from "./src/ui/backdrop";
 import { RipeWiseLogo } from "./src/ui/logo";
 import { FirstLaunchScreen, useFirstLaunch } from "./src/ui/firstLaunch";
+import "./src/onPhone/devScan";
 
 function ReadyApp() {
   const { ready, storageError } = useAppController();

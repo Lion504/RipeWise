@@ -1,6 +1,36 @@
 # Implementation and testing status
 
-The mobile UI, HTTP API and SQLite storage have executable checks and physical phone integration evidence. Local model assessment is not ready: real phone requests returned invalid model output, and direct banana tests exposed visible recognition errors. Software, native UI and assessment-quality results are separate below.
+Version 1.0.2 is released. The app, the HTTP API and the SQLite storage have automated checks, and test builds made from the merged branches were checked on one physical phone; the released APK itself was only installed and opened. The app can now scan on the phone itself with the fine-tuned ripeness model; no real fruit has been scanned on a phone yet, so the phone checks show that a scan runs and what the app displays, not how accurate it is. Model accuracy was measured separately on held-out test photos. The newest section comes first; the sections from early November describe earlier builds and are kept as a record.
+
+## Release 1.0.2 — 28 November 2026
+
+Signed APK, package `fi.ripewise.mobile`, version 1.0.2 (build 5), arm64-v8a only, minimum API 24 (Android 7.0) / target API 36. It is attached to the GitHub release `v1.0.2`.
+
+- APK SHA256: `02ca72003f52bacb6c8505d3ab29df3baa2239acf6fe30713b91781fb0ac33c7`
+
+**Automated checks.** The local Jenkins job `RipeWise-PR-checks` (build 27) passed on 0542d46, the commit before the release merge, which has the same files as the release commit 501c07d: Python lock files, formatting and lint, **298 backend tests**, mobile formatting, TypeScript, **218 mobile tests** and the Expo dependency check. The same steps are defined for GitHub Actions in `.github/workflows/checks.yml`; for this release they were run with the local Jenkins job.
+
+**Phone checks.** One phone: Xiaomi MI 8, Android 10. The released APK itself was only installed over the previous build and opened: it started in "On this phone" mode with the model in place. The checks below were done on the same day with signed test builds made from the branches before they were merged; the version number was raised after them.
+
+- Model download (813 MB): progress, pause and resume, a forced network failure followed by "Try again", and the first-launch download with pause, resume and "Skip for now".
+- Model update from the earlier model release: the app stays in "On this phone", the Scan screen offers the update, a scan before updating is saved with the label "earlier release, update waiting", and a scan after the 13 MB update with the label of the current release.
+- The mode never changed by itself while the model was missing, paused or failed, and no scan could be started without a model.
+- A photo without a banana, apple or tomato gives "No supported fruit found". The recorded scans of this kind took 15.0 to 15.9 s each; they stop after the first of the two model passes, so a scan of a real fruit takes longer.
+- "Delete and download the model again" asks first; Cancel and the back key change nothing.
+- After camera access was refused once, the Scan screen says so on the next start.
+- "Check for updates" ends in "Could not check for updates", which is expected while the repository is private.
+- With the phone's own night mode on, the app's Light, Dark and System settings each show the app's own look.
+
+**Not checked.**
+
+- A real banana, apple or tomato on a phone. Every phone scan was of an object that is not a fruit.
+- Accuracy on phone photos. Accuracy was measured on held-out test photos only; see [model training](MODEL_TRAINING.md) and the [model card](https://huggingface.co/timo6677/qwen3.5-0.8b-fruit-ripeness-lora).
+- Any scan, download or update with the released APK itself, and a fresh install of it (first-launch screen).
+- Laptop server mode with this release; the last phone-to-backend check was on 3 November.
+- The "Version X is available" result of "Check for updates".
+- Any phone other than the MI 8, and any Android version other than 10.
+- Speed, memory, battery and temperature over many scans.
+- Screen-reader use.
 
 ## Physical phone and real backend integration — 3 November 2026
 
@@ -25,7 +55,7 @@ The separate assistant and photo evaluation used local Qwen3.5-0.8B Q4_K_M with 
 
 That branch's earlier automated backend suite reported 114 passing tests. The later phone integration source, including final-turn regressions, reported 117 as recorded above. These historical results do not establish acceptance of a new combined build or Windows native Android tooling.
 
-## Current Android candidate — 2 November 2026
+## Earlier Android candidate — 2 November 2026
 
 Package `fi.ripewise.mobile`, version 0.1.0, arm64-v8a, minimum API 24 / target API 36. The release variant is signed with the local debug key for local review, not store distribution.
 
@@ -36,7 +66,7 @@ Package `fi.ripewise.mobile`, version 0.1.0, arm64-v8a, minimum API 24 / target 
 
 Native results belong to this exact APK and frozen test inputs. Earlier builds are recorded separately below.
 
-| Target                                      | Current verified result                                                                                                                                           |
+| Target                                      | Verified result for that build                                                                                                                                           |
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Android 16 / API 36 emulator                | **3/3 consecutive complete runs** of frozen suite V6; one JUnit master with twelve nested flows per run                                                           |
 | MI 8 Explorer Edition / Android 10 / API 29 | **3/3 consecutive complete fresh runs** on the unchanged APK and frozen phone inputs; twelve nested flows per master. Focused physical qualifications also passed |
@@ -49,7 +79,7 @@ The earlier phone invocation passed once in 1329.515 seconds, then failed the co
 
 The complete emulator suite uses an explicitly synthetic, disposable local HTTP fixture. It covers Preview/API isolation, sample assessment and guide navigation, history/deletion/empty-state persistence, Settings validation, Facts, camera capture/review/retake, denied-permission recovery, background permission grant, multipart upload, partial/unclear/unsupported assessments, cancellation, manual recovery and pagination. V6 adds the focused-address reset-dialog regression to the existing pagination coverage. No automatic retries are credited as new passing runs.
 
-Current-build physical qualifications passed:
+Physical qualifications for that build passed:
 
 - Settings address editing and validation with the software keyboard; the input remains visible and usable.
 - Leaving a held health request and returning without a stale result or permanently busy control; an explicit new check recovers.
@@ -90,8 +120,9 @@ At the end of the earlier native-only phase, both targets were returned to Previ
 - Retain and investigate the earlier unexplained intermittent deletion tap. The successful fresh gates establish bounded UI acceptance, not general stability or a causal fix for that failure.
 - Assess banana-photo quality with physical banana subjects. The earlier almost-black phone observation was superseded by the recognizable Mac mini preview/capture described above; the emulator preview/captured-still mismatch is not a quality pass.
 - Exercise physical-photo quality cases and TalkBack/screen-reader use.
-- Establish valid and visually correct local model assessments, then measure accuracy separately. The real HTTP/SQLite and nutrition-provider checks above do not establish banana-assessment accuracy.
+- Scan real bananas, apples and tomatoes on a phone and compare the results with the accuracy measured on the test photos. The checks above show that scans run on the phone, not that they are right.
 - Establish clean native-build reproducibility. The successful incremental build uses a regenerated Gradle 9.4.1 wrapper JAR in the ignored native directory; see [Android setup](../mobile/README.md#run-locally).
-- Configure production/store signing and release distribution. Local APKs use the debug key.
+- Releases are signed with a local keystore and distributed as GitHub releases; store distribution is not set up. Install from the release on at least a few other phones and Android versions.
+- Measure load time, time per scan, memory and battery over a series of scans on the phone.
 
 Follow the [evaluation evidence guidance](../evaluation/README.md) and use [data/evaluation.csv](../data/evaluation.csv) for model results. Keep software checks, native UI acceptance and model accuracy measurements separate.

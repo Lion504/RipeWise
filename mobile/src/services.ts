@@ -512,7 +512,7 @@ export async function readSettings(
   try {
     const data = record(JSON.parse(raw));
     return {
-      mode: member(data.mode, ["preview", "api"]),
+      mode: member(data.mode, ["preview", "api", "phone"]),
       backendUrl: normalizeBackendUrl(text(data.backendUrl)),
       appearance: appearanceOrDefault(data.appearance),
       savePhotos: savePhotosOrDefault(data.savePhotos),
@@ -527,7 +527,7 @@ export async function saveSettings(
   settings: Settings,
 ): Promise<void> {
   const clean = {
-    mode: member(settings.mode, ["preview", "api"]),
+    mode: member(settings.mode, ["preview", "api", "phone"]),
     backendUrl: normalizeBackendUrl(settings.backendUrl),
     appearance: appearanceOrDefault(settings.appearance),
     savePhotos: savePhotosOrDefault(settings.savePhotos),

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Alert,
   Animated,
   Linking,
   Platform,
@@ -11,6 +12,15 @@ import {
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAppController } from "../controller";
+import { MODEL_TOTAL_MB } from "../onPhone/manifest";
+import { phoneRowAction, phoneRowText } from "../onPhone/modelState";
+import {
+  checkForUpdate,
+  updateRowText,
+  type UpdateRowState,
+} from "../appUpdate";
+import { GlassButton } from "./glass";
+import { DownloadProgress, downloadLine } from "./modelDownload";
 import { createApiService, normalizeBackendUrl } from "../services";
 import { stagesFor as stagesForProduce } from "../stages";
 import type { AppMode, Appearance, Health, KeepHistory } from "../types";
@@ -42,8 +52,84 @@ import { BottomSheet } from "./sheet";
 import { stageColour, stageName } from "./stageScale";
 import { showHelp, showSettings, type RootRoutes } from "./routes";
 import { useReducedMotion, useTheme } from "./theme";
+import { THIRD_PARTY_NOTICES } from "../thirdPartyNotices";
 
 const appVersion: string = require("../../app.json").expo.version;
+
+type LicenceCredit = {
+  name: string;
+  text: string;
+  url?: string;
+  linkLabel?: string;
+};
+
+// Keep in step with THIRD_PARTY_NOTICES.md at the repository root.
+const LICENCE_CREDITS: LicenceCredit[] = [
+  {
+    name: "RipeWise ripeness add-ons",
+    text: "Licence CC BY-NC 4.0. For non-commercial use only. Four LoRA add-ons by timo6677, trained for this project.",
+    url: "https://huggingface.co/timo6677/qwen3.5-0.8b-fruit-ripeness-lora",
+    linkLabel: "Model page on Hugging Face",
+  },
+  {
+    name: "Qwen3.5-0.8B (base model)",
+    text: "Copyright Qwen team, Alibaba Cloud. Licence Apache 2.0. The base model files are redistributed unchanged except for GGUF conversion and 4-bit quantisation. The model ships no NOTICE file.",
+    url: "https://huggingface.co/Qwen/Qwen3.5-0.8B",
+    linkLabel: "Qwen3.5-0.8B on Hugging Face",
+  },
+  {
+    name: "llama.cpp and llama.rn",
+    text: "MIT licence. Copyright The ggml authors (llama.cpp) and Jhen-Jie Hong (llama.rn). They run the model on this phone.",
+  },
+  {
+    name: "BananaImageBD v2",
+    text: "Ferdaus, Prito, Rasel, Ahmed, Saykot, Shanta, Akter, Das, Islam, Hasan and Ali (2024), Mendeley Data. CC BY 4.0. https://doi.org/10.17632/ptfscwtnyz.2",
+    url: "https://doi.org/10.17632/ptfscwtnyz.2",
+    linkLabel: "Dataset DOI",
+  },
+  {
+    name: "BananaID v1",
+    text: "Mutrofin, Fatichah, Yuniarti and Setiawan (2025), Mendeley Data. CC BY 4.0. https://doi.org/10.17632/h6n5srjjyw.1",
+    url: "https://doi.org/10.17632/h6n5srjjyw.1",
+    linkLabel: "Dataset DOI",
+  },
+  {
+    name: "Banana Prata Catarina v1",
+    text: "Martins Neto (2023), Mendeley Data. CC BY 4.0. https://doi.org/10.17632/7vb4djkbrc.1",
+    url: "https://doi.org/10.17632/7vb4djkbrc.1",
+    linkLabel: "Dataset DOI",
+  },
+  {
+    name: "Multi-Stage Apple Dataset",
+    text: "Wang and Wang (2026), Mendeley Data, version 4. The record says CC BY 4.0, the paper says CC BY-NC 4.0. RipeWise follows the stricter one, non-commercial. https://doi.org/10.17632/gfcmdbvw65.4",
+    url: "https://doi.org/10.17632/gfcmdbvw65.4",
+    linkLabel: "Dataset DOI",
+  },
+  {
+    name: "OpenField-BD Tomato Maturity",
+    text: "Rahim and Rahman (2026), Zenodo. CC BY 4.0. https://doi.org/10.5281/zenodo.20176021",
+    url: "https://doi.org/10.5281/zenodo.20176021",
+    linkLabel: "Dataset DOI",
+  },
+  {
+    name: "Unified Tomato Detection and Ripeness",
+    text: "Karkooti (2026), Hugging Face. CC BY 4.0. https://huggingface.co/datasets/ParsaVictor/tomato-ripeness-detection",
+    url: "https://huggingface.co/datasets/ParsaVictor/tomato-ripeness-detection",
+    linkLabel: "Dataset page",
+  },
+  {
+    name: "Plus Jakarta Sans",
+    text: "Copyright 2020 The Plus Jakarta Sans Project Authors. SIL Open Font License 1.1.",
+  },
+  {
+    name: "USDA guide sources",
+    text: "Ripeness guides cite United States Department of Agriculture publications. Nutrition values come from Fruityvice.",
+  },
+  {
+    name: "Illustration",
+    text: "The banana illustration was made for this project.",
+  },
+];
 
 const APPEARANCE_OPTIONS = [
   { value: "light", label: "Light" },
@@ -69,11 +155,16 @@ export function SettingsScreen({
   const [health, setHealth] = useState<Health>();
   const [error, setError] = useState<DisplayError>();
   const [notice, setNotice] = useState<string>();
+  // A notice about one mode is hidden once another mode is active.
+  const [noticeMode, setNoticeMode] = useState<AppMode | null>(null);
   const [reset, setReset] = useState(false);
   const [deleteAsk, setDeleteAsk] = useState(false);
+  const [modelAsk, setModelAsk] = useState(false);
   // Saved scans in the active history: undefined while counting, null if unknown.
   const [count, setCount] = useState<number | null | undefined>(undefined);
   const request = useRef<AbortController | null>(null);
+  const [update, setUpdate] = useState<UpdateRowState>({ status: "idle" });
+  const updateRequest = useRef<AbortController | null>(null);
   const focused = useRef(false);
   const { service } = app;
   useEffect(() => {
@@ -101,6 +192,11 @@ export function SettingsScreen({
       return () => {
         focused.current = false;
         request.current?.abort();
+        updateRequest.current?.abort();
+        updateRequest.current = null;
+        setUpdate((now) =>
+          now.status === "checking" ? { status: "idle" } : now,
+        );
         stop();
       };
     }, [refreshCount]),
@@ -112,12 +208,16 @@ export function SettingsScreen({
     setNotice(undefined);
     try {
       await app.setMode(mode);
-      if (focused.current)
+      if (focused.current) {
+        setNoticeMode(mode);
         setNotice(
           mode === "preview"
-            ? "Preview mode selected. Sample data stays separate from laptop history."
-            : "Laptop server selected. Assessments use your configured backend.",
+            ? "Preview mode selected. Sample data stays separate from other history."
+            : mode === "phone"
+              ? "On this phone selected. Photos are assessed on the phone, with no network."
+              : "Laptop server selected. Assessments use your configured backend.",
         );
+      }
     } catch (reason) {
       if (focused.current) setError(displayError(reason));
     } finally {
@@ -144,13 +244,16 @@ export function SettingsScreen({
     setError(undefined);
     try {
       await app.setKeepHistory(value);
-      if (focused.current && value !== "all")
+      if (focused.current && value !== "all") {
+        setNoticeMode(app.mode);
         setNotice(
           app.mode === "api"
             ? `After each new scan, older scans are deleted from your laptop history, keeping the newest ${value}.`
-            : `After each new scan, older sample scans are deleted, keeping the newest ${value}.`,
+            : app.mode === "phone"
+              ? `After each new scan, older scans are deleted from this phone, keeping the newest ${value}.`
+              : `After each new scan, older sample scans are deleted, keeping the newest ${value}.`,
         );
-      else if (focused.current) setNotice(undefined);
+      } else if (focused.current) setNotice(undefined);
     } catch (reason) {
       if (focused.current) setError(displayError(reason));
     }
@@ -192,6 +295,29 @@ export function SettingsScreen({
       if (!controller.signal.aborted) setChecking(false);
     }
   };
+  const checkUpdate = async () => {
+    // One check at a time, also for two taps before the screen has redrawn.
+    if (updateRequest.current) return;
+    const controller = new AbortController();
+    updateRequest.current = controller;
+    setUpdate({ status: "checking" });
+    const result = await checkForUpdate({
+      fetch: (url, init) => fetch(url, init),
+      currentVersion: appVersion,
+      signal: controller.signal,
+    });
+    if (updateRequest.current === controller) updateRequest.current = null;
+    if (!controller.signal.aborted) setUpdate(result);
+  };
+  const openRelease = async (url: string) => {
+    try {
+      if (new URL(url).protocol !== "https:") throw new Error("Invalid link");
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert("Download page unavailable", "The page could not be opened.");
+    }
+  };
+  const updateText = updateRowText(update, appVersion);
   const restore = async () => {
     setPending(true);
     setError(undefined);
@@ -240,7 +366,11 @@ export function SettingsScreen({
     else void Linking.openSettings();
   };
   const historyName =
-    app.mode === "preview" ? "sample history" : "laptop history";
+    app.mode === "preview"
+      ? "sample history"
+      : app.mode === "phone"
+        ? "history on this phone"
+        : "laptop history";
   const countText =
     count === undefined
       ? "Counting…"
@@ -268,10 +398,29 @@ export function SettingsScreen({
             <RadioRow
               icon="flash"
               title="On this phone"
-              sub="Not available yet"
-              checked={false}
-              disabled
-              onPress={() => undefined}
+              sub={
+                !app.phone.support.supported
+                  ? `Not supported. ${app.phone.support.reason}`
+                  : (phoneRowText({
+                      mode: app.mode,
+                      model: app.phone.model,
+                      totalMb: MODEL_TOTAL_MB,
+                    }) ?? downloadLine(app.phone.model))
+              }
+              checked={app.mode === "phone"}
+              disabled={
+                pending ||
+                checking ||
+                !app.phone.support.supported ||
+                app.phone.model.phase === "checking" ||
+                app.phone.model.phase === "downloading"
+              }
+              onPress={() =>
+                phoneRowAction({ mode: app.mode, model: app.phone.model }) ===
+                "select"
+                  ? void changeMode("phone")
+                  : app.phone.startDownload(true)
+              }
             />
             <RadioRow
               icon="laptop"
@@ -291,6 +440,40 @@ export function SettingsScreen({
             />
           </GroupedCard>
         </View>
+        {app.phone.support.supported &&
+          (app.phone.model.phase === "downloading" ||
+            app.phone.model.phase === "error" ||
+            (app.phone.model.phase === "absent" &&
+              app.phone.model.doneBytes > 0)) && (
+            <GroupedCard>
+              <View style={{ padding: 16, gap: 10 }}>
+                <DownloadProgress phone={app.phone} />
+                {app.phone.model.phase !== "downloading" && (
+                  <GlassButton
+                    height={48}
+                    onPress={() => app.phone.startDownload(true)}
+                  >
+                    {app.phone.model.phase === "error"
+                      ? "Try again"
+                      : app.phone.model.update
+                        ? "Download update"
+                        : "Resume download"}
+                  </GlassButton>
+                )}
+              </View>
+            </GroupedCard>
+          )}
+        {app.phone.support.supported &&
+          (app.phone.model.phase === "ready" ||
+            app.phone.model.phase === "error") && (
+            <GlassButton
+              variant="secondary"
+              height={48}
+              onPress={() => setModelAsk(true)}
+            >
+              Delete and download the model again
+            </GlassButton>
+          )}
         {app.mode === "api" && (
           <View
             style={{
@@ -378,7 +561,7 @@ export function SettingsScreen({
           </Card>
         )}
         {error && <ErrorPanel error={error} retry={() => void check()} />}
-        {notice && (
+        {notice && (noticeMode === null || noticeMode === app.mode) && (
           <Text accessibilityLiveRegion="polite" style={type(400, 16, 24)}>
             {notice}
           </Text>
@@ -411,7 +594,7 @@ export function SettingsScreen({
         <View style={{ gap: 10 }}>
           <SectionLabel>Storage</SectionLabel>
           <GroupedCard>
-            <ListRow icon="camera" title="Photos" sub={countText} />
+            <ListRow icon="camera" title="Saved scans" sub={countText} />
             <View style={{ padding: 16, gap: 10 }}>
               <Button
                 destructive
@@ -449,7 +632,7 @@ export function SettingsScreen({
             <ListRow
               icon="info"
               title="Usage data"
-              sub="RipeWise collects none."
+              sub="RipeWise collects none. The model download comes from Hugging Face and Check for updates asks GitHub, each only when you start it."
             />
           </GroupedCard>
         </View>
@@ -472,11 +655,20 @@ export function SettingsScreen({
               sub="Photo tips and how results work"
               onPress={showHelp}
             />
-            <ListRow
-              icon="check"
-              title="Check for updates"
-              sub={`Version ${appVersion}`}
-            />
+            <View accessibilityLiveRegion="polite">
+              <ListRow
+                icon={update.status === "available" ? "download" : "check"}
+                title={updateText.title}
+                sub={updateText.sub}
+                external={update.status === "available"}
+                disabled={update.status === "checking"}
+                onPress={
+                  update.status === "available"
+                    ? () => void openRelease(update.url)
+                    : () => void checkUpdate()
+                }
+              />
+            </View>
             <ListRow
               icon="leaf"
               title="About RipeWise"
@@ -499,6 +691,29 @@ export function SettingsScreen({
             Reset samples
           </Button>
           <Button secondary disabled={pending} onPress={() => setReset(false)}>
+            Cancel
+          </Button>
+        </BottomSheet>
+      )}
+      {modelAsk && (
+        <BottomSheet
+          title="Delete the model and download it again?"
+          onClose={() => setModelAsk(false)}
+        >
+          <Text style={type(400, 16, 24)}>
+            The model on this phone is deleted first. Scans on this phone do not
+            work until the {MODEL_TOTAL_MB} MB download has finished.
+          </Text>
+          <Button
+            destructive
+            onPress={() => {
+              setModelAsk(false);
+              void app.phone.redownload();
+            }}
+          >
+            Delete and download
+          </Button>
+          <Button secondary onPress={() => setModelAsk(false)}>
             Cancel
           </Button>
         </BottomSheet>
@@ -615,6 +830,7 @@ const FAQS: Faq[] = [
     key: "where",
     title: "Where your photo goes",
     lines: [
+      "On this phone: the photo is assessed by the model on the phone and goes nowhere.",
       "Laptop server mode: the phone sends the photo to your laptop, which does not keep it.",
       "Preview mode: sample results, and the photo is not analysed.",
       "Your history keeps its own copy until you delete the scan.",
@@ -889,6 +1105,7 @@ export function AboutScreen({
   const { colors: c, dark } = useTheme();
   const type = useType();
   const { mode } = useAppController();
+  const [fullTexts, setFullTexts] = useState(false);
   const card = {
     backgroundColor: dark ? c.card : "#FFFFFF",
     borderWidth: 1,
@@ -919,30 +1136,64 @@ export function AboutScreen({
         <Text style={type(700, 13, 18, c.accent)}>Recognised today</Text>
         <Text style={type(600, 16, 24)}>Banana · Apple · Tomato</Text>
         <Text style={type(400, 14, 20, c.muted)}>
-          Other items are answered with “not supported yet”. More can be added
-          as the model learns them.
+          Photos of other things may be wrongly read as one of these fruits.
+          More can be added as the model learns them.
         </Text>
       </View>
       <View style={card}>
         <Text style={type(700, 13, 18, c.accent)}>How it works</Text>
         <Text style={type(400, 16, 24)}>
           {mode === "preview"
-            ? "In preview mode the app shows sample results and does not analyse your photo. With a laptop server, a vision model reads the photo and names the ripeness stage. No account is needed."
-            : "A vision model on your laptop server reads the photo and names the ripeness stage. In preview mode the app shows sample results instead. No account is needed."}
+            ? "In preview mode the app shows sample results and does not analyse your photo. On this phone or with a laptop server, a vision model reads the photo and names the ripeness stage. No account is needed."
+            : mode === "phone"
+              ? "A vision model on this phone reads the photo and names the ripeness stage, with no network needed. In preview mode the app shows sample results instead. No account is needed."
+              : "A vision model on your laptop server reads the photo and names the ripeness stage. In preview mode the app shows sample results instead. No account is needed."}
         </Text>
       </View>
       <View style={card}>
         <Text style={type(700, 13, 18, c.accent)}>Credits</Text>
         <Text style={type(400, 14, 20, c.muted)}>
-          Model: Qwen3.5-0.8B with RipeWise ripeness add-ons, on the laptop
-          server.
+          Model: Qwen3.5-0.8B with RipeWise ripeness add-ons, on this phone or
+          on the laptop server.
         </Text>
-        <Text style={type(400, 14, 20, c.muted)}>
-          Guide sources: USDA. Nutrition: Fruityvice.
-        </Text>
-        <Text style={type(400, 14, 20, c.muted)}>
-          Open-source licences and dataset credits.
-        </Text>
+      </View>
+      <View style={card}>
+        <Text style={type(700, 13, 18, c.accent)}>Licences and credits</Text>
+        {LICENCE_CREDITS.map((item) => (
+          <View key={item.name} style={{ gap: 2, paddingTop: 6 }}>
+            <Text style={type(600, 15, 22)}>{item.name}</Text>
+            <Text style={type(400, 14, 20, c.muted)}>{item.text}</Text>
+            {item.url ? (
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={`Open ${item.name}`}
+                onPress={() =>
+                  void Linking.openURL(item.url ?? "").catch(() => {})
+                }
+                style={{ minHeight: 44, justifyContent: "center" }}
+              >
+                <Text style={type(600, 14, 20, c.accent)}>
+                  {item.linkLabel}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ))}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: fullTexts }}
+          onPress={() => setFullTexts((v) => !v)}
+          style={{ minHeight: 44, justifyContent: "center", paddingTop: 8 }}
+        >
+          <Text style={type(600, 14, 20, c.accent)}>
+            {fullTexts ? "Hide full licence texts" : "Show full licence texts"}
+          </Text>
+        </Pressable>
+        {fullTexts ? (
+          <Text selectable style={type(400, 12, 18, c.muted)}>
+            {THIRD_PARTY_NOTICES}
+          </Text>
+        ) : null}
       </View>
       <Text style={[type(400, 12, 16, c.muted), { textAlign: "center" }]}>
         A university project

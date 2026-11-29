@@ -25,11 +25,17 @@ import Svg, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
+import { deleteTempPhoto } from "../tempPhoto";
 import { useFocusEffect, useIsFocused } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAppController } from "../controller";
 import { produceName } from "../compare";
-import { type Photo, type Produce, type Ripeness } from "../types";
+import {
+  type AppMode,
+  type Photo,
+  type Produce,
+  type Ripeness,
+} from "../types";
 import {
   Badge,
   Button,
@@ -51,7 +57,14 @@ import {
   type AnalysingResult,
 } from "./analysing";
 import { stageName } from "./stageScale";
-import { GroupedCard, ListRow } from "./lists";
+import { GroupedCard, InfoLine, ListRow } from "./lists";
+import { DownloadProgress, updateMb } from "./modelDownload";
+import { MODEL_TOTAL_MB } from "../onPhone/manifest";
+import {
+  scanCardState,
+  scanMainButton,
+  showCameraRefusedHint,
+} from "../onPhone/modelState";
 import { squareCropRect } from "./squareCrop";
 import { handoffDelay } from "./typing";
 import { showHelp, showSettings, type ScanRoutes } from "./routes";
@@ -280,13 +293,7 @@ function CameraCorners({
 }
 
 /** Home panel: drifting glows, thick turning dial, corner brackets and the floating banana. */
-function HomeHero({
-  mode,
-  active,
-}: {
-  mode: "preview" | "api";
-  active: boolean;
-}) {
+function HomeHero({ mode, active }: { mode: AppMode; active: boolean }) {
   const { dark, colors: c, styles: s } = useTheme();
   const reduced = useReducedMotion();
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -568,7 +575,11 @@ function HomeHero({
               <Icon name="sparkle" size={16} color={c.accent} />
             </Animated.View>
             <Text style={[s.chip, { color: c.ink }]}>
-              {mode === "api" ? "Laptop server" : "Sample mode"}
+              {mode === "api"
+                ? "Laptop server"
+                : mode === "phone"
+                  ? "On this phone"
+                  : "Sample mode"}
             </Text>
           </View>
         </GlassPanel>
@@ -624,7 +635,7 @@ function FlashPill({ on, onPress }: { on: boolean; onPress: () => void }) {
 export function CaptureScreen({
   navigation,
 }: NativeStackScreenProps<ScanRoutes, "Capture">) {
-  const { mode } = useAppController();
+  const { mode, phone } = useAppController();
   const { colors: c, styles: s, dark } = useTheme();
   const reduced = useReducedMotion();
   const { width, height } = useWindowDimensions();
@@ -722,6 +733,8 @@ export function CaptureScreen({
       };
       // Cut the centred square the preview shows; keep the original if it fails.
       const squared = await cropToSquare(original);
+      // The full-size camera file is not needed once the square exists.
+      if (squared.uri !== original.uri) deleteTempPhoto(original.uri);
       await flashShutter();
       if (active.current && focusedRef.current)
         navigation.navigate("Review", { photo: squared });
@@ -737,6 +750,22 @@ export function CaptureScreen({
   const live = enabled && permission?.granted && focused;
   const frame = Math.min(width - 48, 342);
   const header = <Header title="RipeWise" settings={showSettings} />;
+  const modelCard = scanCardState({
+    mode,
+    supported: phone.support.supported,
+    model: phone.model,
+  });
+  const mainButton = scanMainButton(modelCard.button, denied);
+  // The red message already says it right after a refusal; the hint stays until that is cleared.
+  const refusedHint =
+    !message &&
+    !!permission &&
+    showCameraRefusedHint({
+      status: permission.status,
+      granted: permission.granted,
+      canAskAgain: permission.canAskAgain,
+      mainButton,
+    });
 
   if (!live) {
     return (
@@ -783,7 +812,42 @@ export function CaptureScreen({
                 Explore sample
               </Button>
             )}
-            {denied ? (
+            {modelCard.card !== "none" && (
+              <GroupedCard>
+                {modelCard.card === "update-ready" ? (
+                  <ListRow
+                    icon="download"
+                    title="Model update ready"
+                    sub={`${updateMb(phone.model)} MB to download. Scans still work until you update.`}
+                    onPress={() => phone.startDownload(true)}
+                  />
+                ) : modelCard.card === "update-failed" ? (
+                  <ListRow
+                    icon="download"
+                    danger
+                    title="Update download failed"
+                    sub={phone.model.error ?? "Tap to try again."}
+                    onPress={() => phone.startDownload(true)}
+                  />
+                ) : modelCard.card === "missing" ? (
+                  <ListRow
+                    icon="download"
+                    title="The model is not on this phone yet"
+                    sub={`${MODEL_TOTAL_MB} MB, one-time download. After that, scans need no network.`}
+                  />
+                ) : (
+                  <View style={{ padding: 16 }}>
+                    <DownloadProgress phone={phone} />
+                  </View>
+                )}
+              </GroupedCard>
+            )}
+            {refusedHint && (
+              <InfoLine>
+                Camera access was refused. Tap Open camera to allow it.
+              </InfoLine>
+            )}
+            {mainButton === "permission" ? (
               <Button
                 onPress={() => {
                   if (Platform.OS === "web") showHelp();
@@ -794,11 +858,19 @@ export function CaptureScreen({
                   ? "Camera access help"
                   : "Open phone settings"}
               </Button>
-            ) : (
+            ) : mainButton === "camera" ? (
               <Button icon="camera" onPress={() => void openCamera()}>
                 Open camera
               </Button>
-            )}
+            ) : mainButton !== "none" ? (
+              <Button onPress={() => phone.startDownload(true)}>
+                {mainButton === "download"
+                  ? "Download model"
+                  : mainButton === "resume"
+                    ? "Resume download"
+                    : "Try again"}
+              </Button>
+            ) : null}
           </View>
         </View>
       </Screen>
@@ -943,7 +1015,7 @@ export function ReviewScreen({
   navigation,
   route,
 }: NativeStackScreenProps<ScanRoutes, "Review">) {
-  const { service, mode, recordScan } = useAppController();
+  const { service, mode, recordScan, phone } = useAppController();
   const { colors: c, styles: s } = useTheme();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -982,6 +1054,21 @@ export function ReviewScreen({
   const controller = useRef<AbortController | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const typed = useRef(false);
+  // The temporary photo is deleted when this screen goes away, unless the
+  // result screen takes it over (it shows the photo and deletes it itself).
+  const handedOff = useRef(false);
+  const photoUri = useRef(route.params.photo.uri);
+  // The history copy of the photo is made from this file: never delete it first.
+  const saving = useRef<Promise<unknown> | null>(null);
+  useEffect(
+    () => () => {
+      if (handedOff.current) return;
+      const remove = () => deleteTempPhoto(photoUri.current);
+      if (saving.current) void saving.current.then(remove, remove);
+      else remove();
+    },
+    [],
+  );
   const clearTimer = () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
@@ -1017,7 +1104,7 @@ export function ReviewScreen({
       setError({
         code: "SAMPLE_IN_API",
         message:
-          "Take a camera photo to use API mode. The illustration cannot be sent for assessment.",
+          "Take a camera photo to get a real assessment. The illustration cannot be assessed.",
         retryable: false,
       });
       return;
@@ -1040,7 +1127,8 @@ export function ReviewScreen({
         !route.params.sample && route.params.photo.uri.startsWith("file://")
           ? route.params.photo.uri
           : null;
-      void recordScan(scan.id, savable).catch(() => undefined);
+      saving.current = recordScan(scan.id, savable).catch(() => undefined);
+      await saving.current;
       if (request.signal.aborted) return;
       finished = true;
       // Type three lines from the real result, lock the scale on the real
@@ -1052,12 +1140,14 @@ export function ReviewScreen({
       typed.current = false;
       setLocked({ ripeness: scan.ripeness, produce: scan.produce });
       setResultLines({ lines });
-      const open = () =>
+      const open = () => {
+        handedOff.current = true;
         navigation.replace("Result", {
           scan,
           photo: route.params.photo,
           sample: route.params.sample,
         });
+      };
       // Open at the planned time once typing is done; if typing is late, wait
       // at most 300 ms more (the lines are then shown in full).
       timer.current = setTimeout(
@@ -1077,7 +1167,17 @@ export function ReviewScreen({
   const busyCopy =
     mode === "preview"
       ? "Preparing a sample assessment…"
-      : "Sending photo and waiting for assessment…";
+      : mode === "phone"
+        ? phone.loadState === "loading"
+          ? "Loading the model on this phone…"
+          : "Assessing on this phone…"
+        : "Sending photo and waiting for assessment…";
+  const modeName =
+    mode === "preview"
+      ? "Sample mode"
+      : mode === "phone"
+        ? "On this phone"
+        : "Laptop server";
   return (
     <Screen
       fill
@@ -1143,7 +1243,8 @@ export function ReviewScreen({
         <View style={styles.reviewLower}>
           {busy ? (
             <AnalysingPanel
-              modeLabel={mode === "preview" ? "Sample mode" : "Laptop server"}
+              modeLabel={modeName}
+              loadingModel={mode === "phone" && phone.loadState === "loading"}
               progress={locked ? "Assessment ready." : busyCopy}
               produce={locked?.produce ?? null}
               locked={locked}
@@ -1161,7 +1262,9 @@ export function ReviewScreen({
                 <Text style={s.body}>
                   {mode === "preview"
                     ? "Preview mode shows a sample result.\nIt does not analyse this photo."
-                    : "Your photo is sent to your laptop server\nto assess visible ripeness."}
+                    : mode === "phone"
+                      ? "Your photo is assessed on this phone.\nIt is not sent anywhere."
+                      : "Your photo is sent to your laptop server\nto assess visible ripeness."}
                 </Text>
               </Arrive>
               {error && (
@@ -1183,7 +1286,9 @@ export function ReviewScreen({
                     error.code === "MODEL_UNAVAILABLE") && (
                     <ListRow
                       icon="settings"
-                      title="Check connection"
+                      title={
+                        mode === "phone" ? "Open Settings" : "Check connection"
+                      }
                       onPress={showSettings}
                     />
                   )}

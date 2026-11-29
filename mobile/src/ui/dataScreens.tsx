@@ -9,6 +9,7 @@ import { Animated, Image, Pressable, Text, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAppController } from "../controller";
+import { deleteTempPhoto } from "../tempPhoto";
 import { produceName } from "../compare";
 import { deletePhoto, photoUri } from "../photoStore";
 import type { Condition, Photo, Produce, Ripeness, Scan } from "../types";
@@ -121,6 +122,8 @@ function ScanThumb({
 function ModeChip({ sample }: { sample: boolean }) {
   const { colors: c, dark } = useTheme();
   const type = useType();
+  const { mode } = useAppController();
+  const onPhone = !sample && mode === "phone";
   return (
     <View
       style={{
@@ -137,9 +140,13 @@ function ModeChip({ sample }: { sample: boolean }) {
           : "rgba(255,255,255,0.7)",
       }}
     >
-      <Icon name={sample ? "leaf" : "laptop"} size={16} color={c.accent} />
+      <Icon
+        name={sample ? "leaf" : onPhone ? "flash" : "laptop"}
+        size={16}
+        color={c.accent}
+      />
       <Text style={type(600, 12, 16)}>
-        {sample ? "Sample mode" : "Laptop server"}
+        {sample ? "Sample mode" : onPhone ? "On this phone" : "Laptop server"}
       </Text>
     </View>
   );
@@ -222,12 +229,10 @@ function ResultContent({
             }}
           >
             <Icon name="info" size={32} color={c.ink} />
-            <Text style={type(700, 20, 28)}>
-              This fruit isn’t supported yet
-            </Text>
+            <Text style={type(700, 20, 28)}>No supported fruit found</Text>
             <Text style={type(400, 16, 24)}>
-              RipeWise currently supports: banana, apple and tomato. Try a photo
-              with one supported fruit clearly in view.
+              RipeWise can assess bananas, apples and tomatoes. Try a photo with
+              one of them clearly in view.
             </Text>
           </View>
         </Arrive>
@@ -397,6 +402,10 @@ export function ResultScreen({
   route,
 }: NativeStackScreenProps<ScanRoutes, "Result">) {
   const { scan } = route.params;
+  // The photo came from the camera as a temporary file: remove it when the
+  // result is closed (history keeps its own copy).
+  const tempUri = useRef(route.params.photo?.uri);
+  useEffect(() => () => deleteTempPhoto(tempUri.current), []);
   return (
     <Screen
       header={
