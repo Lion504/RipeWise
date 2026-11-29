@@ -14,6 +14,9 @@ from app.routers import facts, guides, health, scans
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Application lifespan context for startup and shutdown events."""
+    if get_settings().model_scan_flow == "graph":
+        # Load LangGraph and build the scan graph now, not on the first scan.
+        import app.services.scan_graph  # noqa: F401
     yield
 
 

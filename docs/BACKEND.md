@@ -58,7 +58,7 @@ graph TD
   guide_agent --> done
 ```
 
-Both flows share the same step helpers in `inference.py` (`sort_fruit`, `grade_stage`, `build_addon_result`, `attach_scan_guide`), so they send exactly the same model calls and give the same scans. `inference.duration_ms` covers the two image questions in both, not the guide step. Every test in `tests/test_addon_scan.py` that runs a scan runs against both flows, and `tests/test_scan_graph.py` covers the graph's shape, routing, timing and deadline. The trained prompts and schemas are unchanged. `pipeline` stays the default. To print the graph from the code:
+Both flows share the same step helpers in `inference.py` (`sort_fruit`, `grade_stage`, `build_addon_result`, `attach_scan_guide`), so they send exactly the same model calls and give the same scans. `inference.duration_ms` covers the two image questions in both, not the guide step. Every model-scan test in `tests/test_addon_scan.py` runs against both flows (the flow fixture applies to every test there automatically), and `tests/test_scan_graph.py` covers the graph's shape, routing, timing and deadline. The trained prompts and schemas are unchanged. `pipeline` stays the default. To print the graph from the code:
 
 ```bash
 cd backend && uv run python -c "from app.services.scan_graph import SCAN_GRAPH; print(SCAN_GRAPH.get_graph().draw_mermaid())"

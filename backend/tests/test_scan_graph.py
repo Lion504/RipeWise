@@ -49,13 +49,16 @@ def test_graph_has_one_agent_per_job():
 
 def test_graph_edges_match_the_design():
     edges = {(e.source, e.target) for e in SCAN_GRAPH.get_graph().edges}
-    for fruit in ("banana", "apple", "tomato"):
-        assert ("sorter", f"{fruit}_expert") in edges
-        assert (f"{fruit}_expert", "build_result") in edges
-    assert ("sorter", "build_result") in edges
-    assert ("build_result", "guide_agent") in edges
-    assert ("build_result", "__end__") in edges
-    assert ("guide_agent", "__end__") in edges
+    experts = [f"{fruit}_expert" for fruit in ("banana", "apple", "tomato")]
+    assert edges == {
+        ("__start__", "sorter"),
+        *{("sorter", expert) for expert in experts},
+        ("sorter", "build_result"),
+        *{(expert, "build_result") for expert in experts},
+        ("build_result", "guide_agent"),
+        ("build_result", "__end__"),
+        ("guide_agent", "__end__"),
+    }
 
 
 @pytest.mark.parametrize(
@@ -117,10 +120,15 @@ async def test_duration_covers_the_image_questions_not_the_guide_step(
     db_conn, monkeypatch, flow
 ):
     original = _Bound.ainvoke
+    image_questions = []
 
     async def ainvoke(self, messages):
         if self.kwargs.get("tools"):  # the guide step's tool call
             await anyio.sleep(0.5)
+        else:
+            image_questions.append(True)
+            if len(image_questions) == 1:  # the sorter's question
+                await anyio.sleep(0.05)
         return await original(self, messages)
 
     monkeypatch.setattr(_Bound, "ainvoke", ainvoke)
@@ -132,7 +140,9 @@ async def test_duration_covers_the_image_questions_not_the_guide_step(
         llm=MockLLM([*assessed(), tool_reply(produce="apple", stage="ripe")]),
     )
     assert scan.guide is not None
-    assert scan.inference.duration_ms < 500
+    assert len(image_questions) == 2
+    # Counts the slow image question (lower bound) but not the guide step.
+    assert 40 <= scan.inference.duration_ms < 500
 
 
 @pytest.mark.anyio
@@ -156,18 +166,20 @@ async def test_scan_deadline_stops_a_slow_model_in_both_flows(
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize(("flow", "used_graph"), [("graph", True), ("pipeline", False)])
+@pytest.mark.parametrize(("flow", "graph_runs"), [("graph", 1), ("pipeline", 0)])
 async def test_model_scan_flow_setting_picks_the_flow(
-    db_conn, monkeypatch, flow, used_graph
+    db_conn, monkeypatch, flow, graph_runs
 ):
     calls = []
-    original = scan_graph.execute_graph_inference
+    original = SCAN_GRAPH.ainvoke
 
     async def spy(*args, **kwargs):
         calls.append(True)
         return await original(*args, **kwargs)
 
-    monkeypatch.setattr(scan_graph, "execute_graph_inference", spy)
+    # Spy on the compiled graph itself, so a graph setting that quietly ran
+    # the pipeline would fail here.
+    monkeypatch.setattr(SCAN_GRAPH, "ainvoke", spy)
     scan = await run_inference(
         db_conn,
         make_test_image_bytes(),
@@ -177,8 +189,23 @@ async def test_model_scan_flow_setting_picks_the_flow(
     )
     assert scan.produce == "tomato"
     assert scan.ripeness == "ripe"
-    assert bool(calls) == used_graph
+    assert len(calls) == graph_runs
 
 
 def test_scan_flow_defaults_to_pipeline():
     assert Settings(_env_file=None).model_scan_flow == "pipeline"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(("flow", "preloaded"), [("graph", True), ("pipeline", False)])
+async def test_graph_flow_loads_the_graph_at_startup(monkeypatch, flow, preloaded):
+    import sys
+
+    from app import main, services
+
+    # Forget the loaded module for this test only (both are restored after).
+    monkeypatch.setattr(services, "scan_graph", scan_graph)
+    monkeypatch.delitem(sys.modules, "app.services.scan_graph")
+    monkeypatch.setattr(main, "get_settings", lambda: settings_for(flow))
+    async with main.lifespan(main.app):
+        assert ("app.services.scan_graph" in sys.modules) == preloaded
