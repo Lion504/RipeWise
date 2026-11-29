@@ -590,28 +590,49 @@ async def execute_addon_inference(
     image_url = model_image_url(image_bytes, image_mime_type)
 
     fruit = await sort_fruit(llm, image_url)
+    stage = await grade_stage(llm, fruit, image_url) if fruit in FRUITS else None
+    scan = build_addon_result(fruit, stage, expected_produce, start_time)
+    return await attach_scan_guide(conn, llm, settings, scan)
+
+
+# Steps of the add-on scan, shared by execute_addon_inference and the scan graph
+# (app.services.scan_graph), so both flows send exactly the same model calls and
+# build the same results.
+
+# The fruits pass 1 can name that have their own add-on and stage.
+FRUITS: tuple[str, ...] = tuple(PRODUCE_GUIDE_KEYS)
+
+
+def build_addon_result(
+    fruit: str, stage: str | None, expected_produce: str | None, start_time: float
+) -> ScanCreate:
+    """The scan for pass 1's fruit and pass 2's stage (None when pass 2 did not run).
+
+    Built before the guide step, so duration_ms covers the two image questions.
+    """
     if fruit == "none":
         return _addon_scan("unsupported", None, None, UNSUPPORTED_TEXTS, [], start_time)
     if fruit == "unclear":
         return _addon_scan("unclear", None, None, UNCLEAR_PHOTO_TEXTS, [], start_time)
-
     extra = pick_mismatch_note(expected_produce, fruit)
-    stage = await grade_stage(llm, fruit, image_url)
     if stage == "unclear":
         return _addon_scan(
             "unclear", fruit, None, UNCLEAR_STAGE_TEXTS, extra, start_time
         )
-
     ripeness = STAGE_TO_RIPENESS[fruit][stage]
-    scan = _addon_scan(
+    return _addon_scan(
         "assessed", fruit, ripeness, result_texts(fruit, ripeness), extra, start_time
     )
-    guide = await find_scan_guide(conn, llm, settings, fruit, ripeness)
+
+
+async def attach_scan_guide(
+    conn: sqlite3.Connection, llm: Any, settings: Settings, scan: ScanCreate
+) -> ScanCreate:
+    """Add the stored guide to an assessed scan; other scans are returned as is."""
+    if scan.status != "assessed":
+        return scan
+    guide = await find_scan_guide(conn, llm, settings, scan.produce, scan.ripeness)
     return scan.model_copy(update={"guide": guide}) if guide else scan
-
-
-# Steps of the add-on scan, shared by execute_addon_inference and the scan graph
-# (app.services.scan_graph), so both flows send exactly the same model calls.
 
 
 def model_image_url(image_bytes: bytes, image_mime_type: str) -> str:

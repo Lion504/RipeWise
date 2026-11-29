@@ -82,6 +82,7 @@ Model scans use two passes (see [BACKEND](BACKEND.md#the-4-step-scan-process)). 
 - `expected_produce` is not sent to the model. If it differs from the fruit in the photo, a limitation says what the photo looks like.
 - Observations, `selection_note` and limitations are fixed texts per fruit and stage.
 - For an assessed scan the backend makes a third model call that fetches the guide with the `get_produce_guide` tool. If that call is missing or invalid, or fails, the backend looks the guide up itself. The response is the same either way. `MODEL_SCAN_GUIDE_TOOL=false` skips the call.
+- `MODEL_SCAN_FLOW=graph` runs the same model calls as LangGraph agents instead of one function (see [BACKEND.md](BACKEND.md#multi-agent-scan-flow-model_scan_flowgraph)). The response is the same either way; the default is `pipeline`.
 
 All three assessment statuses return HTTP `200`. Invalid model output is a technical failure rather than an invented `unclear` assessment.
 

@@ -1,6 +1,5 @@
 """Tests for the two-pass add-on scan and the three-fruit mock scan."""
 
-import io
 import json
 import sqlite3
 from typing import Any
@@ -11,10 +10,17 @@ import pytest
 from langchain_core.messages import AIMessage
 from langchain_openai import ChatOpenAI
 from openai import APIConnectionError, APITimeoutError
-from PIL import Image
+from tests.scan_helpers import (
+    MockLLM,
+    _Bound,
+    assessed,
+    make_test_image_bytes,
+    reply,
+    tool_reply,
+)
 
 from app.config import Settings
-from app.db import init_db, save_scan, seed_guides
+from app.db import save_scan
 from app.errors import (
     InvalidModelResponseError,
     ModelTimeoutError,
@@ -41,13 +47,13 @@ from app.services.inference import (
 )
 from app.services.scan_graph import execute_graph_inference
 
-# Every test here runs against both flows: they must make the same model calls
-# and return the same scans.
+# Every test that runs a model scan runs against both flows (the scan_flow
+# fixture): they must make the same model calls and return the same scans.
 SCAN_FLOWS = {"pipeline": execute_addon_inference, "graph": execute_graph_inference}
 scan_photo = execute_addon_inference
 
 
-@pytest.fixture(autouse=True, params=list(SCAN_FLOWS))
+@pytest.fixture(params=list(SCAN_FLOWS))
 def scan_flow(request, monkeypatch):
     monkeypatch.setitem(globals(), "scan_photo", SCAN_FLOWS[request.param])
     return request.param
@@ -59,55 +65,6 @@ TESTED_PROMPT_SHA256 = (
 )
 
 DISCLAIMER = "Visible condition (bruises, decay) is not checked by this model."
-
-
-def make_test_image_bytes() -> bytes:
-    buffer = io.BytesIO()
-    Image.new("RGB", (64, 64), "yellow").save(buffer, format="JPEG")
-    return buffer.getvalue()
-
-
-@pytest.fixture
-def db_conn():
-    conn = init_db(":memory:")
-    seed_guides(conn)
-    yield conn
-    conn.close()
-
-
-class MockLLM:
-    """Mock LangChain chat model: records bind() arguments and scripted answers."""
-
-    def __init__(self, responses: list[Any]):
-        self.responses = list(responses)
-        self.invocations: list[Any] = []
-        self.bound: list[dict[str, Any]] = []
-        self._current: dict[str, Any] = {}
-
-    def bind(self, **kwargs):
-        self.bound.append(kwargs)
-        bound = _Bound(self, kwargs)
-        return bound
-
-
-class _Bound:
-    def __init__(self, parent: MockLLM, kwargs: dict[str, Any]):
-        self.parent = parent
-        self.kwargs = kwargs
-
-    async def ainvoke(self, messages: list[Any]) -> AIMessage:
-        parent = self.parent
-        parent.invocations.append((self.kwargs, messages))
-        if not parent.responses:
-            raise RuntimeError("MockLLM ran out of configured responses")
-        res = parent.responses.pop(0)
-        if isinstance(res, Exception):
-            raise res
-        return res
-
-
-def reply(**fields) -> AIMessage:
-    return AIMessage(content=json.dumps(fields))
 
 
 async def scan_with(db_conn, responses, expected=None, settings=None):
@@ -173,6 +130,7 @@ def test_stage_mapping_table():
         assert set(mapping.values()) <= RIPENESS_LABELS
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 @pytest.mark.parametrize(("fruit", "stage", "ripeness"), STAGE_CASES)
 async def test_every_stage_maps_to_an_app_ripeness(db_conn, fruit, stage, ripeness):
@@ -196,6 +154,7 @@ async def test_every_stage_maps_to_an_app_ripeness(db_conn, fruit, stage, ripene
     assert bool(overripe_note) == (fruit != "banana")
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 async def test_pass1_none_is_unsupported_without_pass2(db_conn):
     scan, llm = await scan_with(db_conn, [reply(produce="none")], expected="banana")
@@ -208,6 +167,7 @@ async def test_pass1_none_is_unsupported_without_pass2(db_conn):
     save_scan(db_conn, scan)
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 async def test_pass1_unclear_is_unclear_without_produce(db_conn):
     scan, llm = await scan_with(db_conn, [reply(produce="unclear")])
@@ -219,6 +179,7 @@ async def test_pass1_unclear_is_unclear_without_produce(db_conn):
     save_scan(db_conn, scan)
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 @pytest.mark.parametrize("fruit", ["banana", "apple", "tomato"])
 async def test_pass2_unclear_keeps_the_produce(db_conn, fruit):
@@ -231,6 +192,7 @@ async def test_pass2_unclear_keeps_the_produce(db_conn, fruit):
     save_scan(db_conn, scan)
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 @pytest.mark.parametrize(
     ("fruit", "lora_id", "stage"),
@@ -261,6 +223,7 @@ async def test_each_pass_binds_its_schema_prompt_and_add_on(
         )
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 async def test_lora_field_reaches_the_http_request_body(db_conn):
     """With the real ChatOpenAI client the add-on id is in each request body."""
@@ -319,6 +282,7 @@ async def test_lora_field_reaches_the_http_request_body(db_conn):
         assert "apple" not in json.dumps(body["messages"][1]).split("image_url")[0]
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 @pytest.mark.parametrize("expected", ["banana", None])
 async def test_user_pick_is_never_sent_to_the_model(db_conn, expected):
@@ -331,6 +295,7 @@ async def test_user_pick_is_never_sent_to_the_model(db_conn, expected):
         assert "you selected" not in texts
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 async def test_mismatching_pick_adds_a_note_and_keeps_the_models_fruit(db_conn):
     scan, _ = await scan_with(
@@ -343,6 +308,7 @@ async def test_mismatching_pick_adds_a_note_and_keeps_the_models_fruit(db_conn):
     )
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 async def test_matching_pick_adds_no_note(db_conn):
     scan, _ = await scan_with(
@@ -351,6 +317,7 @@ async def test_matching_pick_adds_no_note(db_conn):
     assert not [t for t in scan.limitations if "you selected" in t]
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 async def test_mismatch_note_also_on_unclear_stage(db_conn):
     scan, _ = await scan_with(
@@ -360,6 +327,7 @@ async def test_mismatch_note_also_on_unclear_stage(db_conn):
     assert any("not the tomato you selected" in t for t in scan.limitations)
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 @pytest.mark.parametrize(
     "bad",
@@ -380,6 +348,7 @@ async def test_invalid_pass1_is_retried_once(db_conn, bad):
     assert llm.invocations[0][1] == llm.invocations[1][1]
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 async def test_invalid_pass2_is_retried_once(db_conn):
     scan, llm = await scan_with(
@@ -392,6 +361,7 @@ async def test_invalid_pass2_is_retried_once(db_conn):
     assert len(llm.invocations) == 3
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 @pytest.mark.parametrize("which", [1, 2])
 async def test_invalid_twice_raises_invalid_model_response(db_conn, which):
@@ -401,6 +371,7 @@ async def test_invalid_twice_raises_invalid_model_response(db_conn, which):
         await scan_with(db_conn, responses)
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 async def test_connection_failure_is_unavailable(db_conn):
     llm = MockLLM([APIConnectionError(request=httpx.Request("POST", "http://x"))])
@@ -415,6 +386,7 @@ async def test_connection_failure_is_unavailable(db_conn):
     assert len(llm.invocations) == 1
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 async def test_timeout_is_model_timeout(db_conn):
     llm = MockLLM([APITimeoutError(request=httpx.Request("POST", "http://x"))])
@@ -428,6 +400,7 @@ async def test_timeout_is_model_timeout(db_conn):
         )
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 async def test_guide_lookup_error_is_not_an_invalid_answer(db_conn, monkeypatch):
     def broken(*args, **kwargs):
@@ -445,15 +418,6 @@ def test_timeout_default_is_85_seconds():
 # --- Guide step: the plain model calls get_produce_guide -------------------
 
 TOOL_ON = Settings(_env_file=None, model_mode="model", model_scan_guide_tool=True)
-
-
-def tool_reply(**args) -> AIMessage:
-    call = {"name": "get_produce_guide", "args": args, "id": "call_1"}
-    return AIMessage(content="", tool_calls=[call])
-
-
-def assessed(fruit="apple", stage="mature"):
-    return [reply(produce=fruit), reply(stage=stage)]
 
 
 def fake_guide_tools(monkeypatch, guide):
@@ -474,6 +438,7 @@ def fake_guide_tools(monkeypatch, guide):
     return calls
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 async def test_guide_comes_from_the_executed_tool(db_conn, monkeypatch, caplog):
     calls = fake_guide_tools(monkeypatch, {"id": "from-tool", "version": "v-tool"})
@@ -490,6 +455,7 @@ async def test_guide_comes_from_the_executed_tool(db_conn, monkeypatch, caplog):
     assert "tool call" in caplog.text
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 async def test_guide_call_uses_the_real_tool_and_stored_guide(db_conn):
     scan, _ = await scan_with(
@@ -500,6 +466,7 @@ async def test_guide_call_uses_the_real_tool_and_stored_guide(db_conn):
     assert scan.guide.id == PRODUCE_GUIDE_KEYS["apple"]
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 async def test_guide_request_body_has_tools_and_plain_model(db_conn):
     bodies: list[dict[str, Any]] = []
@@ -563,6 +530,7 @@ async def test_guide_request_body_has_tools_and_plain_model(db_conn):
     )
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 @pytest.mark.parametrize(
     "bad_reply",
@@ -603,6 +571,7 @@ async def test_bad_tool_reply_falls_back_to_the_lookup(db_conn, bad_reply, caplo
     assert "fallback" in caplog.text
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 @pytest.mark.parametrize(
     "failure",
@@ -618,6 +587,7 @@ async def test_tool_step_error_still_succeeds_with_fallback(db_conn, failure):
     assert scan.guide.id == PRODUCE_GUIDE_KEYS["apple"]
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 async def test_slow_tool_step_falls_back_within_its_own_deadline(db_conn, monkeypatch):
     monkeypatch.setattr("app.services.inference.GUIDE_TOOL_TIMEOUT_SECONDS", 0.05)
@@ -638,6 +608,7 @@ async def test_slow_tool_step_falls_back_within_its_own_deadline(db_conn, monkey
     assert scan.guide.id == PRODUCE_GUIDE_KEYS["apple"]
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 async def test_tool_execution_error_falls_back(db_conn, monkeypatch):
     def broken(conn):
@@ -652,6 +623,7 @@ async def test_tool_execution_error_falls_back(db_conn, monkeypatch):
     assert scan.guide.id == PRODUCE_GUIDE_KEYS["apple"]
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 async def test_setting_off_makes_no_third_call(db_conn):
     scan, llm = await scan_with(
@@ -665,6 +637,7 @@ async def test_setting_off_makes_no_third_call(db_conn):
     assert scan.guide.id == PRODUCE_GUIDE_KEYS["apple"]
 
 
+@pytest.mark.usefixtures("scan_flow")
 @pytest.mark.anyio
 @pytest.mark.parametrize(
     "responses",
