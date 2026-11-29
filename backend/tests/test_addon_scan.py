@@ -1,6 +1,5 @@
 """Tests for the two-pass add-on scan and the three-fruit mock scan."""
 
-import io
 import json
 import sqlite3
 from typing import Any
@@ -11,10 +10,17 @@ import pytest
 from langchain_core.messages import AIMessage
 from langchain_openai import ChatOpenAI
 from openai import APIConnectionError, APITimeoutError
-from PIL import Image
+from tests.scan_helpers import (
+    MockLLM,
+    _Bound,
+    assessed,
+    make_test_image_bytes,
+    reply,
+    tool_reply,
+)
 
 from app.config import Settings
-from app.db import init_db, save_scan, seed_guides
+from app.db import save_scan
 from app.errors import (
     InvalidModelResponseError,
     ModelTimeoutError,
@@ -39,6 +45,20 @@ from app.services.inference import (
     generate_mock_scan,
     run_inference,
 )
+from app.services.scan_graph import execute_graph_inference
+
+# Every test in this file runs against both flows (the scan_flow fixture is
+# autouse, so a new test cannot skip it): model scans must make the same model
+# calls and return the same scans in both.
+SCAN_FLOWS = {"pipeline": execute_addon_inference, "graph": execute_graph_inference}
+scan_photo = execute_addon_inference
+
+
+@pytest.fixture(params=list(SCAN_FLOWS), autouse=True)
+def scan_flow(request, monkeypatch):
+    monkeypatch.setitem(globals(), "scan_photo", SCAN_FLOWS[request.param])
+    return request.param
+
 
 # Recorded from the tested "simple" setup (app.eval_experiments) before the move.
 TESTED_PROMPT_SHA256 = (
@@ -48,58 +68,9 @@ TESTED_PROMPT_SHA256 = (
 DISCLAIMER = "Visible condition (bruises, decay) is not checked by this model."
 
 
-def make_test_image_bytes() -> bytes:
-    buffer = io.BytesIO()
-    Image.new("RGB", (64, 64), "yellow").save(buffer, format="JPEG")
-    return buffer.getvalue()
-
-
-@pytest.fixture
-def db_conn():
-    conn = init_db(":memory:")
-    seed_guides(conn)
-    yield conn
-    conn.close()
-
-
-class MockLLM:
-    """Mock LangChain chat model: records bind() arguments and scripted answers."""
-
-    def __init__(self, responses: list[Any]):
-        self.responses = list(responses)
-        self.invocations: list[Any] = []
-        self.bound: list[dict[str, Any]] = []
-        self._current: dict[str, Any] = {}
-
-    def bind(self, **kwargs):
-        self.bound.append(kwargs)
-        bound = _Bound(self, kwargs)
-        return bound
-
-
-class _Bound:
-    def __init__(self, parent: MockLLM, kwargs: dict[str, Any]):
-        self.parent = parent
-        self.kwargs = kwargs
-
-    async def ainvoke(self, messages: list[Any]) -> AIMessage:
-        parent = self.parent
-        parent.invocations.append((self.kwargs, messages))
-        if not parent.responses:
-            raise RuntimeError("MockLLM ran out of configured responses")
-        res = parent.responses.pop(0)
-        if isinstance(res, Exception):
-            raise res
-        return res
-
-
-def reply(**fields) -> AIMessage:
-    return AIMessage(content=json.dumps(fields))
-
-
 async def scan_with(db_conn, responses, expected=None, settings=None):
     llm = MockLLM(responses)
-    scan = await execute_addon_inference(
+    scan = await scan_photo(
         db_conn,
         make_test_image_bytes(),
         expected,
@@ -283,7 +254,7 @@ async def test_lora_field_reaches_the_http_request_body(db_conn):
         max_retries=0,
         http_async_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
     )
-    scan = await execute_addon_inference(
+    scan = await scan_photo(
         db_conn,
         make_test_image_bytes(),
         "apple",
@@ -392,7 +363,7 @@ async def test_invalid_twice_raises_invalid_model_response(db_conn, which):
 async def test_connection_failure_is_unavailable(db_conn):
     llm = MockLLM([APIConnectionError(request=httpx.Request("POST", "http://x"))])
     with pytest.raises(ModelUnavailableError):
-        await execute_addon_inference(
+        await scan_photo(
             db_conn,
             make_test_image_bytes(),
             None,
@@ -406,7 +377,7 @@ async def test_connection_failure_is_unavailable(db_conn):
 async def test_timeout_is_model_timeout(db_conn):
     llm = MockLLM([APITimeoutError(request=httpx.Request("POST", "http://x"))])
     with pytest.raises(ModelTimeoutError):
-        await execute_addon_inference(
+        await scan_photo(
             db_conn,
             make_test_image_bytes(),
             None,
@@ -432,15 +403,6 @@ def test_timeout_default_is_85_seconds():
 # --- Guide step: the plain model calls get_produce_guide -------------------
 
 TOOL_ON = Settings(_env_file=None, model_mode="model", model_scan_guide_tool=True)
-
-
-def tool_reply(**args) -> AIMessage:
-    call = {"name": "get_produce_guide", "args": args, "id": "call_1"}
-    return AIMessage(content="", tool_calls=[call])
-
-
-def assessed(fruit="apple", stage="mature"):
-    return [reply(produce=fruit), reply(stage=stage)]
 
 
 def fake_guide_tools(monkeypatch, guide):
@@ -533,9 +495,7 @@ async def test_guide_request_body_has_tools_and_plain_model(db_conn):
         max_retries=0,
         http_async_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
     )
-    scan = await execute_addon_inference(
-        db_conn, make_test_image_bytes(), "apple", TOOL_ON, llm=llm
-    )
+    scan = await scan_photo(db_conn, make_test_image_bytes(), "apple", TOOL_ON, llm=llm)
 
     assert scan.guide.id == PRODUCE_GUIDE_KEYS["apple"]
     assert len(bodies) == 3

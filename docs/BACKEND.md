@@ -30,6 +30,40 @@ flowchart LR
 5. **Nutrition Facts** (`GET /api/v1/facts/banana`): Queries Fruityvice for nutrition facts and caches results in SQLite so repeated lookups are instant and offline-friendly.
 6. **MCP Tools** (`just mcp-client`): `scripts/mcp_guide_server.py` shares every read-only LangChain tool from `backend/app/tools.py` (see [DATABASE.md](DATABASE.md#model-tools)) as **Model Context Protocol** tools, so other MCP clients can query them directly. Names, arguments and results come from `backend/app/tools.py`, so the app and MCP cannot drift apart. The text assistant (`backend/app/model.py --mcp`) uses `langchain-mcp-adapters` to load these MCP tools into LangChain; its trace records `"tools_via": "mcp"`. The photo scan uses only `get_produce_guide`, called directly rather than through MCP, after its two image questions.
 
+### Multi-agent scan flow (`MODEL_SCAN_FLOW=graph`)
+
+The same model scan can run as a LangGraph graph of agents (`backend/app/services/scan_graph.py`). Each agent has one job and its own model setup:
+
+| Agent | Model setup | Job |
+| --- | --- | --- |
+| `sorter` | Qwen + add-on 0 | Names the fruit: `banana`, `apple`, `tomato`, `none` or `unclear` |
+| `banana_expert`, `apple_expert`, `tomato_expert` | Qwen + that fruit's add-on (1, 2, 3) | Grades that fruit's own stage, or `unclear` |
+| `build_result` | No model | Builds the scan result from the fruit and stage |
+| `guide_agent` | Plain Qwen (add-ons off) + `get_produce_guide` tool | Adds the stored guide to an assessed scan, with the database lookup as fallback |
+
+A router (plain Python, not a model) sends the photo from the sorter to the right expert. `none` and `unclear` skip the experts. Only an `assessed` result goes on to `guide_agent`.
+
+```mermaid
+graph TD
+  start([start]) --> sorter
+  sorter -.banana.-> banana_expert
+  sorter -.apple.-> apple_expert
+  sorter -.tomato.-> tomato_expert
+  sorter -.none / unclear.-> build_result
+  banana_expert --> build_result
+  apple_expert --> build_result
+  tomato_expert --> build_result
+  build_result -.assessed.-> guide_agent
+  build_result -.unclear / unsupported.-> done([end])
+  guide_agent --> done
+```
+
+Both flows share the same step helpers in `inference.py` (`sort_fruit`, `grade_stage`, `build_addon_result`, `attach_scan_guide`), so they send exactly the same model calls and give the same scans. `inference.duration_ms` covers the two image questions in both, not the guide step. Every model-scan test in `tests/test_addon_scan.py` runs against both flows (the flow fixture applies to every test there automatically), and `tests/test_scan_graph.py` covers the graph's shape, routing, timing and deadline. The trained prompts and schemas are unchanged. `pipeline` stays the default. To print the graph from the code:
+
+```bash
+cd backend && uv run python -c "from app.services.scan_graph import SCAN_GRAPH; print(SCAN_GRAPH.get_graph().draw_mermaid())"
+```
+
 ---
 
 ## 2. Implemented Endpoints
@@ -122,6 +156,8 @@ MODEL_THINKING_BUDGET=512
 MODEL_THINKING=true
 # Let the plain model fetch the guide with a tool call (falls back to a database lookup). Set false to skip.
 MODEL_SCAN_GUIDE_TOOL=true
+# Model scans: 'pipeline' (one function) or 'graph' (the same calls as LangGraph agents).
+MODEL_SCAN_FLOW=pipeline
 
 # SQLite database file path
 DATABASE_PATH=backend/data/ripewise.db
