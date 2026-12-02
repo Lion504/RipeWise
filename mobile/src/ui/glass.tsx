@@ -58,10 +58,9 @@ const grain = require("../../assets/grain.png");
 
 export type GlassTone = "primary" | "secondary" | "danger";
 /**
- * Panels can also be milky glass, the fill of content cards, or the green
- * glass of the RipeWise logo.
+ * Panels can also be milky glass, the fill of content cards.
  */
-export type GlassPanelTone = GlassTone | "milky" | "brand";
+export type GlassPanelTone = GlassTone | "milky";
 
 /**
  * For a painted piece that an animation moves inside a painted panel (the tab
@@ -332,10 +331,9 @@ function GlassFill({
   const id = useSvgId("glassfill");
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const g = palette.glass;
-  // Clear, mint and brand glass get the full set of layers; milky cards and
-  // the red danger button are simpler.
-  const frosted =
-    tone === "primary" || tone === "secondary" || tone === "brand";
+  // Clear and mint glass get the full set of layers; milky cards and the red
+  // danger button are simpler.
+  const frosted = tone === "primary" || tone === "secondary";
   const base = painted
     ? palette.canvas
     : solid
@@ -419,8 +417,7 @@ function FillLayers({
   radius: number;
   highlight: boolean;
 }) {
-  const frosted =
-    tone === "primary" || tone === "secondary" || tone === "brand";
+  const frosted = tone === "primary" || tone === "secondary";
   const edge = edgeFor(w, h);
   // A line at 135 degrees through the middle, as long as a CSS gradient's.
   const reach = (w + h) / 4;
@@ -434,13 +431,11 @@ function FillLayers({
   const upright =
     tone === "primary"
       ? g.mint
-      : tone === "brand"
-        ? g.brand
-        : tone === "danger"
-          ? g.danger
-          : tone === "milky"
-            ? g.milky
-            : null;
+      : tone === "danger"
+        ? g.danger
+        : tone === "milky"
+          ? g.milky
+          : null;
   /** A rounded outline drawn `inset` inside the edge of the piece. */
   const ring = (inset: number) => ({
     x: inset,
@@ -575,8 +570,7 @@ function FillLayers({
         <Rect
           {...ring(RIM + edge / 2)}
           stroke={g.edge.color}
-          // The white band is strong on the logo's dark green; half is enough.
-          strokeOpacity={g.edge.opacity * (tone === "brand" ? 0.5 : 1)}
+          strokeOpacity={g.edge.opacity}
           strokeWidth={edge}
         />
       )}

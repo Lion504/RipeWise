@@ -1,63 +1,34 @@
 import React from "react";
-import { View } from "react-native";
-import Svg, { Circle, Path } from "react-native-svg";
-import { GlassPanel } from "./glass";
-import { LOGO_MARK } from "./logoMark";
+import { Image, View } from "react-native";
 import { useTheme } from "./theme";
 
 /**
- * RipeWise logo: the mark (pale ring, white partial ring and a leaf) on a
- * green glass tile. The tile is painted glass like the buttons, so the page
- * background shows through it, blurred; the app icon is the same tile on the
- * dark ribbons (scripts/render-icons.js).
+ * RipeWise logo: the ripeness ring with its leaf (the app icon's mark) on a
+ * flat white rounded tile. The tile stays white in the dark theme, and in the
+ * light one a hairline border keeps it visible on the pale page.
  */
 export function RipeWiseLogo({ size = 34 }: { size?: number }) {
-  const { colors: c } = useTheme();
-  const { ring, arc, leaf, bounds } = LOGO_MARK;
-  const mark = Math.round(size * 0.65);
-  const on = c.glass.onBrand;
+  const { dark } = useTheme();
+  const mark = Math.round(size * 0.72);
   return (
-    <GlassPanel
-      tone="brand"
-      painted
-      // No top highlight or bottom-right shade line: on this small dark tile
-      // they sit a little inside the edge and leave the weaker rim outside
-      // them looking like a second outline along the top and right.
-      highlight={false}
-      radius={Math.round(size * 0.28)}
-      style={{ width: size, height: size }}
+    <View
       accessible={false}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: Math.round(size * 0.28),
+        backgroundColor: "#FFFFFF",
+        borderWidth: dark ? 0 : 1,
+        borderColor: "rgba(31,58,43,0.10)",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
     >
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-        <Svg
-          width={mark}
-          height={mark}
-          viewBox={`${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`}
-          accessible={false}
-        >
-          <Circle
-            cx={ring.cx}
-            cy={ring.cy}
-            r={ring.r}
-            stroke={on.pale.color}
-            strokeWidth={ring.width}
-            fill="none"
-            opacity={on.pale.opacity}
-          />
-          <Circle
-            cx={ring.cx}
-            cy={ring.cy}
-            r={ring.r}
-            stroke={on.main}
-            strokeWidth={ring.width}
-            fill="none"
-            strokeLinecap="round"
-            strokeDasharray={[...arc.dash]}
-            transform={`rotate(${arc.rotate} ${ring.cx} ${ring.cy})`}
-          />
-          <Path d={leaf} fill={on.main} />
-        </Svg>
-      </View>
-    </GlassPanel>
+      <Image
+        source={require("../../assets/logo-mark.png")}
+        style={{ width: mark, height: mark }}
+        accessible={false}
+      />
+    </View>
   );
 }
