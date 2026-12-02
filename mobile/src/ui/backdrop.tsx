@@ -4,7 +4,7 @@ import React, {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { StyleSheet, View, type Animated } from "react-native";
+import { Platform, StyleSheet, View, type Animated } from "react-native";
 import Svg, {
   Defs,
   Ellipse,
@@ -108,7 +108,10 @@ export function Backdrop({ variant = "calm" }: { variant?: RibbonVariant }) {
     () => ribbonStrokes(variant, c.ribbons),
     [variant, c.ribbons],
   );
-  const blurred = variant === "calm";
+  // Not on Android: there the blur is counted in raw pixels (under 1 dp, hardly
+  // visible), and a whole-screen filter is drawn again every time a screen
+  // comes back, which made each tab switch stall for about a quarter second.
+  const blurred = variant === "calm" && Platform.OS !== "android";
   const root = useRef<React.ComponentRef<typeof View>>(null);
   // Every backdrop fills the same area, so one shared rectangle is enough.
   const report = () =>

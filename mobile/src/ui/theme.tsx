@@ -56,7 +56,11 @@ export type GlassTints = {
   knob: { top: Tint; bottom: Tint };
   /** Selected segment of the segmented control. */
   thumb: Tint;
-  /** Bottom sheet surface, and the 1 dp line along its top edge. */
+  /**
+   * Bottom sheet surface, and the 1 dp line along its top edge. Nearly solid:
+   * the design has 0.80 and 0.76 over a blur, and with no blur behind it the
+   * screen underneath showed through the sheet's text on the phone.
+   */
   sheet: { fill: Tint; border: Tint };
   /** Rim colour; the opacity is the strength of the whole rim gradient. */
   rim: Tint;
@@ -221,9 +225,9 @@ export const palettes: { light: Palette; dark: Palette } = {
         top: { color: "#FFFFFF", opacity: 1 },
         bottom: { color: "#EEF2EE", opacity: 1 },
       },
-      thumb: { color: "#FFFFFF", opacity: 0.96 },
+      thumb: { color: "#FFFFFF", opacity: 1 },
       sheet: {
-        fill: { color: "#FAFDF9", opacity: 0.8 },
+        fill: { color: "#FAFDF9", opacity: 0.97 },
         border: { color: "#FFFFFF", opacity: 0.9 },
       },
       rim: { color: "#FFFFFF", opacity: 1 },
@@ -349,7 +353,7 @@ export const palettes: { light: Palette; dark: Palette } = {
       },
       thumb: { color: "#FFFFFF", opacity: 0.18 },
       sheet: {
-        fill: { color: "#121614", opacity: 0.76 },
+        fill: { color: "#121614", opacity: 0.99 },
         border: { color: "#FFFFFF", opacity: 0.22 },
       },
       rim: { color: "#FFFFFF", opacity: 0.28 },

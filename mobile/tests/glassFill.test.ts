@@ -65,12 +65,12 @@ describe("glass fill strings", () => {
     );
   });
 
-  test("the sheet surface matches the design", () => {
-    expect(rgba({ color: "#FAFDF9", opacity: 0.8 })).toBe(
-      "rgba(250, 253, 249, 0.8)",
+  test("the sheet surface is nearly solid", () => {
+    expect(rgba({ color: "#FAFDF9", opacity: 0.97 })).toBe(
+      "rgba(250, 253, 249, 0.97)",
     );
-    expect(rgba({ color: "#121614", opacity: 0.76 })).toBe(
-      "rgba(18, 22, 20, 0.76)",
+    expect(rgba({ color: "#121614", opacity: 0.99 })).toBe(
+      "rgba(18, 22, 20, 0.99)",
     );
   });
 });

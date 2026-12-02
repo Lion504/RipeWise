@@ -16,7 +16,7 @@ import { rgba } from "./glassFill";
 import { useType } from "./lists";
 
 /**
- * See-through bottom sheet over a dimmed backdrop. Slides up from the bottom
+ * Nearly solid bottom sheet over a dimmed backdrop. Slides up from the bottom
  * unless reduced motion is on. Closes on backdrop tap and on Android back.
  * Accessibility focus moves to the title when it opens. Content scrolls if it
  * is taller than the space left under the status bar.

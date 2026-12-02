@@ -250,7 +250,7 @@ export function RadioRow({
           height: 24,
           borderRadius: 12,
           borderWidth: 2,
-          borderColor: checked ? c.glass.primary.top.color : c.radioRing,
+          borderColor: checked ? c.primary : c.radioRing,
           alignItems: "center",
           justifyContent: "center",
         }}
@@ -261,7 +261,7 @@ export function RadioRow({
               width: 12,
               height: 12,
               borderRadius: 6,
-              backgroundColor: c.glass.primary.top.color,
+              backgroundColor: c.primary,
             }}
           />
         )}
@@ -323,7 +323,7 @@ function SegmentItem({
   disabled: boolean;
   onPress: () => void;
 }) {
-  const { colors: c, dark } = useTheme();
+  const { colors: c } = useTheme();
   const type = useType();
   const reduced = useReducedMotion();
   const fade = useRef(new Animated.Value(selected ? 1 : 0)).current;
@@ -360,14 +360,29 @@ function SegmentItem({
             borderRadius: 16,
             backgroundColor: rgba(c.glass.thumb),
           },
-          // See-through, so no Android elevation (see shadowStyle).
-          shadowStyle({
-            color: c.ink,
-            opacity: dark ? 0.3 : 0.14,
-            radius: 5,
-            y: 2,
-            elevation: 2,
-          }),
+          // Solid white in light, where it needs a shadow to stand out on the
+          // milky track. The shadow is a box shadow, not an Android elevation:
+          // an elevation lifts the thumb over its own label when the theme
+          // changes while the screen is open. See-through in dark, where a
+          // shadow would show through it (see shadowStyle).
+          c.glass.thumb.opacity >= 1
+            ? {
+                boxShadow: [
+                  {
+                    offsetX: 0,
+                    offsetY: 2,
+                    blurRadius: 5,
+                    color: "rgba(31, 58, 43, 0.16)",
+                  },
+                ],
+              }
+            : shadowStyle({
+                color: c.ink,
+                opacity: 0.3,
+                radius: 5,
+                y: 2,
+                elevation: 0,
+              }),
         ]}
       />
       <Text
