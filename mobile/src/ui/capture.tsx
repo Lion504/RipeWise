@@ -769,7 +769,7 @@ export function CaptureScreen({
 
   if (!live) {
     return (
-      <Screen header={header} fill>
+      <Screen header={header} fill backdrop="home">
         <View style={styles.page}>
           <View style={{ gap: 8 }}>
             <Text style={s.title}>How ripe is it?</Text>

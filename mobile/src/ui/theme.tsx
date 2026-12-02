@@ -13,6 +13,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import type { Appearance } from "../types";
+import { RIBBON_COLOURS, type RibbonColours } from "./ribbons";
 
 export type Tint = { color: string; opacity: number };
 export type Shadow = {
@@ -66,6 +67,8 @@ export type Palette = {
   error: string;
   errorSurface: string;
   glows: Glow[];
+  /** Background ribbon colours; the values live in ribbons.ts. */
+  ribbons: RibbonColours;
   glass: GlassTints;
   shadows: { primary: Shadow; glass: Shadow; card: Shadow };
 };
@@ -126,6 +129,7 @@ export const palettes: { light: Palette; dark: Palette } = {
       { cx: 6, cy: 98, rx: 66, ry: 36, color: "#E2F3B4", alpha: 1 },
       { cx: 100, cy: 72, rx: 60, ry: 30, color: "#D4F0E2", alpha: 1 },
     ],
+    ribbons: RIBBON_COLOURS.light,
     glass: {
       primary: {
         top: { color: "#267447", opacity: 0.94 },
@@ -196,6 +200,7 @@ export const palettes: { light: Palette; dark: Palette } = {
       { cx: 88, cy: 0, rx: 72, ry: 36, color: "#2E8B57", alpha: 0.3 },
       { cx: 4, cy: 100, rx: 62, ry: 32, color: "#80AA3C", alpha: 0.16 },
     ],
+    ribbons: RIBBON_COLOURS.dark,
     glass: {
       primary: {
         top: { color: "#1F6B40", opacity: 0.94 },

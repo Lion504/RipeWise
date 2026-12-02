@@ -34,6 +34,7 @@ import { Icon, type IconName } from "./icons";
 import { GlassButton, GlassIconButton } from "./glass";
 import { RipeWiseLogo } from "./logo";
 import { Backdrop } from "./backdrop";
+import type { RibbonVariant } from "./ribbons";
 
 export { useReducedMotion } from "./theme";
 
@@ -92,11 +93,14 @@ export function Screen({
   avoidKeyboard = false,
   fill = false,
   footer,
+  backdrop = "calm",
 }: {
   children: ReactNode;
   header: ReactNode;
   scroll?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
+  /** Background ribbons: "home" is the striped version, used by Home only. */
+  backdrop?: RibbonVariant;
   /** Children fill the area between header and tab bar (scrolls if too tall). */
   fill?: boolean;
   /** Pinned above the tab bar (or the bottom edge), e.g. a selection bar. */
@@ -219,7 +223,7 @@ export function Screen({
   // tab bar never show through during a push, pop or tab change.
   return (
     <View style={[local.safe, { backgroundColor: c.canvas }]}>
-      <Backdrop />
+      <Backdrop variant={backdrop} />
       {avoidKeyboard && Platform.OS === "android" ? (
         <KeyboardAvoidingView behavior="height" style={local.safe}>
           {content}
