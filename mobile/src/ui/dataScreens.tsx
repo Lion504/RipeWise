@@ -49,6 +49,15 @@ import { HistoryChart } from "./historyChart";
 import { scansOnDay, weekSummary } from "../historyDays";
 import { GlassCard, GlassChip, GlassSurface } from "./glass";
 import { rgba } from "./glassFill";
+import {
+  ideaSource,
+  ideaMeta,
+  ideasTitle,
+  firstSentence,
+  capitalFirst,
+} from "../ideas/ideaSource";
+import type { Idea } from "../ideas/types";
+import { FOOD_NOTE, SamplePill } from "./recipeScreen";
 import { NutritionContent, ProduceChips } from "./nutrition";
 
 export const ripenessLabels: Record<Ripeness, string> = {
@@ -153,16 +162,93 @@ function ModeChip({ sample }: { sample: boolean }) {
   );
 }
 
+/** What to make with the scanned fruit at its stage; nothing until there are ideas. */
+function IdeasSection({
+  scan,
+  onOpen,
+}: {
+  scan: Scan;
+  onOpen: (idea: Idea) => void;
+}) {
+  const { colors: c } = useTheme();
+  const type = useType();
+  const [ideas, setIdeas] = useState<Idea[]>([]);
+  const { produce, ripeness } = scan;
+  useEffect(() => {
+    let cancelled = false;
+    setIdeas([]);
+    if (produce && ripeness)
+      void ideaSource
+        .ideasFor(produce, ripeness)
+        .then((found) => {
+          if (!cancelled) setIdeas(found);
+        })
+        .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [produce, ripeness]);
+  if (!produce || !ripeness || ideas.length === 0) return null;
+  return (
+    <Arrive index={3} style={{ gap: 10 }}>
+      <View style={{ gap: 8 }}>
+        <Text accessibilityRole="header" style={type(700, 18, 24)}>
+          {ideasTitle(produce, ripeness)}
+        </Text>
+        <SamplePill />
+      </View>
+      <GroupedCard>
+        {ideas.map((idea) => {
+          const meta = ideaMeta(idea);
+          return (
+            <Pressable
+              key={idea.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${idea.name}. ${meta}`}
+              onPress={() => onOpen(idea)}
+              style={({ pressed }) => [
+                {
+                  minHeight: 56,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 12,
+                  paddingHorizontal: 16,
+                  paddingVertical: 12,
+                },
+                pressed && { backgroundColor: c.press },
+              ]}
+            >
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={type(700, 16, 22)}>{idea.name}</Text>
+                <Text style={type(600, 13, 18, c.accent)}>{meta}</Text>
+                <Text numberOfLines={2} style={type(400, 14, 20, c.muted)}>
+                  {capitalFirst(firstSentence(idea.why))}
+                </Text>
+              </View>
+              <Icon name="chevron" size={20} color={c.muted} />
+            </Pressable>
+          );
+        })}
+      </GroupedCard>
+      <Text style={[type(400, 13, 18, c.muted), { paddingHorizontal: 4 }]}>
+        {FOOD_NOTE}
+      </Text>
+    </Arrive>
+  );
+}
+
 function ResultContent({
   scan,
   photo,
   sample,
   topRight,
+  onOpenIdea,
 }: {
   scan: Scan;
   photo?: Photo;
   sample?: boolean;
   topRight: React.ReactNode;
+  onOpenIdea: (idea: Idea) => void;
 }) {
   const { colors: c } = useTheme();
   const type = useType();
@@ -323,6 +409,7 @@ function ResultContent({
           </GlassCard>
         </Arrive>
       )}
+      <IdeasSection scan={scan} onOpen={onOpenIdea} />
       <Arrive index={4}>
         <GroupedCard>
           {scan.guide && scan.produce ? (
@@ -411,6 +498,7 @@ export function ResultScreen({
         photo={route.params.photo}
         sample={route.params.sample}
         topRight={<ModeChip sample={scan.inference.mode === "mock"} />}
+        onOpenIdea={(idea) => navigation.navigate("Recipe", { idea })}
       />
     </Screen>
   );
@@ -507,6 +595,7 @@ export function SavedResultScreen({
         {resource.data && (
           <ResultContent
             scan={resource.data}
+            onOpenIdea={(idea) => navigation.navigate("Recipe", { idea })}
             topRight={
               <GlassChip icon="history" onPress={compare}>
                 Compare

@@ -39,6 +39,7 @@ import {
 } from "./routes";
 import { useReducedMotion, useTheme } from "./theme";
 import { GlassPanel, type GlassCounter } from "./glass";
+import { RecipeScreen } from "./recipeScreen";
 import { TabSpaceContext } from "./components";
 
 const Root = createNativeStackNavigator<RootRoutes>();
@@ -63,6 +64,7 @@ function ScanStack() {
       <Scan.Screen name="Capture" component={CaptureScreen} />
       <Scan.Screen name="Review" component={ReviewScreen} />
       <Scan.Screen name="Result" component={ResultScreen} />
+      <Scan.Screen name="Recipe" component={RecipeScreen} />
     </Scan.Navigator>
   );
 }
@@ -80,6 +82,7 @@ function HistoryStack() {
       <History.Screen name="HistoryHome" component={HistoryScreen} />
       <History.Screen name="SavedResult" component={SavedResultScreen} />
       <History.Screen name="Compare" component={CompareScreen} />
+      <History.Screen name="Recipe" component={RecipeScreen} />
     </History.Navigator>
   );
 }
