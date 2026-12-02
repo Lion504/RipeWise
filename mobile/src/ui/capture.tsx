@@ -64,7 +64,7 @@ import {
   ANALYSING_PANEL_HEIGHT,
   type AnalysingResult,
 } from "./analysing";
-import { reviewPhotoSize } from "./reviewLayout";
+import { reviewPhotoSize, stepsRoomy } from "./reviewLayout";
 import { stageName } from "./stageScale";
 import { GroupedCard, InfoLine, ListRow } from "./lists";
 import { DownloadProgress, updateMb } from "./modelDownload";
@@ -1004,13 +1004,17 @@ export function ReviewScreen({
   // between idle and analysing: header 64, steps 24 + gap 16, gap 20, the
   // status panel, the Cancel footer (48 + 12 + 12) and the tab bar, plus the
   // screen's content padding (24 top and bottom).
-  const photoSize = reviewPhotoSize({
+  const space = {
     width,
     height,
     topInset: insets.top,
     bottomSpace: tabSpace > 0 ? tabSpace : insets.bottom + 16,
+    // The compact panel: the roomy steps card takes its extra from the band
+    // above Cancel, not from the photo.
     panelHeight: ANALYSING_PANEL_HEIGHT,
-  });
+  };
+  const photoSize = reviewPhotoSize(space);
+  const roomy = stepsRoomy(space);
   const reduced = useReducedMotion();
   const [busy, setBusy] = useState(false);
   const [resultLinesState, setResultLines] = useState<AnalysingResult | null>(
@@ -1151,6 +1155,9 @@ export function ReviewScreen({
   return (
     <Screen
       fill
+      // Roomy steps card: use the empty band above Cancel (24 here, 16 more
+      // with the panel's negative margin) for its extra 40 dp.
+      contentStyle={busy && roomy ? { paddingBottom: 0 } : undefined}
       header={<Header title="Review photo" back={() => navigation.goBack()} />}
       footer={
         busy ? (
@@ -1217,9 +1224,12 @@ export function ReviewScreen({
             </FrameWindow>
           </GlassFrame>
         </View>
-        <View style={styles.reviewLower}>
+        <View
+          style={[styles.reviewLower, busy && roomy && { marginBottom: -16 }]}
+        >
           {busy ? (
             <AnalysingPanel
+              roomy={roomy}
               modeLabel={modeName}
               mode={mode}
               loadingModel={mode === "phone" && phone.loadState === "loading"}

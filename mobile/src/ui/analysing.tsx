@@ -447,6 +447,10 @@ const STEP_ROW = 26;
 const STEP_PAD = 8;
 // Three rows, the padding above and below, and the card's 1 dp borders.
 const STEPS_HEIGHT = STEP_ROW * 3 + STEP_PAD * 2 + 2;
+/** The roomy card: 40 dp taller (row 36, padding 13, 136 dp in all). */
+const ROOMY_ROW = 36;
+const ROOMY_PAD = 13;
+const ROOMY_STEPS_HEIGHT = ROOMY_ROW * 3 + ROOMY_PAD * 2 + 2;
 
 /**
  * Height of the status panel while the note is shown (without the footer
@@ -564,11 +568,14 @@ function LiveSteps({
   states,
   reduced,
   accessibilityLabel,
+  roomy,
 }: {
   states: StepState[];
   reduced: boolean;
   accessibilityLabel: string;
+  roomy: boolean;
 }) {
+  const rowHeight = roomy ? ROOMY_ROW : STEP_ROW;
   const { colors: c, styles: s } = useTheme();
   const pulse = useLoop(1400, !reduced);
   // Steps already done when the card appears show their mark without the pop.
@@ -596,8 +603,8 @@ function LiveSteps({
       accessible
       accessibilityLabel={accessibilityLabel}
       style={{
-        height: STEPS_HEIGHT,
-        paddingVertical: STEP_PAD,
+        height: roomy ? ROOMY_STEPS_HEIGHT : STEPS_HEIGHT,
+        paddingVertical: roomy ? ROOMY_PAD : STEP_PAD,
         paddingHorizontal: 14,
       }}
     >
@@ -605,7 +612,7 @@ function LiveSteps({
         <View
           key={STEP_LABELS[i]}
           style={{
-            height: STEP_ROW,
+            height: rowHeight,
             flexDirection: "row",
             alignItems: "center",
             gap: 10,
@@ -643,6 +650,7 @@ function LiveSteps({
               state === "current"
                 ? { ...s.button, fontSize: 14, lineHeight: 20 }
                 : s.secondary,
+              roomy && { fontSize: 15, lineHeight: 22 },
               { color: state === "later" ? c.muted : c.ink },
             ]}
           >
@@ -738,6 +746,7 @@ export function AnalysingPanel({
   result,
   onCancel,
   hideCancel = false,
+  roomy = false,
   onTyped,
 }: {
   modeLabel: string;
@@ -757,6 +766,8 @@ export function AnalysingPanel({
   onCancel: () => void;
   /** The caller shows Cancel itself (in a pinned footer). */
   hideCancel?: boolean;
+  /** Roomier step card (40 dp taller); the caller has made the room. */
+  roomy?: boolean;
 }) {
   const { colors: c, styles: s } = useTheme();
   const reduced = useReducedMotion();
@@ -832,6 +843,7 @@ export function AnalysingPanel({
         </View>
       )}
       <LiveSteps
+        roomy={roomy}
         states={states}
         reduced={reduced}
         accessibilityLabel={
