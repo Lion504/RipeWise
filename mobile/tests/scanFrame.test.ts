@@ -203,46 +203,46 @@ describe("scanCardLayout", () => {
 });
 
 describe("liveWindow", () => {
-  test("is the board's 318 square, 12 inside a 342 x 438 card", () => {
+  test("is a 330 square, 6 inside a 342 x 438 card", () => {
     expect(liveWindow(342, 438)).toEqual({
-      side: 318,
-      left: 12,
-      top: 12,
+      side: 330,
+      left: 6,
+      top: 6,
       tips: true,
     });
   });
 
   test("stays full width while the tips fit under it", () => {
-    // 12 above, the square, then the 60 strip for the tips.
-    expect(liveWindow(342, 390).side).toBe(318);
-    expect(liveWindow(342, 394)).toEqual({
-      side: 318,
-      left: 12,
-      top: 12,
+    // 6 above, the square, then the 60 strip for the tips.
+    expect(liveWindow(342, 396).side).toBe(330);
+    expect(liveWindow(342, 396)).toEqual({
+      side: 330,
+      left: 6,
+      top: 6,
       tips: true,
     });
   });
 
   test("is a smaller, centred square on a shorter card", () => {
     expect(liveWindow(342, 326)).toEqual({
-      side: 254,
-      left: 44,
-      top: 12,
+      side: 260,
+      left: 41,
+      top: 6,
       tips: true,
     });
   });
 
   test("drops the tips on a very short card to keep the square usable", () => {
     expect(liveWindow(312, 248)).toEqual({
-      side: 224,
-      left: 44,
-      top: 12,
+      side: 236,
+      left: 38,
+      top: 6,
       tips: false,
     });
     expect(liveWindow(312, 180)).toEqual({
-      side: 156,
-      left: 78,
-      top: 12,
+      side: 168,
+      left: 72,
+      top: 6,
       tips: false,
     });
   });

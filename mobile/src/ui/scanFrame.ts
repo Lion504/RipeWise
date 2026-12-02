@@ -8,9 +8,9 @@
 export const FRAME_MAX_WIDTH = 342;
 export const FRAME_MAX_HEIGHT = 438;
 /** The live view, the photo and Home's inner line sit this far inside the card. */
-export const FRAME_INSET = 12;
+export const FRAME_INSET = 6;
 /** Corner radius of whatever sits FRAME_INSET inside the card. */
-export const WINDOW_RADIUS = 25;
+export const WINDOW_RADIUS = 30;
 /**
  * Least height of the title block above the card, the same on Home and Camera.
  * Large system fonts make the block taller; the layout then takes its measured
