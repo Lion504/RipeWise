@@ -1181,7 +1181,7 @@ export function ReviewScreen({
                   accessibilityLabel="Current photo for review"
                 />
               )}
-              {busy && <AnalysingOverlay />}
+              {busy && <AnalysingOverlay radius={WINDOW_RADIUS} />}
             </FrameWindow>
           </GlassFrame>
         </View>

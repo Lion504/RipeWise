@@ -1,4 +1,10 @@
-import React, { useEffect, useRef, useState, type ReactNode } from "react";
+import React, {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   Animated,
   Easing,
@@ -8,23 +14,28 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import Svg, {
-  Circle,
-  Defs,
-  LinearGradient,
-  Pattern,
-  Rect,
-  Stop,
-} from "react-native-svg";
+import Svg, { Path } from "react-native-svg";
 import type { Produce, Ripeness } from "../types";
-import { GlassButton, GlassPanel } from "./glass";
+import {
+  CHIPS,
+  CHIP_POP_CURVE,
+  CHIP_POP_MS,
+  DIM_COLOUR,
+  LIT_RADIUS,
+  POINT_OPACITY,
+  POINT_RADIUS,
+  WASH_RGB,
+  WAVE_PERIOD_MS,
+  WAVE_TILT_DEG,
+  gridPath,
+  washLayers,
+  waveGeometry,
+} from "./analysingWave";
+import { GlassButton } from "./glass";
 import { Icon } from "./icons";
 import { StageScale } from "./stageScale";
 import { MAX_LINE_CHARS, typingPlan, visibleLines } from "./typing";
 import { useReducedMotion, useTheme } from "./theme";
-
-const AnimatedRect = Animated.createAnimatedComponent(Rect);
-const PHOTO_RADIUS = 36;
 
 /** A value that loops 0 → 1 forever. Off when `enabled` is false. */
 export function useLoop(duration: number, enabled: boolean, native = true) {
@@ -148,94 +159,232 @@ export function PopIn({
 }
 
 /**
- * Covers the photo while the request runs: a light travelling round the edge,
- * a dot grid visible only inside a moving band, a frame that closes in on the
- * item (everything outside it is dimmed), and three sample points. Static frame
- * when reduced motion is on.
+ * The grid of points as one static SVG path. It is drawn once; nothing in it
+ * is animated.
  */
-export function AnalysingOverlay() {
-  const { colors: c, dark, styles: s } = useTheme();
+function PointGrid({
+  width,
+  height,
+  radius,
+  opacity,
+}: {
+  width: number;
+  height: number;
+  radius: number;
+  opacity: number;
+}) {
+  const d = useMemo(
+    () => gridPath(width, height, radius),
+    [width, height, radius],
+  );
+  return (
+    <Svg width={width} height={height}>
+      <Path d={d} fill="#FFFFFF" fillOpacity={opacity} />
+    </Svg>
+  );
+}
+
+/**
+ * The band of light. Only two views move, both by translateX on the native
+ * driver: the band slides along a tilted square, and the lit grid inside it
+ * slides back by the same amount, so the points stay where they are and the
+ * band's clip is what travels. The square is tilted and the grid is tilted
+ * back, which makes the band diagonal while the grid stays upright.
+ */
+function WaveSweep({ width, height }: { width: number; height: number }) {
+  const sweep = useLoop(WAVE_PERIOD_MS, true);
+  const wave = useMemo(() => waveGeometry(width, height), [width, height]);
+  const layers = useMemo(() => washLayers(wave.band), [wave.band]);
+  const bandX = useMemo(
+    () =>
+      sweep.interpolate({
+        inputRange: [0, 1],
+        outputRange: [wave.from, wave.to],
+      }),
+    [sweep, wave.from, wave.to],
+  );
+  const gridX = useMemo(
+    () =>
+      sweep.interpolate({
+        inputRange: [0, 1],
+        outputRange: [-wave.from, -wave.to],
+      }),
+    [sweep, wave.from, wave.to],
+  );
+  const { side, band, wash } = wave;
+  return (
+    <View
+      style={{
+        position: "absolute",
+        left: (width - side) / 2,
+        top: (height - side) / 2,
+        width: side,
+        height: side,
+        transform: [{ rotate: `${WAVE_TILT_DEG}deg` }],
+      }}
+    >
+      <Animated.View
+        style={{
+          position: "absolute",
+          left: (side - wash) / 2,
+          top: 0,
+          width: wash,
+          height: side,
+          transform: [{ translateX: bandX }],
+        }}
+      >
+        {layers.map((layer) => (
+          <View
+            key={layer.width}
+            style={{
+              position: "absolute",
+              left: (wash - layer.width) / 2,
+              top: 0,
+              width: layer.width,
+              height: side,
+              backgroundColor: `rgba(${WASH_RGB},${layer.alpha.toFixed(4)})`,
+            }}
+          />
+        ))}
+        <View
+          style={{
+            position: "absolute",
+            left: (wash - band) / 2,
+            top: 0,
+            width: band,
+            height: side,
+            overflow: "hidden",
+          }}
+        >
+          <Animated.View
+            style={{
+              position: "absolute",
+              left: (band - side) / 2,
+              top: 0,
+              width: side,
+              height: side,
+              transform: [{ translateX: gridX }],
+            }}
+          >
+            <View
+              style={{
+                width: side,
+                height: side,
+                transform: [{ rotate: `${-WAVE_TILT_DEG}deg` }],
+              }}
+            >
+              <View
+                style={{
+                  position: "absolute",
+                  left: (side - width) / 2,
+                  top: (side - height) / 2,
+                  width,
+                  height,
+                }}
+              >
+                <PointGrid
+                  width={width}
+                  height={height}
+                  radius={LIT_RADIUS}
+                  opacity={1}
+                />
+              </View>
+            </View>
+          </Animated.View>
+        </View>
+      </Animated.View>
+    </View>
+  );
+}
+
+/**
+ * The three chips at the top of the photo. Each pops in at its own time and
+ * stays; all three are there at once when reduced motion is on.
+ */
+function WaveChips({ reduced }: { reduced: boolean }) {
+  const { styles: s } = useTheme();
+  const pops = useRef(
+    CHIPS.map(() => new Animated.Value(reduced ? 1 : 0)),
+  ).current;
+  useEffect(() => {
+    if (reduced) {
+      pops.forEach((pop) => pop.setValue(1));
+      return;
+    }
+    pops.forEach((pop) => pop.setValue(0));
+    const animation = Animated.parallel(
+      pops.map((pop, i) =>
+        Animated.timing(pop, {
+          toValue: 1,
+          duration: CHIP_POP_MS,
+          delay: CHIPS[i]?.at ?? 0,
+          easing: Easing.bezier(...CHIP_POP_CURVE),
+          useNativeDriver: true,
+        }),
+      ),
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [pops, reduced]);
+  return (
+    <View style={styles.chips}>
+      {CHIPS.map((chip, i) => {
+        const pop = pops[i];
+        if (!pop) return null;
+        return (
+          <Animated.View
+            key={chip.label}
+            style={[
+              styles.chip,
+              {
+                opacity: pop.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0, 1],
+                  extrapolate: "clamp",
+                }),
+                transform: [
+                  {
+                    scale: pop.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [0.6, 1],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          >
+            <View style={[styles.chipDot, { backgroundColor: chip.dot }]} />
+            <Text style={[s.label, styles.chipText]}>{chip.label}</Text>
+          </Animated.View>
+        );
+      })}
+    </View>
+  );
+}
+
+/**
+ * Covers the photo while the request runs: a light dim, a still grid of small
+ * points, a diagonal band of light that sweeps across and lights the points it
+ * passes, and three chips that pop in at the top. With reduced motion there is
+ * no sweep: the dim, the grid and the chips are simply there.
+ */
+export function AnalysingOverlay({
+  radius,
+}: {
+  /** Corner radius of the photo window the overlay covers. */
+  radius: number;
+}) {
   const reduced = useReducedMotion();
   const [box, setBox] = useState({ w: 0, h: 0 });
-  const closing = useLoop(2600, !reduced, false);
-  const edge = useLoop(2800, !reduced, false);
-  const sweep = useLoop(1700, !reduced);
-  const points = useLoop(3600, !reduced);
-  const ripple = useLoop(1400, !reduced);
-  const id = useRef(`grid${Math.random().toString(36).slice(2, 8)}`).current;
   const { w, h } = box;
-  const r = PHOTO_RADIUS;
-  const perimeter = 2 * (w - 2 * r) + 2 * (h - 2 * r) + 2 * Math.PI * r;
-  const dash = perimeter * 0.3;
-  const dashOffset = edge.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, -perimeter],
-  });
-  // Frame: inset 6% (wide) closing to a tall box on the item.
-  const frameLeft = closing.interpolate({
-    inputRange: [0, 0.7, 1],
-    outputRange: [w * 0.06, w * 0.27, w * 0.27],
-  });
-  const frameRight = closing.interpolate({
-    inputRange: [0, 0.7, 1],
-    outputRange: [w * 0.94, w * 0.72, w * 0.72],
-  });
-  const frameTop = closing.interpolate({
-    inputRange: [0, 0.7, 1],
-    outputRange: [h * 0.06, h * 0.02, h * 0.02],
-  });
-  const frameBottom = closing.interpolate({
-    inputRange: [0, 0.7, 1],
-    outputRange: [h * 0.94, h * 0.98, h * 0.98],
-  });
-  const frameWidth = Animated.subtract(frameRight, frameLeft);
-  const frameHeight = Animated.subtract(frameBottom, frameTop);
-  const dim = dark ? "rgba(0,0,0,0.42)" : "rgba(8,20,12,0.32)";
-  const bandHeight = h * 0.55;
-  const bandY = sweep.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-bandHeight, h],
-  });
-  const bandCounter = sweep.interpolate({
-    inputRange: [0, 1],
-    outputRange: [bandHeight, -h],
-  });
-  const pointA = points.interpolate({
-    inputRange: [0, 0.12, 0.7, 0.9, 1],
-    outputRange: [0, 1, 1, 0, 0],
-  });
-  const pointB = points.interpolate({
-    inputRange: [0, 0.25, 0.8, 1],
-    outputRange: [0, 1, 1, 0],
-  });
-  const pointC = points.interpolate({
-    inputRange: [0, 0.38, 0.85, 1],
-    outputRange: [0, 1, 1, 0],
-  });
-  const rippleScale = ripple.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 2.2],
-  });
-  const rippleOpacity = ripple.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.6, 0],
-  });
-  const marks: {
-    left: number;
-    top: number;
-    label: string;
-    opacity: Animated.AnimatedInterpolation<number>;
-    flip?: boolean;
-  }[] = [
-    { left: 0.4, top: 0.36, label: "Colour", opacity: pointA },
-    { left: 0.58, top: 0.62, label: "Surface", opacity: pointB },
-    { left: 0.46, top: 0.2, label: "Shape", opacity: pointC },
-  ];
-  const staticFrame = reduced;
   return (
     <View
       pointerEvents="none"
-      style={StyleSheet.absoluteFill}
+      style={[
+        StyleSheet.absoluteFill,
+        styles.overlay,
+        { borderRadius: radius },
+      ]}
       onLayout={(event) =>
         setBox({
           w: event.nativeEvent.layout.width,
@@ -245,217 +394,16 @@ export function AnalysingOverlay() {
     >
       {w > 0 && h > 0 && (
         <>
-          {staticFrame ? (
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: dim }]} />
-          ) : (
-            <>
-              <Animated.View
-                style={{
-                  position: "absolute",
-                  left: 0,
-                  right: 0,
-                  top: 0,
-                  height: frameTop,
-                  backgroundColor: dim,
-                }}
-              />
-              <Animated.View
-                style={{
-                  position: "absolute",
-                  left: 0,
-                  right: 0,
-                  top: frameBottom,
-                  bottom: 0,
-                  backgroundColor: dim,
-                }}
-              />
-              <Animated.View
-                style={{
-                  position: "absolute",
-                  left: 0,
-                  width: frameLeft,
-                  top: frameTop,
-                  height: frameHeight,
-                  backgroundColor: dim,
-                }}
-              />
-              <Animated.View
-                style={{
-                  position: "absolute",
-                  left: frameRight,
-                  right: 0,
-                  top: frameTop,
-                  height: frameHeight,
-                  backgroundColor: dim,
-                }}
-              />
-              <Animated.View
-                style={{
-                  position: "absolute",
-                  left: frameLeft,
-                  top: frameTop,
-                  width: frameWidth,
-                  height: frameHeight,
-                  borderRadius: 18,
-                  borderWidth: 2,
-                  borderColor: "#FFFFFF",
-                }}
-              />
-            </>
-          )}
-          {!reduced && (
-            <View
-              style={{
-                position: "absolute",
-                left: 0,
-                right: 0,
-                top: 0,
-                bottom: 0,
-                overflow: "hidden",
-              }}
-            >
-              <Animated.View
-                style={{
-                  position: "absolute",
-                  left: 0,
-                  width: w,
-                  height: bandHeight,
-                  overflow: "hidden",
-                  transform: [{ translateY: bandY }],
-                }}
-              >
-                <Animated.View
-                  style={{
-                    position: "absolute",
-                    left: 0,
-                    top: 0,
-                    width: w,
-                    height: h,
-                    transform: [{ translateY: bandCounter }],
-                  }}
-                >
-                  <Svg width={w} height={h}>
-                    <Defs>
-                      <Pattern
-                        id={id}
-                        x="0"
-                        y="0"
-                        width="19"
-                        height="19"
-                        patternUnits="userSpaceOnUse"
-                      >
-                        <Circle
-                          cx="9.5"
-                          cy="9.5"
-                          r="0.85"
-                          fill="#FFFFFF"
-                          opacity={0.85}
-                        />
-                      </Pattern>
-                    </Defs>
-                    <Rect
-                      x="0"
-                      y="0"
-                      width={w}
-                      height={h}
-                      fill={`url(#${id})`}
-                    />
-                  </Svg>
-                </Animated.View>
-              </Animated.View>
-            </View>
-          )}
-          <Svg
-            width={w}
-            height={h}
-            style={StyleSheet.absoluteFill}
-            pointerEvents="none"
-          >
-            <Defs>
-              <LinearGradient
-                id={`${id}e`}
-                gradientUnits="userSpaceOnUse"
-                x1="0"
-                y1="0"
-                x2={w}
-                y2={h}
-              >
-                <Stop offset="0" stopColor="#3FAE70" />
-                <Stop offset="0.5" stopColor="#F2E34B" />
-                <Stop offset="1" stopColor="#3FAE70" />
-              </LinearGradient>
-            </Defs>
-            <AnimatedRect
-              x={2}
-              y={2}
-              width={w - 4}
-              height={h - 4}
-              rx={r - 2}
-              ry={r - 2}
-              fill="none"
-              stroke={`url(#${id}e)`}
-              strokeOpacity={0.35}
-              strokeWidth={8}
-              strokeLinecap="round"
-              strokeDasharray={[dash, perimeter]}
-              strokeDashoffset={reduced ? 0 : dashOffset}
-              opacity={reduced ? 0 : 1}
+          <View style={StyleSheet.absoluteFill}>
+            <PointGrid
+              width={w}
+              height={h}
+              radius={POINT_RADIUS}
+              opacity={POINT_OPACITY}
             />
-            <AnimatedRect
-              x={2}
-              y={2}
-              width={w - 4}
-              height={h - 4}
-              rx={r - 2}
-              ry={r - 2}
-              fill="none"
-              stroke={`url(#${id}e)`}
-              strokeWidth={3}
-              strokeLinecap="round"
-              strokeDasharray={[dash, perimeter]}
-              strokeDashoffset={reduced ? 0 : dashOffset}
-              opacity={reduced ? 0 : 1}
-            />
-          </Svg>
-          {!reduced &&
-            marks.map((mark) => (
-              <Animated.View
-                key={mark.label}
-                style={{
-                  position: "absolute",
-                  left: w * mark.left,
-                  top: h * mark.top,
-                  opacity: mark.opacity,
-                }}
-              >
-                <Animated.View
-                  style={[
-                    styles.point,
-                    {
-                      opacity: rippleOpacity,
-                      transform: [{ scale: rippleScale }],
-                    },
-                  ]}
-                />
-                <View style={[styles.point, styles.pointCore]}>
-                  <View style={styles.dot} />
-                </View>
-                <View style={styles.leader} />
-                <View style={styles.label}>
-                  <GlassPanel
-                    tone="secondary"
-                    radius={14}
-                    style={styles.labelBody}
-                  >
-                    <View style={styles.labelText}>
-                      <Text style={[s.chip, { color: c.ink }]}>
-                        {mark.label}
-                      </Text>
-                    </View>
-                  </GlassPanel>
-                </View>
-              </Animated.View>
-            ))}
+          </View>
+          {!reduced && <WaveSweep width={w} height={h} />}
+          <WaveChips reduced={reduced} />
         </>
       )}
     </View>
@@ -659,33 +607,28 @@ export function AnalysingPanel({
 }
 
 const styles = StyleSheet.create({
-  point: {
+  overlay: { overflow: "hidden", backgroundColor: DIM_COLOUR },
+  chips: {
     position: "absolute",
-    width: 22,
-    height: 22,
-    marginLeft: -11,
-    marginTop: -11,
-    borderRadius: 11,
-    backgroundColor: "rgba(255,255,255,0.35)",
+    left: 14,
+    top: 14,
+    right: 14,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  chip: {
+    height: 28,
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: 6,
+    paddingLeft: 8,
+    paddingRight: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.35)",
+    backgroundColor: "rgba(15,22,18,0.55)",
   },
-  pointCore: { backgroundColor: "rgba(255,255,255,0.35)" },
-  dot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: "#FFFFFF",
-  },
-  leader: {
-    position: "absolute",
-    left: 11,
-    top: -1,
-    width: 18,
-    height: 2,
-    backgroundColor: "rgba(255,255,255,0.8)",
-  },
-  label: { position: "absolute", left: 29, top: -14 },
-  labelBody: { height: 28, minWidth: 72 },
-  labelText: { flex: 1, justifyContent: "center", paddingHorizontal: 12 },
+  chipDot: { width: 8, height: 8, borderRadius: 4 },
+  chipText: { color: "#FFFFFF" },
 });
