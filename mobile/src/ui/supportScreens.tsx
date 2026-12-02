@@ -9,6 +9,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useAutoDismiss } from "./autoDismiss";
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAppController } from "../controller";
@@ -157,6 +158,12 @@ export function SettingsScreen({
   const [notice, setNotice] = useState<string>();
   // A notice about one mode is hidden once another mode is active.
   const [noticeMode, setNoticeMode] = useState<AppMode | null>(null);
+  const shownNotice = Boolean(
+    notice && (noticeMode === null || noticeMode === app.mode),
+  );
+  const noticeOpacity = useAutoDismiss(shownNotice, notice, () =>
+    setNotice(undefined),
+  );
   const [reset, setReset] = useState(false);
   const [deleteAsk, setDeleteAsk] = useState(false);
   const [modelAsk, setModelAsk] = useState(false);
@@ -551,9 +558,12 @@ export function SettingsScreen({
         )}
         {error && <ErrorPanel error={error} retry={() => void check()} />}
         {notice && (noticeMode === null || noticeMode === app.mode) && (
-          <Text accessibilityLiveRegion="polite" style={type(400, 16, 24)}>
+          <Animated.Text
+            accessibilityLiveRegion="polite"
+            style={[type(400, 16, 24), { opacity: noticeOpacity }]}
+          >
             {notice}
-          </Text>
+          </Animated.Text>
         )}
         <View style={{ gap: 10 }}>
           <SectionLabel>Photos and history</SectionLabel>

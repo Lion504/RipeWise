@@ -43,6 +43,7 @@ import {
   type ScanRoutes,
 } from "./routes";
 import { useTheme } from "./theme";
+import { useAutoDismiss } from "./autoDismiss";
 import { Arrive, PopIn } from "./analysing";
 import { StageScale, stageColour } from "./stageScale";
 import { BottomSheet } from "./sheet";
@@ -852,6 +853,11 @@ export function HistoryScreen({
     setPicking(false);
     setPicked([]);
   };
+  const noticeOpacity = useAutoDismiss(
+    Boolean(route.params?.deleted),
+    route.params?.deleted,
+    () => navigation.setParams({ deleted: false }),
+  );
   const togglePick = (id: string) =>
     setPicked((previous) =>
       previous.includes(id)
@@ -992,30 +998,34 @@ export function HistoryScreen({
       header={<Header title="History" settings={showSettings} />}
     >
       {route.params?.deleted && (
-        <Card soft style={{ padding: 12, paddingLeft: 16 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <Icon name="check" color={c.ink} />
-            <Text
-              accessibilityLiveRegion="polite"
-              style={[type(700, 16, 24), { flex: 1 }]}
+        <Animated.View style={{ opacity: noticeOpacity }}>
+          <Card soft style={{ padding: 12, paddingLeft: 16 }}>
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
             >
-              Scan deleted
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Dismiss deletion message"
-              onPress={() => navigation.setParams({ deleted: false })}
-              style={{
-                minWidth: 48,
-                minHeight: 48,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Icon name="close" color={c.ink} />
-            </Pressable>
-          </View>
-        </Card>
+              <Icon name="check" color={c.ink} />
+              <Text
+                accessibilityLiveRegion="polite"
+                style={[type(700, 16, 24), { flex: 1 }]}
+              >
+                Scan deleted
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Dismiss deletion message"
+                onPress={() => navigation.setParams({ deleted: false })}
+                style={{
+                  minWidth: 48,
+                  minHeight: 48,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Icon name="close" color={c.ink} />
+              </Pressable>
+            </View>
+          </Card>
+        </Animated.View>
       )}
       <ModePill />
       {picking && (
