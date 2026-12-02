@@ -48,7 +48,6 @@ describe("the rendered icon files", () => {
       "adaptive-background.png",
       "adaptive-foreground.png",
       "adaptive-monochrome.png",
-      "splash-icon.png",
     ]) {
       const { width, height } = read(name);
       expect({ name, width, height }).toEqual({
@@ -59,9 +58,8 @@ describe("the rendered icon files", () => {
     }
   });
 
-  test("the plate layer and the rounded icon are see-through around the edge", () => {
+  test("the plate layer is see-through around the edge", () => {
     expect(read("adaptive-foreground.png").alpha).toBe(true);
-    expect(read("splash-icon.png").alpha).toBe(true);
     // The square icon and the ribbon layer fill their whole picture.
     expect(read("icon.png").alpha).toBe(false);
     expect(read("adaptive-background.png").alpha).toBe(false);

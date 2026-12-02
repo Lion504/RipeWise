@@ -5,7 +5,6 @@
 //   icon.png                 the whole icon, square
 //   adaptive-background.png  Android: the glass, larger than the icon
 //   adaptive-foreground.png  Android: the mark, and a thin light along the edge
-//   splash-icon.png          the icon with rounded corners and that light
 //   favicon.png              the same, small
 //
 // The ribbons come from src/ui/ribbons.ts and the mark from
@@ -133,7 +132,6 @@ const pictures = [
     box: ADAPTIVE,
     body: adaptiveRim + mark,
   },
-  { name: "splash-icon", px: 1024, box: TILE, body: rounded, radius: CORNER },
   { name: "favicon", px: 96, box: TILE, body: rounded, radius: CORNER },
 ];
 
