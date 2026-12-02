@@ -120,7 +120,7 @@ export function IconTile({
         width: size,
         height: size,
         borderRadius: radius,
-        backgroundColor: c.soft,
+        backgroundColor: rgba(c.glass.tile),
         alignItems: "center",
         justifyContent: "center",
       }}

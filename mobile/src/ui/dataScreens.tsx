@@ -735,7 +735,7 @@ function HistoryRow({
               width: 64,
               height: 64,
               borderRadius: 16,
-              backgroundColor: c.soft,
+              backgroundColor: rgba(c.glass.tile),
               alignItems: "center",
               justifyContent: "center",
             }}

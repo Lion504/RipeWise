@@ -20,7 +20,8 @@ import {
   updateRowText,
   type UpdateRowState,
 } from "../appUpdate";
-import { GlassButton, GlassCard } from "./glass";
+import { GlassButton, GlassCard, pillSurface } from "./glass";
+import { rgba } from "./glassFill";
 import { DownloadProgress, downloadLine } from "./modelDownload";
 import { createApiService, normalizeBackendUrl } from "../services";
 import { stagesFor as stagesForProduce } from "../stages";
@@ -961,7 +962,7 @@ export function GuideScreen({
           <View
             style={{
               alignSelf: "flex-start",
-              backgroundColor: c.soft,
+              ...pillSurface(c),
               borderRadius: 14,
               paddingHorizontal: 12,
               paddingVertical: 6,
@@ -991,7 +992,7 @@ export function GuideScreen({
                       width: 26,
                       height: 26,
                       borderRadius: 13,
-                      backgroundColor: c.soft,
+                      backgroundColor: rgba(c.glass.tile),
                       alignItems: "center",
                       justifyContent: "center",
                     }}

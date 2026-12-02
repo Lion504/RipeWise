@@ -72,6 +72,12 @@ export type GlassTints = {
   grain: number;
   darken: Tint;
   patch: Tint;
+  /** Small pills, chips and boxes: translucent fill and its 1 dp border. */
+  pill: { fill: Tint; border: Tint };
+  /** Icon tiles in list rows. */
+  tile: Tint;
+  /** Unfilled part of bars and scales. */
+  track: Tint;
 };
 
 export type Palette = {
@@ -242,6 +248,12 @@ export const palettes: { light: Palette; dark: Palette } = {
       grain: 0.5,
       darken: { color: "#1F3A2B", opacity: 0.1 },
       patch: { color: "#FFFFFF", opacity: 0.45 },
+      pill: {
+        fill: { color: "#FFFFFF", opacity: 0.7 },
+        border: { color: "#FFFFFF", opacity: 1 },
+      },
+      tile: { color: "#E4F3DE", opacity: 1 },
+      track: { color: "#1F3A2B", opacity: 0.1 },
     },
     // One shadow per surface: the design's second, tight shadow (0 2 4) is
     // left out. Radius is half the design's blur.
@@ -371,6 +383,12 @@ export const palettes: { light: Palette; dark: Palette } = {
       grain: 0.2,
       darken: { color: "#000000", opacity: 0.28 },
       patch: { color: "#FFFFFF", opacity: 0.22 },
+      pill: {
+        fill: { color: "#FFFFFF", opacity: 0.11 },
+        border: { color: "#FFFFFF", opacity: 0.14 },
+      },
+      tile: { color: "#FFFFFF", opacity: 0.09 },
+      track: { color: "#FFFFFF", opacity: 0.12 },
     },
     shadows: {
       glass: {

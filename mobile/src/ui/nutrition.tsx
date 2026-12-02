@@ -332,7 +332,7 @@ function NutrientRows({
               style={{
                 height: 6,
                 borderRadius: 3,
-                backgroundColor: c.line,
+                backgroundColor: rgba(c.glass.track),
                 overflow: "hidden",
               }}
             >

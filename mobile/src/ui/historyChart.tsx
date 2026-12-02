@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { Animated, Easing, Pressable, Text, View } from "react-native";
 import { type WeekSummary } from "../historyDays";
-import { GlassCard, GlassChip } from "./glass";
+import { GlassCard, GlassChip, pillSurface } from "./glass";
 import { useType } from "./lists";
 import { useReducedMotion, useTheme } from "./theme";
 
@@ -113,7 +113,7 @@ export function HistoryChart({
         ) : (
           <View
             style={{
-              backgroundColor: c.soft,
+              ...pillSurface(c),
               borderRadius: 12,
               paddingHorizontal: 10,
               paddingVertical: 6,

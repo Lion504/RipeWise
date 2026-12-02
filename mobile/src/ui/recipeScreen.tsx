@@ -3,7 +3,7 @@ import { Text, View } from "react-native";
 import { capitalFirst, fruitAtStage, servesText } from "../ideas/ideaSource";
 import type { Idea } from "../ideas/types";
 import { Header, Screen } from "./components";
-import { GlassCard } from "./glass";
+import { GlassCard, pillSurface } from "./glass";
 import { useType } from "./lists";
 import { useTheme } from "./theme";
 
@@ -17,7 +17,7 @@ export function SamplePill() {
     <View
       style={{
         alignSelf: "flex-start",
-        backgroundColor: c.soft,
+        ...pillSurface(c),
         borderRadius: 14,
         paddingHorizontal: 12,
         paddingVertical: 4,
@@ -34,7 +34,7 @@ function Chip({ children }: { children: string }) {
   return (
     <View
       style={{
-        backgroundColor: c.soft,
+        ...pillSurface(c),
         borderRadius: 16,
         paddingHorizontal: 12,
         paddingVertical: 6,

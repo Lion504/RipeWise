@@ -634,6 +634,15 @@ function FillLayers({
   );
 }
 
+/** Fill and 1 px border of the small translucent pills, chips and boxes. */
+export function pillSurface(c: Pick<Palette, "glass">) {
+  return {
+    backgroundColor: rgba(c.glass.pill.fill),
+    borderWidth: 1,
+    borderColor: rgba(c.glass.pill.border),
+  } as const;
+}
+
 /** Static glass panel (no press). Used for the tab bar capsule and its lens. */
 export function GlassPanel({
   tone = "secondary",
