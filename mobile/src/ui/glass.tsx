@@ -57,8 +57,11 @@ import { type Box } from "./ribbons";
 const grain = require("../../assets/grain.png");
 
 export type GlassTone = "primary" | "secondary" | "danger";
-/** Panels can also be milky glass, the fill of content cards. */
-export type GlassPanelTone = GlassTone | "milky";
+/**
+ * Panels can also be milky glass, the fill of content cards, or the green
+ * glass of the RipeWise logo.
+ */
+export type GlassPanelTone = GlassTone | "milky" | "brand";
 
 /**
  * For a painted piece that an animation moves inside a painted panel (the tab
@@ -76,6 +79,14 @@ export type GlassSlide = {
 /** Width of the rim, and of the band just inside it. */
 const RIM = 1.5;
 const EDGE = 4.5;
+/**
+ * On a small piece the band is narrower, or the piece reads as a box inside
+ * a box: at most this share of the piece's shorter side.
+ */
+const EDGE_SHARE = 0.08;
+function edgeFor(w: number, h: number) {
+  return Math.min(EDGE, Math.min(w, h) * EDGE_SHARE);
+}
 /** Rim strength along 135 degrees, as [offset, opacity]. */
 const RIM_STOPS = [
   [0, 1],
@@ -138,11 +149,14 @@ function sameBox(a: Box, b: Box) {
  */
 function PaintedCopy({
   radius,
+  edge,
   slide,
   counter,
   onRect,
 }: {
   radius: number;
+  /** Width of the band along the edge that shows the sharp picture. */
+  edge: number;
   slide?: GlassSlide;
   counter?: GlassCounter;
   onRect?: (rect: Box) => void;
@@ -234,7 +248,7 @@ function PaintedCopy({
   }, [slide, counter, rise, scrollY]);
 
   const images = BACKDROP_IMAGES[dark ? "dark" : "light"][variant];
-  const inset = RIM + EDGE;
+  const inset = RIM + edge;
   const picture = (source: ImageSourcePropType, by: number) =>
     place && (
       <Animated.View style={[StyleSheet.absoluteFill, hold]}>
@@ -311,9 +325,10 @@ function GlassFill({
   const id = useSvgId("glassfill");
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const g = palette.glass;
-  // Clear and mint glass get the full set of layers; milky cards and the red
-  // danger button are simpler.
-  const frosted = tone === "primary" || tone === "secondary";
+  // Clear, mint and brand glass get the full set of layers; milky cards and
+  // the red danger button are simpler.
+  const frosted =
+    tone === "primary" || tone === "secondary" || tone === "brand";
   const base = painted
     ? palette.canvas
     : solid
@@ -344,6 +359,7 @@ function GlassFill({
       {painted && (
         <PaintedCopy
           radius={radius}
+          edge={size ? edgeFor(size.w, size.h) : EDGE}
           slide={slide}
           counter={counter}
           onRect={onRect}
@@ -396,7 +412,9 @@ function FillLayers({
   radius: number;
   highlight: boolean;
 }) {
-  const frosted = tone === "primary" || tone === "secondary";
+  const frosted =
+    tone === "primary" || tone === "secondary" || tone === "brand";
+  const edge = edgeFor(w, h);
   // A line at 135 degrees through the middle, as long as a CSS gradient's.
   const reach = (w + h) / 4;
   const diagonal = {
@@ -409,11 +427,13 @@ function FillLayers({
   const upright =
     tone === "primary"
       ? g.mint
-      : tone === "danger"
-        ? g.danger
-        : tone === "milky"
-          ? g.milky
-          : null;
+      : tone === "brand"
+        ? g.brand
+        : tone === "danger"
+          ? g.danger
+          : tone === "milky"
+            ? g.milky
+            : null;
   /** A rounded outline drawn `inset` inside the edge of the piece. */
   const ring = (inset: number) => ({
     x: inset,
@@ -545,10 +565,11 @@ function FillLayers({
       />
       {frosted && (
         <Rect
-          {...ring(RIM + EDGE / 2)}
+          {...ring(RIM + edge / 2)}
           stroke={g.edge.color}
-          strokeOpacity={g.edge.opacity}
-          strokeWidth={EDGE}
+          // The white band is strong on the logo's dark green; half is enough.
+          strokeOpacity={g.edge.opacity * (tone === "brand" ? 0.5 : 1)}
+          strokeWidth={edge}
         />
       )}
       {frosted && highlight && (

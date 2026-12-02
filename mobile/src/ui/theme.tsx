@@ -34,6 +34,9 @@ export type GlassTints = {
   mint: { top: Tint; bottom: Tint };
   /** Text and icons on mint glass. */
   onPrimary: string;
+  /** Green glass of the RipeWise logo, and the mark drawn on it. */
+  brand: { top: Tint; bottom: Tint };
+  onBrand: { main: string; pale: Tint };
   danger: { top: Tint; bottom: Tint };
   /**
    * The solid green of the old primary button. Glass no longer uses it; the
@@ -191,6 +194,11 @@ export const palettes: { light: Palette; dark: Palette } = {
         bottom: { color: "#C0EAB6", opacity: 0.36 },
       },
       onPrimary: "#14472B",
+      brand: {
+        top: { color: "#2C8652", opacity: 0.9 },
+        bottom: { color: "#166038", opacity: 0.86 },
+      },
+      onBrand: { main: "#FFFFFF", pale: { color: "#88E0A2", opacity: 0.55 } },
       danger: {
         top: { color: "#B3382F", opacity: 0.94 },
         bottom: { color: "#9A322C", opacity: 0.96 },
@@ -313,6 +321,11 @@ export const palettes: { light: Palette; dark: Palette } = {
         bottom: { color: "#2E9660", opacity: 0.3 },
       },
       onPrimary: "#EAFBF0",
+      brand: {
+        top: { color: "#60CE94", opacity: 0.42 },
+        bottom: { color: "#2E9660", opacity: 0.28 },
+      },
+      onBrand: { main: "#FFFFFF", pale: { color: "#9CF0BC", opacity: 0.5 } },
       danger: {
         top: { color: "#C8463C", opacity: 0.94 },
         bottom: { color: "#A93A32", opacity: 0.96 },

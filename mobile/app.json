@@ -19,8 +19,9 @@
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-foreground.png",
+        "backgroundImage": "./assets/adaptive-background.png",
         "monochromeImage": "./assets/adaptive-monochrome.png",
-        "backgroundColor": "#267447"
+        "backgroundColor": "#0A0C0B"
       }
     },
     "plugins": [

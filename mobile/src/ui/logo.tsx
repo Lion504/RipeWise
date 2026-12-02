@@ -1,32 +1,59 @@
 import React from "react";
-import Svg, { Circle, Path, Rect } from "react-native-svg";
+import { View } from "react-native";
+import Svg, { Circle, Path } from "react-native-svg";
+import { GlassPanel } from "./glass";
+import { LOGO_MARK } from "./logoMark";
+import { useTheme } from "./theme";
 
-/** RipeWise mark: green tile, pale ring, white partial ring and a leaf. */
+/**
+ * RipeWise logo: the mark (pale ring, white partial ring and a leaf) on a
+ * green glass tile. The tile is painted glass like the buttons, so the page
+ * background shows through it, blurred; the app icon is the same tile on the
+ * dark ribbons (scripts/render-icons.js).
+ */
 export function RipeWiseLogo({ size = 34 }: { size?: number }) {
+  const { colors: c } = useTheme();
+  const { ring, arc, leaf, bounds } = LOGO_MARK;
+  const mark = Math.round(size * 0.65);
+  const on = c.glass.onBrand;
   return (
-    <Svg width={size} height={size} viewBox="0 0 48 48" accessible={false}>
-      <Rect width={48} height={48} rx={13} fill="#267447" />
-      <Circle
-        cx={24}
-        cy={27}
-        r={11}
-        stroke="#88E0A2"
-        strokeWidth={4.5}
-        fill="none"
-        opacity={0.45}
-      />
-      <Circle
-        cx={24}
-        cy={27}
-        r={11}
-        stroke="#FFFFFF"
-        strokeWidth={4.5}
-        fill="none"
-        strokeLinecap="round"
-        strokeDasharray={[48, 100]}
-        transform="rotate(-90 24 27)"
-      />
-      <Path d="M24 14c0-5 3-8 8-8 0 5-3 8-8 8z" fill="#FFFFFF" />
-    </Svg>
+    <GlassPanel
+      tone="brand"
+      painted
+      radius={Math.round(size * 0.28)}
+      style={{ width: size, height: size }}
+      accessible={false}
+    >
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+        <Svg
+          width={mark}
+          height={mark}
+          viewBox={`${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`}
+          accessible={false}
+        >
+          <Circle
+            cx={ring.cx}
+            cy={ring.cy}
+            r={ring.r}
+            stroke={on.pale.color}
+            strokeWidth={ring.width}
+            fill="none"
+            opacity={on.pale.opacity}
+          />
+          <Circle
+            cx={ring.cx}
+            cy={ring.cy}
+            r={ring.r}
+            stroke={on.main}
+            strokeWidth={ring.width}
+            fill="none"
+            strokeLinecap="round"
+            strokeDasharray={[...arc.dash]}
+            transform={`rotate(${arc.rotate} ${ring.cx} ${ring.cy})`}
+          />
+          <Path d={leaf} fill={on.main} />
+        </Svg>
+      </View>
+    </GlassPanel>
   );
 }
