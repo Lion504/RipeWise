@@ -454,7 +454,7 @@ function HomeArt({
               {mode === "api"
                 ? "Laptop server"
                 : mode === "phone"
-                  ? "On this phone"
+                  ? "On-device AI"
                   : "Sample mode"}
             </Text>
           </View>
@@ -1120,7 +1120,7 @@ export function ReviewScreen({
     mode === "preview"
       ? "Sample mode"
       : mode === "phone"
-        ? "On this phone"
+        ? "On-device AI"
         : "Laptop server";
   return (
     <Screen

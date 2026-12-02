@@ -147,7 +147,7 @@ function ModeChip({ sample }: { sample: boolean }) {
         color={c.accent}
       />
       <Text style={type(600, 12, 16)}>
-        {sample ? "Sample mode" : onPhone ? "On this phone" : "Laptop server"}
+        {sample ? "Sample mode" : onPhone ? "On-device AI" : "Laptop server"}
       </Text>
     </View>
   );

@@ -521,7 +521,7 @@ export function ModePill() {
         {mode === "preview"
           ? "Preview mode"
           : mode === "phone"
-            ? "On this phone"
+            ? "On-device AI"
             : "Laptop server"}
       </Text>
     </View>

@@ -40,7 +40,7 @@ describe("modelUsable", () => {
 });
 
 describe("shouldUseSample", () => {
-  test("only an unsupported phone on On this phone, once settings are read", () => {
+  test("only an unsupported phone on On-device AI, once settings are read", () => {
     expect(
       shouldUseSample({ ready: true, mode: "phone", supported: false }),
     ).toBe(true);
@@ -147,7 +147,7 @@ describe("scanMainButton", () => {
   });
 });
 
-describe("the Settings On this phone row", () => {
+describe("the Settings On-device AI row", () => {
   const row = (
     mode: "phone" | "api" | "preview",
     model: ModelStateLike,

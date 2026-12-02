@@ -214,7 +214,7 @@ export function SettingsScreen({
           mode === "preview"
             ? "Preview mode selected. Sample data stays separate from other history."
             : mode === "phone"
-              ? "On this phone selected. Photos are assessed on the phone, with no network."
+              ? "On-device AI selected. Photos are assessed on the phone, with no network."
               : "Laptop server selected. Assessments use your configured backend.",
         );
       }
@@ -397,7 +397,7 @@ export function SettingsScreen({
           <GroupedCard inset={70}>
             <RadioRow
               icon="flash"
-              title="On this phone"
+              title="On-device AI"
               sub={
                 !app.phone.support.supported
                   ? `Not supported. ${app.phone.support.reason}`
@@ -819,7 +819,7 @@ const FAQS: Faq[] = [
     key: "where",
     title: "Where your photo goes",
     lines: [
-      "On this phone: the photo is assessed by the model on the phone and goes nowhere.",
+      "On-device AI: the photo is assessed by the model on the phone and goes nowhere.",
       "Laptop server mode: the phone sends the photo to your laptop, which does not keep it.",
       "Preview mode: sample results, and the photo is not analysed.",
       "Your history keeps its own copy until you delete the scan.",
