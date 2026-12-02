@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   PanResponder,
@@ -38,7 +38,7 @@ import {
   type TabRoutes,
 } from "./routes";
 import { useReducedMotion, useTheme } from "./theme";
-import { GlassPanel } from "./glass";
+import { GlassPanel, type GlassCounter } from "./glass";
 import { TabSpaceContext } from "./components";
 
 const Root = createNativeStackNavigator<RootRoutes>();
@@ -115,6 +115,15 @@ function TabBar({
   const lens = useRef(new Animated.Value(0)).current;
   const scales = useRef(state.routes.map(() => new Animated.Value(1))).current;
   const lensScale = useRef(new Animated.Value(1)).current;
+  // The lens's own transform (slide, then scale), undone in reverse order, so
+  // that what is seen through the lens stays still while the lens moves.
+  const lensCounter = useMemo<GlassCounter>(
+    () => [
+      { scale: Animated.divide(1, lensScale) },
+      { translateX: Animated.multiply(lens, -1) },
+    ],
+    [lens, lensScale],
+  );
   const live = useRef({ state, navigation, tabWidth, count, reduced });
   live.current = { state, navigation, tabWidth, count, reduced };
   const drag = useRef<{ start: number; hover: number } | null>(null);
@@ -282,11 +291,10 @@ function TabBar({
               tone="primary"
               painted
               slide={{
-                offset: lens,
-                span: rowWidth,
                 // The lens sits inside the capsule's 1 px edge.
                 x: LENS_PAD + 1,
                 y: LENS_PAD + 1,
+                counter: lensCounter,
               }}
               radius={BAR_ROW / 2}
               style={StyleSheet.absoluteFill}

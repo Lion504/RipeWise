@@ -13,7 +13,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import type { Appearance } from "../types";
-import { RIBBON_COLOURS, type RibbonColours } from "./ribbons";
+import { PAGE, RIBBON_COLOURS, type RibbonColours } from "./ribbons";
 
 export type Tint = { color: string; opacity: number };
 export type Shadow = {
@@ -22,14 +22,6 @@ export type Shadow = {
   radius: number;
   y: number;
   elevation: number;
-};
-export type Glow = {
-  cx: number;
-  cy: number;
-  rx: number;
-  ry: number;
-  color: string;
-  alpha: number;
 };
 export type GlassTints = {
   /** Clear glass fill along 135 degrees: at the start, at 55% and at the end. */
@@ -108,7 +100,6 @@ export type Palette = {
   warning: string;
   error: string;
   errorSurface: string;
-  glows: Glow[];
   /** Background ribbon colours; the values live in ribbons.ts. */
   ribbons: RibbonColours;
   glass: GlassTints;
@@ -154,7 +145,8 @@ export const spacing = {
 
 export const palettes: { light: Palette; dark: Palette } = {
   light: {
-    canvas: "#F5F9F3",
+    // The same colour the page background image is drawn on.
+    canvas: PAGE.light.canvas,
     ink: "#1F3A2B",
     muted: "#58685D",
     accent: "#267447",
@@ -178,11 +170,6 @@ export const palettes: { light: Palette; dark: Palette } = {
     warning: "#F4EEDB",
     error: "#9A322C",
     errorSurface: "#FFF1EB",
-    glows: [
-      { cx: 88, cy: 2, rx: 72, ry: 38, color: "#C9EDBE", alpha: 1 },
-      { cx: 6, cy: 98, rx: 66, ry: 36, color: "#E2F3B4", alpha: 1 },
-      { cx: 100, cy: 72, rx: 60, ry: 30, color: "#D4F0E2", alpha: 1 },
-    ],
     ribbons: RIBBON_COLOURS.light,
     glass: {
       clear: {
@@ -281,7 +268,7 @@ export const palettes: { light: Palette; dark: Palette } = {
     },
   },
   dark: {
-    canvas: "#0A0C0B",
+    canvas: PAGE.dark.canvas,
     ink: "#F2F5F3",
     muted: "#9AA39D",
     accent: "#7BD79A",
@@ -305,10 +292,6 @@ export const palettes: { light: Palette; dark: Palette } = {
     warning: "#2A2618",
     error: "#F0857C",
     errorSurface: "#2A1A17",
-    glows: [
-      { cx: 88, cy: 0, rx: 72, ry: 36, color: "#2E8B57", alpha: 0.3 },
-      { cx: 4, cy: 100, rx: 62, ry: 32, color: "#80AA3C", alpha: 0.16 },
-    ],
     ribbons: RIBBON_COLOURS.dark,
     glass: {
       clear: {

@@ -37,6 +37,7 @@ import {
   Backdrop,
   SCREEN_RISE,
   SceneContext,
+  ScrollContext,
   settleGlass,
   showBackdrop,
 } from "./backdrop";
@@ -151,7 +152,25 @@ export function Screen({
       showBackdrop(backdrop);
     }, [backdrop]),
   );
-  const scene = useMemo(() => ({ variant: backdrop, rise }), [backdrop, rise]);
+  // Glass inside the screen finds its place on the background from the view
+  // that holds it, and holds the background still against the entrance rise
+  // and against scrolling.
+  const root = useRef<React.ComponentRef<typeof View>>(null);
+  const [size, setSize] = useState<{ width: number; height: number } | null>(
+    null,
+  );
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const onScroll = useMemo(
+    () =>
+      Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+        useNativeDriver: true,
+      }),
+    [scrollY],
+  );
+  const scene = useMemo(
+    () => ({ variant: backdrop, root, size, rise }),
+    [backdrop, size, rise],
+  );
   // Inside the tabs, tabSpace already includes the bottom inset.
   // With a footer, the scroll area ends where the footer begins (a normal
   // column layout, no measuring), and the footer sits 12 px above the tab bar.
@@ -176,11 +195,11 @@ export function Screen({
       <SafeAreaView edges={["top", "left", "right"]} style={local.safe}>
         <View style={local.headerWidth}>{header}</View>
         {scroll ? (
-          <ScrollView
+          <Animated.ScrollView
             keyboardShouldPersistTaps="handled"
-            // Painted glass inside the scroll area lines up again afterwards.
-            onScrollEndDrag={settleGlass}
-            onMomentumScrollEnd={settleGlass}
+            // Painted glass inside the scroll area follows the scroll.
+            onScroll={onScroll}
+            scrollEventThrottle={1}
             contentContainerStyle={[
               local.scroll,
               {
@@ -188,12 +207,14 @@ export function Screen({
               },
             ]}
           >
-            <View
-              style={[local.content, fill && { flexGrow: 1 }, contentStyle]}
-            >
-              {children}
-            </View>
-          </ScrollView>
+            <ScrollContext.Provider value={scrollY}>
+              <View
+                style={[local.content, fill && { flexGrow: 1 }, contentStyle]}
+              >
+                {children}
+              </View>
+            </ScrollContext.Provider>
+          </Animated.ScrollView>
         ) : (
           <View
             style={[
@@ -225,7 +246,19 @@ export function Screen({
   // Each screen carries its own opaque backdrop, so the previous screen and the
   // tab bar never show through during a push, pop or tab change.
   return (
-    <View style={[local.safe, { backgroundColor: c.canvas }]}>
+    <View
+      ref={root}
+      collapsable={false}
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout;
+        setSize((old) =>
+          old && old.width === width && old.height === height
+            ? old
+            : { width, height },
+        );
+      }}
+      style={[local.safe, { backgroundColor: c.canvas }]}
+    >
       <Backdrop variant={backdrop} />
       <SceneContext.Provider value={scene}>
         {avoidKeyboard && Platform.OS === "android" ? (

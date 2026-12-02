@@ -1,6 +1,5 @@
 import React, {
   createContext,
-  memo,
   useCallback,
   useContext,
   useEffect,
@@ -21,6 +20,7 @@ import {
   View,
   useWindowDimensions,
   type GestureResponderEvent,
+  type ImageSourcePropType,
   type PanResponderGestureState,
   type StyleProp,
   type ViewProps,
@@ -29,10 +29,7 @@ import {
 import Svg, {
   Circle,
   Defs,
-  Ellipse,
-  G,
   LinearGradient,
-  Path,
   RadialGradient,
   Rect,
   Stop,
@@ -47,22 +44,14 @@ import {
 import { rgba, uprightGradient } from "./glassFill";
 import { Icon, type IconName } from "./icons";
 import {
-  SCREEN_RISE,
   SceneContext,
+  ScrollContext,
   useBackdropFrame,
   useGlassSettled,
   useShownBackdrop,
 } from "./backdrop";
-import {
-  GLASS_BLUR,
-  frostedStrokes,
-  paintedPlacement,
-  ribbonStrokes,
-  strokesNear,
-  type Box,
-  type PaintedPlacement,
-  type RibbonStroke,
-} from "./ribbons";
+import { BACKDROP_IMAGES } from "./backdropImages";
+import { type Box } from "./ribbons";
 
 // White specks on a clear ground, 128 x 128, drawn repeated over the glass.
 const grain = require("../../assets/grain.png");
@@ -72,18 +61,16 @@ export type GlassTone = "primary" | "secondary" | "danger";
 export type GlassPanelTone = GlassTone | "milky";
 
 /**
- * For a painted piece that an animation slides sideways inside a painted
- * panel (the tab bar's lens). A moving piece cannot measure itself, so it
- * says where it sits in the panel and paints the whole track it moves over.
+ * For a painted piece that an animation moves inside a painted panel (the tab
+ * bar's lens). It says where it sits in the panel while it has not moved, and
+ * how to undo the animation that moves it.
  */
 export type GlassSlide = {
-  /** The animated sideways offset that moves the piece. */
-  offset: Animated.Value;
-  /** Width of the track the piece moves over. */
-  span: number;
-  /** Where the piece sits inside the panel while the offset is 0. */
+  /** Where the piece sits inside the panel at rest. */
   x: number;
   y: number;
+  /** Undoes the animation that moves the piece. */
+  counter: GlassCounter;
 };
 
 /** Width of the rim, and of the band just inside it. */
@@ -113,68 +100,20 @@ function short(value: number) {
   return Math.round(value * 1000) / 1000;
 }
 
-/** The window rectangle of the painted panel around a sliding piece. */
-const PaintedPanelContext = createContext<Box | null>(null);
+/**
+ * A transform that undoes the piece's own movement (its press scale and
+ * finger shift, or its slide), written by whoever moves the piece. The
+ * background seen through the glass wears it, so it stays still on the screen.
+ */
+export type GlassCounter = Animated.WithAnimatedValue<
+  { translateX: number } | { translateY: number } | { scale: number }
+>[];
 
-/** One drawing of the page background, placed to line up with the real one. */
-const BackdropCopy = memo(function BackdropCopy({
-  width,
-  height,
-  place,
-  strokes,
-}: {
-  width: number;
-  height: number;
-  place: PaintedPlacement;
-  strokes: RibbonStroke[];
-}) {
-  const { colors: c } = useTheme();
-  const id = useSvgId("copy");
-  return (
-    <Svg width={width} height={height} accessible={false}>
-      <Defs>
-        {c.glows.map((glow, i) => (
-          <RadialGradient key={i} id={`${id}g${i}`} cx="0.5" cy="0.5" r="0.5">
-            <Stop offset="0" stopColor={glow.color} stopOpacity={glow.alpha} />
-            <Stop offset="0.72" stopColor={glow.color} stopOpacity={0} />
-            <Stop offset="1" stopColor={glow.color} stopOpacity={0} />
-          </RadialGradient>
-        ))}
-      </Defs>
-      <Rect x="0" y="0" width={width} height={height} fill={c.canvas} />
-      <G
-        transform={`translate(${short(place.glowX)} ${short(place.glowY)}) scale(${short(place.glowScaleX)} ${short(place.glowScaleY)})`}
-      >
-        {c.glows.map((glow, i) => (
-          <Ellipse
-            key={i}
-            cx={glow.cx}
-            cy={glow.cy}
-            rx={glow.rx}
-            ry={glow.ry}
-            fill={`url(#${id}g${i})`}
-          />
-        ))}
-      </G>
-      <G
-        transform={`translate(${short(place.x)} ${short(place.y)}) scale(${short(place.scale)})`}
-      >
-        {strokes.map((stroke, i) => (
-          <Path
-            key={i}
-            d={stroke.d}
-            fill="none"
-            stroke={stroke.color}
-            strokeWidth={stroke.width}
-            strokeLinecap="round"
-            opacity={stroke.opacity}
-            transform={stroke.dy ? `translate(0 ${stroke.dy})` : undefined}
-          />
-        ))}
-      </G>
-    </Svg>
-  );
-});
+/**
+ * Where the painted panel around a sliding piece lies on the page background
+ * (its top-left corner), or null until that is known.
+ */
+const PaintedPanelContext = createContext<Box | null>(null);
 
 function sameBox(a: Box, b: Box) {
   return (
@@ -186,40 +125,56 @@ function sameBox(a: Box, b: Box) {
 }
 
 /**
- * The painted copy of the page background behind a glass piece: a sharp view
- * in the band along the edge and a blurred view inside it. It is drawn once
- * the piece knows where it is in the window, and again only when that
- * changes; it never follows an animation frame by frame.
+ * The page background behind a glass piece: the sharp picture in the band
+ * along the edge and the blurred picture inside it. Both are the same images
+ * every screen shows, placed so that they line up with the real background,
+ * and held still on the screen while the piece itself moves:
+ * - the piece's own press or slide, undone by `counter`;
+ * - the screen's entrance rise;
+ * - scrolling, when the piece is inside a scrolling area.
+ *
+ * The piece's place is its resting place in the layout, which none of these
+ * movements change, so it is measured only when the layout may have changed.
  */
 function PaintedCopy({
   radius,
-  height,
   slide,
+  counter,
   onRect,
 }: {
   radius: number;
-  height: number;
   slide?: GlassSlide;
+  counter?: GlassCounter;
   onRect?: (rect: Box) => void;
 }) {
-  const { colors: c } = useTheme();
+  const { dark } = useTheme();
   const scene = useContext(SceneContext);
+  const scrollY = useContext(ScrollContext);
   const shown = useShownBackdrop();
   const variant = scene?.variant ?? shown;
   const panel = useContext(PaintedPanelContext);
   const screen = useWindowDimensions();
-  const measured = useBackdropFrame();
-  // Until a backdrop has been laid out, take it to fill the window.
-  const frameX = measured?.x ?? 0;
-  const frameY = measured?.y ?? 0;
-  const frameWidth = measured?.width ?? screen.width;
-  const frameHeight = measured?.height ?? screen.height;
-  // Subscribed so that the end of a scroll or entrance renders this piece,
+  const windowFrame = useBackdropFrame();
+  // Subscribed so that the end of a screen's entrance renders this piece,
   // which measures it again (see below).
   useGlassSettled();
 
+  // The background the piece lies on: inside a screen, that screen's own;
+  // outside (the tab bar), the one all screens share, which until it has been
+  // laid out is taken to fill the window.
+  const root = scene?.root;
+  const frameX = root ? 0 : (windowFrame?.x ?? 0);
+  const frameY = root ? 0 : (windowFrame?.y ?? 0);
+  const frameWidth = root
+    ? (scene?.size?.width ?? screen.width)
+    : (windowFrame?.width ?? screen.width);
+  const frameHeight = root
+    ? (scene?.size?.height ?? screen.height)
+    : (windowFrame?.height ?? screen.height);
+
   const anchor = useRef<React.ComponentRef<typeof View>>(null);
   const alive = useRef(true);
+  // The piece's rectangle: on its screen's background, or in the window.
   const [own, setOwn] = useState<Box | null>(null);
   useEffect(() => {
     alive.current = true;
@@ -228,99 +183,86 @@ function PaintedCopy({
     };
   }, []);
   const measure = useCallback(() => {
-    anchor.current?.measureInWindow((x, y, width, h) => {
-      if (!alive.current || !(width > 0) || !(h > 0)) return;
-      const next = { x, y, width, height: h };
+    const keep = (x: number, y: number, width: number, height: number) => {
+      if (!alive.current || !(width > 0) || !(height > 0)) return;
+      const next = { x, y, width, height };
       setOwn((old) => (old && sameBox(old, next) ? old : next));
-    });
-  }, []);
+    };
+    const host = root?.current;
+    // measureLayout gives the place in the layout: it leaves out transforms
+    // and scrolling, which is exactly what is wanted here.
+    if (host) anchor.current?.measureLayout(host, keep, () => {});
+    else anchor.current?.measureInWindow(keep);
+  }, [root]);
   // Measured on layout and after every render of the piece: a new window
-  // size, a change on the screen around it, or a scroll or entrance ending
-  // all render it again. Nothing here runs per animation frame.
+  // size, a change on the screen around it or a screen coming to rest all
+  // render it again. Nothing here runs per animation frame.
   const sliding = !!slide;
   useEffect(() => {
     if (!sliding) measure();
   });
-  useEffect(() => {
-    if (own) onRect?.(own);
-  }, [own, onRect]);
 
   // A sliding piece takes its place from the panel around it instead.
   const slideX = slide?.x ?? 0;
   const slideY = slide?.y ?? 0;
-  const span = slide?.span ?? 0;
-  const rect = useMemo<Box | null>(
+  const place = useMemo(
     () =>
       sliding
-        ? panel && span > 0 && height > 0
-          ? {
-              x: panel.x + slideX,
-              y: panel.y + slideY,
-              width: span,
-              height,
-            }
+        ? panel
+          ? { x: panel.x + slideX, y: panel.y + slideY }
           : null
-        : own,
-    [sliding, panel, slideX, slideY, span, height, own],
+        : own
+          ? { x: own.x - frameX, y: own.y - frameY }
+          : null,
+    [sliding, panel, slideX, slideY, own, frameX, frameY],
   );
-  // The copy must stay still on the screen: it moves against the slide of a
-  // sliding piece and against the screen's entrance rise. While the screen
-  // rises the piece hangs a little below its copy, so the copy is drawn that
-  // much taller.
-  const offset = slide?.offset;
-  const rise = scene?.rise;
-  const room = rise ? SCREEN_RISE : 0;
-  const drawing = useMemo(() => {
-    if (!rect) return null;
-    const width = rect.width;
-    const height = rect.height + room;
-    const place = paintedPlacement(
-      { x: frameX, y: frameY, width: frameWidth, height: frameHeight },
-      { x: rect.x, y: rect.y, width, height },
-    );
-    const strokes = ribbonStrokes(variant, c.ribbons);
-    return {
-      width,
-      height,
-      place,
-      sharp: strokesNear(strokes, place.area),
-      soft: frostedStrokes(strokes, place.area, GLASS_BLUR / place.scale),
-    };
-  }, [rect, room, frameX, frameY, frameWidth, frameHeight, variant, c.ribbons]);
-  const still = useMemo(() => {
-    const transform: Animated.WithAnimatedValue<
-      { translateX: number } | { translateY: number }
-    >[] = [];
-    if (offset) transform.push({ translateX: Animated.multiply(offset, -1) });
-    if (rise) transform.push({ translateY: Animated.multiply(rise, -1) });
-    return transform.length > 0 ? { transform } : undefined;
-  }, [offset, rise]);
+  const placeX = place?.x;
+  const placeY = place?.y;
+  useEffect(() => {
+    if (onRect && placeX !== undefined && placeY !== undefined)
+      onRect({ x: placeX, y: placeY, width: 0, height: 0 });
+  }, [onRect, placeX, placeY]);
 
+  const rise = scene?.rise;
+  const hold = useMemo(() => {
+    const transform: Animated.WithAnimatedValue<
+      { translateX: number } | { translateY: number } | { scale: number }
+    >[] = slide ? [...slide.counter] : counter ? [...counter] : [];
+    if (rise) transform.push({ translateY: Animated.multiply(rise, -1) });
+    if (scrollY) transform.push({ translateY: scrollY });
+    return transform.length > 0 ? { transform } : undefined;
+  }, [slide, counter, rise, scrollY]);
+
+  const images = BACKDROP_IMAGES[dark ? "dark" : "light"][variant];
   const inset = RIM + EDGE;
+  const picture = (source: ImageSourcePropType, by: number) =>
+    place && (
+      <Animated.View style={[StyleSheet.absoluteFill, hold]}>
+        <Image
+          source={source}
+          resizeMode="cover"
+          fadeDuration={0}
+          accessible={false}
+          style={{
+            position: "absolute",
+            left: -place.x - by,
+            top: -place.y - by,
+            width: frameWidth,
+            height: frameHeight,
+          }}
+        />
+      </Animated.View>
+    );
   return (
     <>
-      <Animated.View
-        style={[
-          styles.copy,
-          { width: sliding ? span : "100%", bottom: -room },
-          still,
-        ]}
-      >
-        <View
-          ref={anchor}
-          collapsable={false}
-          onLayout={sliding ? undefined : measure}
-          style={[styles.anchor, { bottom: room }]}
-        />
-        {drawing && (
-          <BackdropCopy
-            width={drawing.width}
-            height={drawing.height}
-            place={drawing.place}
-            strokes={drawing.sharp}
-          />
-        )}
-      </Animated.View>
+      <View
+        ref={anchor}
+        collapsable={false}
+        onLayout={sliding ? undefined : measure}
+        pointerEvents="none"
+        style={StyleSheet.absoluteFill}
+      />
+      {picture(images.sharp, 0)}
       <View
         style={{
           position: "absolute",
@@ -332,27 +274,7 @@ function PaintedCopy({
           overflow: "hidden",
         }}
       >
-        {drawing && (
-          <Animated.View
-            style={[
-              styles.copy,
-              {
-                left: -inset,
-                top: -inset,
-                width: drawing.width,
-                height: drawing.height,
-              },
-              still,
-            ]}
-          >
-            <BackdropCopy
-              width={drawing.width}
-              height={drawing.height}
-              place={drawing.place}
-              strokes={drawing.soft}
-            />
-          </Animated.View>
-        )}
+        {picture(images.soft, inset)}
       </View>
     </>
   );
@@ -366,6 +288,7 @@ function GlassFill({
   solid = false,
   painted = false,
   slide,
+  counter,
   onRect,
 }: {
   tone: GlassPanelTone;
@@ -374,12 +297,14 @@ function GlassFill({
   radius: number;
   solid?: boolean;
   /**
-   * Painted: the piece draws a blurred copy of the page background behind
-   * its fill, which only lines up while the piece does not scroll. Plain
-   * (the default): the see-through fill, edge, rim and grain only.
+   * Painted: the piece shows the blurred page background behind its fill and
+   * holds it still while the piece moves. Plain (the default): the
+   * see-through fill, edge, rim and grain only.
    */
   painted?: boolean;
   slide?: GlassSlide;
+  /** Undoes the piece's own press movement; see GlassCounter. */
+  counter?: GlassCounter;
   onRect?: (rect: Box) => void;
 }) {
   const { dark } = useTheme();
@@ -403,6 +328,10 @@ function GlassFill({
         { borderRadius: radius, backgroundColor: base, overflow: "hidden" },
       ]}
       pointerEvents="none"
+      // A painted piece is several see-through layers that seldom change.
+      // Kept as one texture, they are not drawn again for every frame of
+      // something that moves on top of them (Home's floating banana).
+      renderToHardwareTextureAndroid={painted}
       onLayout={(event) => {
         const { width, height } = event.nativeEvent.layout;
         setSize((prev) =>
@@ -415,8 +344,8 @@ function GlassFill({
       {painted && (
         <PaintedCopy
           radius={radius}
-          height={size?.h ?? 0}
           slide={slide}
+          counter={counter}
           onRect={onRect}
         />
       )}
@@ -687,11 +616,11 @@ export function GlassPanel({
   /** Near-opaque fill so nothing behind it reads through (tab bar). */
   solid?: boolean;
   /**
-   * Paints a blurred copy of the page background behind the fill. Only for
-   * panels that do not scroll; a painted panel is opaque.
+   * Shows the blurred page background behind the fill; a painted panel is
+   * opaque.
    */
   painted?: boolean;
-  /** For a painted panel that slides inside another painted panel. */
+  /** For a painted panel that moves inside another painted panel. */
   slide?: GlassSlide;
   /** Which shadow to cast; small glass by default. */
   shadow?: keyof Palette["shadows"];
@@ -966,10 +895,7 @@ export function GlassSurface({
   hint?: string;
   minHeight: number;
   radius: number;
-  /**
-   * Paints a blurred copy of the page background behind the fill. Only for
-   * controls that do not scroll with the content.
-   */
+  /** Shows the blurred page background behind the fill. */
   painted?: boolean;
   style?: StyleProp<ViewStyle>;
   contentStyle?: StyleProp<ViewStyle>;
@@ -979,6 +905,16 @@ export function GlassSurface({
   const reduced = useReducedMotion();
   const inert = disabled || busy;
   const press = usePressGlass({ disabled: inert, onPress, reduced });
+  // The press transform below, undone in reverse order: what is seen through
+  // the glass stays still while the glass shrinks and follows the finger.
+  const counter = useMemo<GlassCounter>(
+    () => [
+      { translateY: Animated.multiply(press.shiftY, -1) },
+      { translateX: Animated.multiply(press.shiftX, -1) },
+      { scale: Animated.divide(1, press.scale) },
+    ],
+    [press.shiftX, press.shiftY, press.scale],
+  );
   const glassTone: GlassTone = tone === "clear" ? "secondary" : tone;
   const patchId = useSvgId("patch");
   const darkenTint = c.glass.darken;
@@ -1019,6 +955,7 @@ export function GlassSurface({
           highlight
           radius={radius}
           painted={painted}
+          counter={painted ? counter : undefined}
         />
         <Animated.View
           pointerEvents="none"
@@ -1217,7 +1154,6 @@ const styles = StyleSheet.create({
     right: -BORDER,
     bottom: -BORDER,
   },
-  copy: { position: "absolute", left: 0, top: 0 },
   layers: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0 },
   // Inside the card's border, over its fill and under its content.
   pressed: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0 },
@@ -1228,8 +1164,6 @@ const styles = StyleSheet.create({
     width: "100%",
     height: "100%",
   },
-  // Kept as tall as the piece itself, not as the taller copy drawn in it.
-  anchor: { position: "absolute", left: 0, top: 0, right: 0 },
   content: { flex: 1, alignItems: "center", justifyContent: "center" },
   row: {
     flex: 1,

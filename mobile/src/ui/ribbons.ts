@@ -1,8 +1,8 @@
 // Background ribbons: three curved bands drawn as thick round-capped strokes in
-// a 390 x 844 box. This file holds the values and the list of strokes to draw;
-// backdrop.tsx draws them. The second half works out the copy of the background
-// that a glass piece paints behind itself (glass.tsx draws it). The values and
-// the geometry are checked in tests/ribbons.test.ts.
+// a 390 x 844 box. This file holds the values and the list of strokes; the
+// second half turns them into the drawing of the whole page background, which
+// scripts/render-backdrops.js renders into the images in assets/backdrop. The
+// values and the drawing are checked in tests/ribbons.test.ts.
 export type RibbonName = "top" | "middle" | "bottom";
 /** "home" is the striped version with hairlines; "calm" is the quiet one. */
 export type RibbonVariant = "home" | "calm";
@@ -178,248 +178,138 @@ export function ribbonStrokes(
 }
 
 // ---------------------------------------------------------------------------
-// The painted copy behind a glass piece.
+// The page background as a drawing.
 //
-// There is no real see-through blur, so a glass piece draws its own blurred
-// copy of the page background exactly where the real one is. The background
-// is fixed to the screen, so the piece only needs its own rectangle and the
-// rectangle of the background to find the matching part.
-//
-// The blur is not an SVG filter: on Android react-native-svg reads
-// stdDeviation as raw pixels and caps the blur radius at 25 of them (about
-// 3.5 dp on a 3x screen), far less than the design asks for. Each band is
-// drawn instead as a stack of see-through strokes of growing width, which
-// gives the same soft edge on every platform and at every pixel density.
+// The background is rendered ahead of time into images: a sharp one that every
+// screen shows (backdrop.tsx), and a blurred one that glass shows behind its
+// fill (glass.tsx). There is no real see-through blur in the app: a glass piece
+// shows the blurred image exactly where the real background is and holds it
+// still while the piece itself moves. One image for all pieces also means the
+// background is never drawn again while the app runs.
 
 export type Box = { x: number; y: number; width: number; height: number };
 
-/** The glow layer of the page background: a box stretched over the screen. */
+/** The glow layer of the page background: a box stretched over the frame. */
 export const GLOW_BOX = 100;
-/** Blur of the painted copy, in dp. */
+/** Blur of the background seen through glass, in dp of the design frame. */
 export const GLASS_BLUR = 12;
-/** Strokes drawn for one full-strength band of the painted copy. */
-export const SOFT_STEPS = 10;
-/** The painted copy is a little more saturated than the background. */
+/** Seen through glass, the background is a little more saturated. */
 export const GLASS_SATURATION = 1.15;
 
-export type PaintedPlacement = {
-  /** A ribbon box point (bx, by) is drawn at (x + bx * scale, y + by * scale). */
-  scale: number;
-  x: number;
-  y: number;
-  /** A glow box point is drawn at (glowX + gx * glowScaleX, glowY + gy * glowScaleY). */
-  glowScaleX: number;
-  glowScaleY: number;
-  glowX: number;
-  glowY: number;
-  /** The part of the ribbon box that lies behind the piece. */
-  area: Box;
+/** A soft ellipse of colour; positions and sizes are percentages of the frame. */
+export type Glow = {
+  cx: number;
+  cy: number;
+  rx: number;
+  ry: number;
+  color: string;
+  alpha: number;
 };
 
+/** What lies under the ribbons: the canvas colour and two or three glows. */
+export const PAGE: Record<
+  RibbonScheme,
+  { canvas: string; glows: readonly Glow[] }
+> = {
+  light: {
+    canvas: "#F5F9F3",
+    glows: [
+      { cx: 88, cy: 2, rx: 72, ry: 38, color: "#C9EDBE", alpha: 1 },
+      { cx: 6, cy: 98, rx: 66, ry: 36, color: "#E2F3B4", alpha: 1 },
+      { cx: 100, cy: 72, rx: 60, ry: 30, color: "#D4F0E2", alpha: 1 },
+    ],
+  },
+  dark: {
+    canvas: "#0A0C0B",
+    glows: [
+      { cx: 88, cy: 0, rx: 72, ry: 36, color: "#2E8B57", alpha: 0.3 },
+      { cx: 4, cy: 100, rx: 62, ry: 32, color: "#80AA3C", alpha: 0.16 },
+    ],
+  },
+};
+
+/** "sharp" is the page background itself; "soft" is how glass shows it. */
+export type BackdropKind = "sharp" | "soft";
+
 /**
- * Where a glass piece draws the page background so that its copy lines up
- * with the real one. `frame` is the rectangle of the page background and
- * `piece` the rectangle of the glass piece, both in window coordinates; the
- * result is in the piece's own coordinates (its top-left corner is 0, 0).
- * The ribbon box covers the frame like `xMidYMid slice`; the glow box is
- * stretched over it.
+ * Pixels per dp of the design frame in the rendered images. The sharp image is
+ * drawn for a 3x screen; the soft one holds no detail finer than its blur.
  */
-export function paintedPlacement(frame: Box, piece: Box): PaintedPlacement {
-  const scale = Math.max(
-    frame.width / RIBBON_BOX.width,
-    frame.height / RIBBON_BOX.height,
-  );
-  const left = frame.x + (frame.width - RIBBON_BOX.width * scale) / 2;
-  const top = frame.y + (frame.height - RIBBON_BOX.height * scale) / 2;
+export const BACKDROP_SCALE: Record<BackdropKind, number> = {
+  sharp: 3,
+  soft: 1.5,
+};
+
+/** Everything is drawn this far past the frame, so a blur has no dark rim. */
+const BLEED = 120;
+
+/** The pixel size of a rendered background image. */
+export function backdropSize(kind: BackdropKind) {
   return {
-    scale,
-    x: left - piece.x,
-    y: top - piece.y,
-    glowScaleX: frame.width / GLOW_BOX,
-    glowScaleY: frame.height / GLOW_BOX,
-    glowX: frame.x - piece.x,
-    glowY: frame.y - piece.y,
-    area: {
-      x: (piece.x - left) / scale,
-      y: (piece.y - top) / scale,
-      width: piece.width / scale,
-      height: piece.height / scale,
-    },
+    width: RIBBON_BOX.width * BACKDROP_SCALE[kind],
+    height: RIBBON_BOX.height * BACKDROP_SCALE[kind],
   };
 }
 
-type Point = { x: number; y: number };
-const pointCache = new Map<string, Point[]>();
-
 /**
- * Points along a ribbon path, `perCurve` for each curve after the start
- * point. Reads the absolute M, C and S commands the ribbon paths use.
+ * The page background as an SVG document: canvas colour, glows, then the
+ * ribbons. The calm ribbons are blurred slightly, as the design has them; the
+ * soft kind blurs and saturates the whole picture on top of that.
  */
-export function ribbonPoints(d: string, perCurve = 24): Point[] {
-  const key = `${perCurve}:${d}`;
-  const cached = pointCache.get(key);
-  if (cached) return cached;
-  const tokens = d.match(/[A-Za-z]|-?\d*\.?\d+/g) ?? [];
-  const points: Point[] = [];
-  let at: Point = { x: 0, y: 0 };
-  let lastControl: Point = at;
-  let i = 0;
-  const read = (): Point => {
-    const x = Number(tokens[i]);
-    const y = Number(tokens[i + 1]);
-    i += 2;
-    return { x, y };
-  };
-  while (i < tokens.length) {
-    const command = tokens[i];
-    i += 1;
-    if (command === "M") {
-      at = read();
-      lastControl = at;
-      points.push(at);
-    } else if (command === "C" || command === "S") {
-      // S continues smoothly: its first control point mirrors the last one.
-      const first =
-        command === "C"
-          ? read()
-          : { x: 2 * at.x - lastControl.x, y: 2 * at.y - lastControl.y };
-      const second = read();
-      const end = read();
-      for (let step = 1; step <= perCurve; step += 1) {
-        const t = step / perCurve;
-        const u = 1 - t;
-        const a = u * u * u;
-        const b = 3 * u * u * t;
-        const c = 3 * u * t * t;
-        const e = t * t * t;
-        points.push({
-          x: a * at.x + b * first.x + c * second.x + e * end.x,
-          y: a * at.y + b * first.y + c * second.y + e * end.y,
-        });
-      }
-      lastControl = second;
-      at = end;
-    } else break;
-  }
-  pointCache.set(key, points);
-  return points;
-}
-
-/** Room for the gaps between the sampled points of a path, in box units. */
-const SAMPLE_SLACK = 10;
-
-/**
- * The strokes that come within `reach` box units of an area of the ribbon
- * box, in the same order. A glass piece only draws these.
- */
-export function strokesNear(
-  strokes: readonly RibbonStroke[],
-  area: Box,
-  reach = 0,
-): RibbonStroke[] {
-  return strokes.filter((stroke) => {
-    const limit = stroke.width / 2 + reach + SAMPLE_SLACK;
-    return ribbonPoints(stroke.d).some((point) => {
-      const y = point.y + stroke.dy;
-      const dx = Math.max(area.x - point.x, 0, point.x - area.x - area.width);
-      const dy = Math.max(area.y - y, 0, y - area.y - area.height);
-      return dx * dx + dy * dy <= limit * limit;
-    });
-  });
-}
-
-/** Share of a bell curve below z (Abramowitz and Stegun 7.1.26). */
-function bellBelow(z: number): number {
-  const t = 1 / (1 + (0.3275911 * Math.abs(z)) / Math.SQRT2);
-  const tail =
-    ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) *
-      t +
-      0.254829592) *
-    t *
-    Math.exp((-z * z) / 2);
-  return z >= 0 ? 1 - tail / 2 : tail / 2;
-}
-
-/** Blurred strokes fainter than this are left out. */
-const SOFT_MIN = 0.02;
-
-/**
- * Replaces each stroke by a stack of see-through strokes, widest first, that
- * together look like the stroke blurred by `sigma` (a Gaussian blur, in the
- * same units as the widths). A full-strength band becomes `steps` strokes; a
- * band so thin that the blur mostly washes it out becomes fewer, or none.
- */
-export function softStrokes(
-  strokes: readonly RibbonStroke[],
-  sigma: number,
-  steps = SOFT_STEPS,
-): RibbonStroke[] {
-  if (!(sigma > 0) || steps < 1) return [...strokes];
-  const soft: RibbonStroke[] = [];
-  for (const stroke of strokes) {
-    const half = stroke.width / 2;
-    // Strength of the blurred band at a distance from its centre line.
-    const strength = (distance: number) =>
-      bellBelow((half - distance) / sigma) -
-      bellBelow((-half - distance) / sigma);
-    const peak = strength(0);
-    if (peak * stroke.opacity < SOFT_MIN) continue;
-    const count = Math.max(1, Math.round(steps * peak));
-    let reached = 0;
-    for (let step = 1; step <= count; step += 1) {
-      // The strength falls with distance: find where it passes this level.
-      const level = (peak * (step - 0.5)) / count;
-      let near = 0;
-      let far = half + 6 * sigma;
-      for (let i = 0; i < 40; i += 1) {
-        const middle = (near + far) / 2;
-        if (strength(middle) > level) near = middle;
-        else far = middle;
-      }
-      // Strokes lie on top of each other, so each adds what is still missing.
-      const next = (peak * step) / count;
-      const alpha = next >= 1 ? 1 : 1 - (1 - next) / (1 - reached);
-      reached = next;
-      soft.push({
-        ...stroke,
-        width: Math.round((near + far) * 100) / 100,
-        opacity: Math.round(alpha * stroke.opacity * 1000) / 1000,
-      });
-    }
-  }
-  return soft;
-}
-
-/** Moves "#RRGGBB" away from its own grey; amount 1 keeps it, 0 gives grey. */
-export function saturate(colour: string, amount: number): string {
-  const channels = [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16));
-  const [r = 0, g = 0, b = 0] = channels;
-  const grey = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+export function backdropSvg(
+  scheme: RibbonScheme,
+  variant: RibbonVariant,
+  kind: BackdropKind,
+): string {
+  const { width: w, height: h } = RIBBON_BOX;
+  const size = backdropSize(kind);
+  const page = PAGE[scheme];
+  const region = `x="${-BLEED}" y="${-BLEED}" width="${w + 2 * BLEED}" height="${h + 2 * BLEED}"`;
+  const gradients = page.glows
+    .map(
+      (glow, i) =>
+        `<radialGradient id="glow${i}" cx="0.5" cy="0.5" r="0.5">` +
+        `<stop offset="0" stop-color="${glow.color}" stop-opacity="${glow.alpha}"/>` +
+        `<stop offset="0.72" stop-color="${glow.color}" stop-opacity="0"/>` +
+        `<stop offset="1" stop-color="${glow.color}" stop-opacity="0"/>` +
+        `</radialGradient>`,
+    )
+    .join("");
+  const glows = page.glows
+    .map(
+      (glow, i) =>
+        `<ellipse cx="${(glow.cx * w) / GLOW_BOX}" cy="${(glow.cy * h) / GLOW_BOX}" ` +
+        `rx="${(glow.rx * w) / GLOW_BOX}" ry="${(glow.ry * h) / GLOW_BOX}" fill="url(#glow${i})"/>`,
+    )
+    .join("");
+  const strokes = ribbonStrokes(variant, RIBBON_COLOURS[scheme])
+    .map(
+      (stroke) =>
+        `<path d="${stroke.d}" fill="none" stroke="${stroke.color}" ` +
+        `stroke-width="${stroke.width}" stroke-linecap="round" opacity="${stroke.opacity}"` +
+        (stroke.dy ? ` transform="translate(0 ${stroke.dy})"` : "") +
+        `/>`,
+    )
+    .join("");
+  const calm = variant === "calm";
+  const soft = kind === "soft";
   return (
-    "#" +
-    channels
-      .map((value) => {
-        const moved = Math.round(grey + (value - grey) * amount);
-        return Math.min(255, Math.max(0, moved)).toString(16).padStart(2, "0");
-      })
-      .join("")
-      .toUpperCase()
-  );
-}
-
-/**
- * The blurred, slightly more saturated strokes a glass piece paints behind
- * itself: only the ones that reach the piece's area of the ribbon box.
- */
-export function frostedStrokes(
-  strokes: readonly RibbonStroke[],
-  area: Box,
-  sigma: number,
-): RibbonStroke[] {
-  return softStrokes(strokesNear(strokes, area, 3 * sigma), sigma).map(
-    (stroke) => ({
-      ...stroke,
-      color: saturate(stroke.color, GLASS_SATURATION),
-    }),
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}" viewBox="0 0 ${w} ${h}">` +
+    `<defs>${gradients}` +
+    (calm
+      ? `<filter id="calm" filterUnits="userSpaceOnUse" ${region}>` +
+        `<feGaussianBlur stdDeviation="${CALM_BLUR}"/></filter>`
+      : "") +
+    (soft
+      ? `<filter id="soft" filterUnits="userSpaceOnUse" ${region} color-interpolation-filters="sRGB">` +
+        `<feGaussianBlur stdDeviation="${GLASS_BLUR}"/>` +
+        `<feColorMatrix type="saturate" values="${GLASS_SATURATION}"/></filter>`
+      : "") +
+    `</defs>` +
+    `<g${soft ? ` filter="url(#soft)"` : ""}>` +
+    `<rect ${region} fill="${page.canvas}"/>` +
+    glows +
+    `<g${calm ? ` filter="url(#calm)"` : ""}>${strokes}</g>` +
+    `</g></svg>`
   );
 }
