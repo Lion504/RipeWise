@@ -26,6 +26,7 @@ import {
   type DisplayError,
 } from "./components";
 import { Icon } from "./icons";
+import { modeIcon } from "./modeIcon";
 import {
   EmptyCard,
   GroupedCard,
@@ -151,7 +152,7 @@ function ModeChip({ sample }: { sample: boolean }) {
       }}
     >
       <Icon
-        name={sample ? "leaf" : onPhone ? "flash" : "laptop"}
+        name={sample ? "leaf" : modeIcon(mode, "laptop")}
         size={16}
         color={c.accent}
       />

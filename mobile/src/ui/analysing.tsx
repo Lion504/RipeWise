@@ -15,7 +15,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import type { Produce, Ripeness } from "../types";
+import type { AppMode, Produce, Ripeness } from "../types";
 import {
   CHIPS,
   CHIP_POP_CURVE,
@@ -31,9 +31,10 @@ import {
   washLayers,
   waveGeometry,
 } from "./analysingWave";
-import { GlassButton } from "./glass";
+import { GlassButton, GlassCard } from "./glass";
 import { Icon } from "./icons";
-import { StageScale } from "./stageScale";
+import { modeIcon } from "./modeIcon";
+import { stepStates, type StepState } from "./stepStates";
 import { MAX_LINE_CHARS, typingPlan, visibleLines } from "./typing";
 import { useReducedMotion, useTheme } from "./theme";
 
@@ -419,6 +420,13 @@ const PHASES = [
   "Matching the stage…",
 ];
 
+/** The step names in the live list, one per phase. */
+const STEP_LABELS = [
+  "Looking at your photo",
+  "Reading colour and spots",
+  "Matching the stage",
+];
+
 /** One-line process note under the title while the request runs. */
 const PHASE_NOTES = [
   "Reading colour and surface",
@@ -430,10 +438,138 @@ const PHASE_NOTES = [
 // Three single lines of the 20 px secondary text style, no gaps.
 const LINES_HEIGHT = 60;
 
+/** Fixed row height, so the card (and Cancel below it) never moves. */
+const STEP_ROW = 26;
+const STEP_PAD = 8;
+// Three rows, the padding above and below, and the card's 1 dp borders.
+const STEPS_HEIGHT = STEP_ROW * 3 + STEP_PAD * 2 + 2;
+
 /** Height of the whole status panel (without the footer Cancel). */
-// The compact stage scale row is 16 high (its label's line height).
 export const ANALYSING_PANEL_HEIGHT =
-  18 + 12 + 28 + 12 + LINES_HEIGHT + 12 + 16;
+  18 + 12 + 28 + 12 + LINES_HEIGHT + 12 + STEPS_HEIGHT;
+
+/** Three dots that light up in turn; still (all shown) with reduced motion. */
+function StepDots({ reduced, color }: { reduced: boolean; color: string }) {
+  const loop = useLoop(1200, !reduced);
+  return (
+    <View style={{ flexDirection: "row", gap: 2, marginLeft: 3 }}>
+      {[0, 1, 2].map((i) => (
+        <Animated.View
+          key={i}
+          style={{
+            width: 4,
+            height: 4,
+            borderRadius: 2,
+            backgroundColor: color,
+            opacity: reduced
+              ? 1
+              : loop.interpolate({
+                  inputRange: [0, i / 3, i / 3 + 0.17, (i + 1) / 3, 1],
+                  outputRange: [0.25, 0.25, 1, 0.25, 0.25],
+                  extrapolate: "clamp",
+                }),
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+
+/** The live list of steps: done, the current one, then the later ones. */
+function LiveSteps({
+  states,
+  reduced,
+  accessibilityLabel,
+}: {
+  states: StepState[];
+  reduced: boolean;
+  accessibilityLabel: string;
+}) {
+  const { colors: c, styles: s } = useTheme();
+  const pulse = useLoop(1400, !reduced);
+  const beat = {
+    opacity: reduced
+      ? 1
+      : pulse.interpolate({
+          inputRange: [0, 0.5, 1],
+          outputRange: [0.55, 1, 0.55],
+        }),
+    transform: [
+      {
+        scale: reduced
+          ? 1
+          : pulse.interpolate({
+              inputRange: [0, 0.5, 1],
+              outputRange: [0.92, 1.06, 0.92],
+            }),
+      },
+    ],
+  };
+  return (
+    <GlassCard
+      accessible
+      accessibilityLabel={accessibilityLabel}
+      style={{
+        height: STEPS_HEIGHT,
+        paddingVertical: STEP_PAD,
+        paddingHorizontal: 14,
+      }}
+    >
+      {states.map((state, i) => (
+        <View
+          key={STEP_LABELS[i]}
+          style={{
+            height: STEP_ROW,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+          }}
+        >
+          <View
+            style={{
+              width: 22,
+              height: 22,
+              alignItems: "center",
+              justifyContent: "center",
+              borderRadius: 11,
+              backgroundColor: state === "done" ? c.soft : "transparent",
+            }}
+          >
+            {state === "done" ? (
+              <Icon name="check" size={14} color={c.accent} />
+            ) : state === "current" ? (
+              <Animated.View style={beat}>
+                <Icon name="ai" size={18} color={c.accent} />
+              </Animated.View>
+            ) : (
+              <View
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: 3,
+                  backgroundColor: c.muted,
+                  opacity: 0.5,
+                }}
+              />
+            )}
+          </View>
+          <Text
+            numberOfLines={1}
+            style={[
+              state === "current"
+                ? { ...s.button, fontSize: 14, lineHeight: 20 }
+                : s.secondary,
+              { color: state === "later" ? c.muted : c.ink },
+            ]}
+          >
+            {STEP_LABELS[i]}
+          </Text>
+          {state === "current" && <StepDots reduced={reduced} color={c.ink} />}
+        </View>
+      ))}
+    </GlassCard>
+  );
+}
 
 /** What the assessment found, typed out once the real result is in. */
 export type AnalysingResult = {
@@ -511,9 +647,9 @@ function TypedLines({
  */
 export function AnalysingPanel({
   modeLabel,
+  mode,
   progress,
   loadingModel = false,
-  produce,
   locked,
   result,
   onCancel,
@@ -521,10 +657,13 @@ export function AnalysingPanel({
   onTyped,
 }: {
   modeLabel: string;
+  /** Picks the icon in front of the label; the generic spark when left out. */
+  mode?: AppMode;
   progress: string;
   /** The model is starting: say so instead of the usual stage titles. */
   loadingModel?: boolean;
-  produce: Produce | null;
+  /** Not read here any more; the caller still passes it. */
+  produce?: Produce | null;
   /** The real stage, once the result is in; the scale locks on it. */
   locked: { ripeness: Ripeness | null } | null;
   /** Lines typed once the result is in. */
@@ -548,6 +687,11 @@ export function AnalysingPanel({
     );
     return () => clearTimeout(timer);
   }, [phase, reduced, locked, loadingModel]);
+  const states = stepStates(
+    phase,
+    STEP_LABELS.length,
+    locked ? "finished" : loadingModel ? "loading" : "running",
+  );
   // A light sweep: the title stays readable (never below 80% opacity).
   const opacity = shimmer.interpolate({
     inputRange: [0, 0.5, 1],
@@ -561,7 +705,11 @@ export function AnalysingPanel({
     <View style={{ gap: 12 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <Animated.View style={{ opacity: reduced ? 1 : sparkle }}>
-          <Icon name="sparkle" size={16} color={c.accent} />
+          <Icon
+            name={mode ? modeIcon(mode, "sparkle") : "sparkle"}
+            size={16}
+            color={c.accent}
+          />
         </Animated.View>
         <Text style={[s.label, { fontSize: 13, color: c.accent }]}>
           {modeLabel}
@@ -588,11 +736,16 @@ export function AnalysingPanel({
           </Text>
         </View>
       )}
-      <StageScale
-        compact
-        produce={produce}
-        active={locked ? locked.ripeness : null}
-        cycling={!locked && !reduced}
+      <LiveSteps
+        states={states}
+        reduced={reduced}
+        accessibilityLabel={
+          locked
+            ? `All ${STEP_LABELS.length} steps done`
+            : loadingModel
+              ? "Loading the model"
+              : `Step ${phase + 1} of ${STEP_LABELS.length}: ${STEP_LABELS[phase]}`
+        }
       />
       <Text
         accessibilityLiveRegion="polite"

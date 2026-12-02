@@ -396,7 +396,7 @@ export function SettingsScreen({
           <SectionLabel>Where the model runs</SectionLabel>
           <GroupedCard inset={70}>
             <RadioRow
-              icon="flash"
+              icon="ai"
               title="On-device AI"
               sub={
                 !app.phone.support.supported

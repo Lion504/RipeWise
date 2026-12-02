@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { useAppController } from "../controller";
 import { Icon, type IconName } from "./icons";
+import { modeIcon } from "./modeIcon";
 import { GlassButton, GlassCard } from "./glass";
 import { rgba, uprightGradient } from "./glassFill";
 import { faceNames, shadowStyle, useReducedMotion, useTheme } from "./theme";
@@ -530,8 +531,12 @@ export function ModePill() {
         borderRadius: 14,
         paddingHorizontal: 12,
         paddingVertical: 6,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
       }}
     >
+      {modeIcon(mode, null) && <Icon name="ai" size={16} color={c.accent} />}
       <Text style={type(600, 13, 18)}>
         {mode === "preview"
           ? "Preview mode"

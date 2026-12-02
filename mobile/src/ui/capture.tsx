@@ -53,6 +53,7 @@ import {
   displayError,
   type DisplayError,
 } from "./components";
+import { modeIcon } from "./modeIcon";
 import { GlassButton, GlassPanel, GlassSurface } from "./glass";
 import { Icon } from "./icons";
 import {
@@ -454,7 +455,11 @@ function HomeArt({
         <GlassPanel tone="secondary" radius={17} style={styles.modeChip}>
           <View style={styles.modeText}>
             <Animated.View style={{ opacity: sparkle }}>
-              <Icon name="sparkle" size={16} color={c.accent} />
+              <Icon
+                name={modeIcon(mode, "sparkle")}
+                size={16}
+                color={c.accent}
+              />
             </Animated.View>
             <Text style={[s.chip, { color: c.ink }]}>
               {mode === "api"
@@ -1222,6 +1227,7 @@ export function ReviewScreen({
           {busy ? (
             <AnalysingPanel
               modeLabel={modeName}
+              mode={mode}
               loadingModel={mode === "phone" && phone.loadState === "loading"}
               progress={locked ? "Assessment ready." : busyCopy}
               produce={locked?.produce ?? null}
