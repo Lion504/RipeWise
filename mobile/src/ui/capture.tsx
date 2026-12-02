@@ -18,6 +18,7 @@ import {
   Text,
   View,
   useWindowDimensions,
+  type LayoutChangeEvent,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
@@ -363,10 +364,15 @@ function HomeArt({
     inputRange: [0, 0.5, 1],
     outputRange: [1, 0.8, 1],
   });
-  const sparkle = twinkle.interpolate({
-    inputRange: [0, 0.5, 1],
-    outputRange: [0.55, 1, 0.55],
-  });
+  // Full strength while it does not twinkle (reduced motion, or another tab
+  // in front); the loop itself rests at its dim end.
+  const twinkling = !reduced && active;
+  const sparkle = twinkling
+    ? twinkle.interpolate({
+        inputRange: [0, 0.5, 1],
+        outputRange: [0.55, 1, 0.55],
+      })
+    : 1;
   const box = bananaBox(width, height);
   // A soft ellipse under the banana's lower edge, sized with the banana.
   const shadowWidth = box.size * 0.92;
@@ -543,9 +549,18 @@ export function CaptureScreen({
   const insets = useSafeAreaInsets();
   const tabSpace = useTabBarSpace();
   // Height of Home's block under the card. It starts as the usual buttons and
-  // is then measured; the camera keeps the last value, so the card it opens
-  // on is the card Home showed.
+  // is then measured; the camera keeps the last value, so its card starts
+  // where Home's did and is never smaller.
   const [lower, setLower] = useState(mode === "preview" ? 124 : 56);
+  // The title blocks are at least TITLE_HEIGHT; with large system fonts they
+  // are taller, and the card gives up that much. Home's and the camera's are
+  // measured apart, so neither is laid out with the other's height.
+  const [homeTitle, setHomeTitle] = useState(TITLE_HEIGHT);
+  const [liveTitle, setLiveTitle] = useState(TITLE_HEIGHT);
+  const measureHomeTitle = (event: LayoutChangeEvent) =>
+    setHomeTitle(Math.round(event.nativeEvent.layout.height));
+  const measureLiveTitle = (event: LayoutChangeEvent) =>
+    setLiveTitle(Math.round(event.nativeEvent.layout.height));
   const [permission, requestPermission, getPermission] = useCameraPermissions();
   const [enabled, setEnabled] = useState(false);
   const [ready, setReady] = useState(false);
@@ -655,7 +670,8 @@ export function CaptureScreen({
 
   const denied = !!permission && !permission.granted && !permission.canAskAgain;
   const live = !!(enabled && permission?.granted && focused);
-  // One card for Home and Camera: same size, same place.
+  // One card for Home and Camera, in the same place; the camera's is the
+  // same size unless Home had more under its card than the shutter row.
   const card = scanCardLayout({
     width,
     height,
@@ -663,6 +679,10 @@ export function CaptureScreen({
     // Until the tab bar has been measured, take its usual height.
     bar: tabSpace > 0 ? tabSpace : TAB_BAR_HEIGHT + insets.bottom,
     lower,
+    title: live ? liveTitle : homeTitle,
+    // A message above the shutter row needs the room back, so the card does
+    // not grow while one is shown.
+    live: live && !message,
   });
   const view = liveWindow(card.width, card.height);
   const compactTips = card.width - 2 * FRAME_INSET < TIP_ROW_WIDTH;
@@ -684,7 +704,8 @@ export function CaptureScreen({
     });
 
   // Home and Camera are one screen with one card, so the card stays where it
-  // is while the camera opens and closes; only what is inside it changes.
+  // is while the camera opens and closes. What is inside it changes, and its
+  // lower edge moves down where Home had more under it than the shutter row.
   return (
     <Screen
       header={<Header title="RipeWise" settings={showSettings} />}
@@ -695,6 +716,8 @@ export function CaptureScreen({
       <View style={styles.page}>
         {live ? (
           <View
+            key="live"
+            onLayout={measureLiveTitle}
             style={[styles.titleBlock, { gap: 4, justifyContent: "center" }]}
           >
             <Text style={s.titleSm}>Fit one item inside the square</Text>
@@ -703,7 +726,11 @@ export function CaptureScreen({
             </Text>
           </View>
         ) : (
-          <View style={[styles.titleBlock, { gap: 8 }]}>
+          <View
+            key="home"
+            onLayout={measureHomeTitle}
+            style={[styles.titleBlock, { gap: 8 }]}
+          >
             <Text style={[s.title, { lineHeight: 38 }]}>How ripe is it?</Text>
             <Text style={[s.secondary, { fontSize: 16, lineHeight: 24 }]}>
               Photograph one fruit or vegetable and see its ripeness stage.
@@ -1181,7 +1208,13 @@ export function ReviewScreen({
                   accessibilityLabel="Current photo for review"
                 />
               )}
-              {busy && <AnalysingOverlay radius={WINDOW_RADIUS} />}
+              {busy && (
+                <AnalysingOverlay
+                  radius={WINDOW_RADIUS}
+                  // Under the sample's "Illustration" badge.
+                  chipTop={sample ? 52 : undefined}
+                />
+              )}
             </FrameWindow>
           </GlassFrame>
         </View>

@@ -117,25 +117,61 @@ describe("scanCardLayout", () => {
       }
   });
 
-  test("the camera opens on a card of the same size and place", () => {
-    // Nothing in the result depends on whether the camera is open: the card
-    // is sized for the taller of Home's block and the camera row.
-    const short = scanCardLayout({
-      width: 393,
-      height: 818,
-      top: 32,
-      bar: BAR,
-      lower: 20,
-    });
-    const none = scanCardLayout({
-      width: 393,
-      height: 818,
-      top: 32,
-      bar: BAR,
-      lower: 0,
-    });
-    expect(short.height).toBe(none.height);
-    expect(short.gap).toBe(none.gap);
+  test("with one button under it, the camera opens on a card of the same size and place", () => {
+    for (const lower of [0, 20, 56, 86]) {
+      const screen = { width: 393, height: 818, top: 32, bar: BAR, lower };
+      const home = scanCardLayout(screen);
+      const camera = scanCardLayout({ ...screen, live: true });
+      expect(camera.height).toBe(home.height);
+      expect(camera.gap).toBe(home.gap);
+      expect(camera.width).toBe(home.width);
+    }
+  });
+
+  test("the camera card never moves and never shrinks; it grows where Home's block was taller", () => {
+    const screens = [
+      { width: 393, height: 818, top: 32, bar: BAR },
+      { width: 360, height: 640, top: 24, bar: BAR },
+      { width: 360, height: 640, top: 24, bar: BAR + 48 },
+    ];
+    for (const screen of screens)
+      for (const lower of [56, 124, TWO_BUTTONS_AND_NOTICE, 168]) {
+        const home = scanCardLayout({ ...screen, lower });
+        const camera = scanCardLayout({ ...screen, lower, live: true });
+        expect(camera.gap).toBe(home.gap);
+        expect(camera.height).toBeGreaterThanOrEqual(home.height);
+        // The card and the camera row still end above the tab bar.
+        const room =
+          screen.height -
+          screen.top -
+          HEADER -
+          TITLE_HEIGHT -
+          screen.bar -
+          CLEARANCE;
+        if (camera.height > 140)
+          expect(
+            camera.gap + camera.height + CAMERA_GAP + SHUTTER,
+          ).toBeLessThanOrEqual(room);
+      }
+    // The case the review found: a small phone with the model card on Home.
+    const small = { width: 360, height: 640, top: 24, bar: BAR, lower: 168 };
+    const home = scanCardLayout(small);
+    const camera = scanCardLayout({ ...small, live: true });
+    expect(liveWindow(camera.width, camera.height).side).toBeGreaterThan(
+      liveWindow(home.width, home.height).side,
+    );
+    expect(liveWindow(camera.width, camera.height).side).toBeGreaterThanOrEqual(
+      200,
+    );
+  });
+
+  test("a taller title block (large system fonts) takes its height from the card", () => {
+    const screen = { width: 393, height: 818, top: 32, bar: BAR, lower: 56 };
+    const usual = scanCardLayout(screen);
+    const large = scanCardLayout({ ...screen, title: TITLE_HEIGHT + 40 });
+    expect(large.height).toBe(usual.height - 40);
+    // A title measured shorter than the least height changes nothing.
+    expect(scanCardLayout({ ...screen, title: 60 })).toEqual(usual);
   });
 
   test("stops shrinking at 140, where the page scrolls instead", () => {

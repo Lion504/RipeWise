@@ -11,7 +11,11 @@ export const FRAME_MAX_HEIGHT = 438;
 export const FRAME_INSET = 12;
 /** Corner radius of whatever sits FRAME_INSET inside the card. */
 export const WINDOW_RADIUS = 25;
-/** Height of the title block above the card, the same on Home and Camera. */
+/**
+ * Least height of the title block above the card, the same on Home and Camera.
+ * Large system fonts make the block taller; the layout then takes its measured
+ * height.
+ */
 export const TITLE_HEIGHT = 102;
 /** Space between the card and the flash and shutter row. */
 export const CAMERA_GAP = 14;
@@ -44,12 +48,19 @@ export type ScanCardLayout = {
 };
 
 /**
- * The size and place of the card, the same for Home and Camera. The card takes
- * the height that is left once the header, the title block, the tab bar and
- * the taller of the two blocks under the card are placed: Home's buttons
+ * The size and place of the card that Home and Camera share. On Home the card
+ * takes the height that is left once the header, the title block, the tab bar
+ * and the taller of the two blocks under the card are placed: Home's buttons
  * (`lower`, as measured) or the camera row. So Home's buttons, the shutter and
- * the tab bar always fit, and opening the camera never moves or resizes the
- * card. Spare height goes to the card first, then to the gaps.
+ * the tab bar always fit. Spare height goes to the card first, then to the
+ * gaps.
+ *
+ * Opening the camera never moves the card and never makes it smaller. In the
+ * usual case, one button under the card, it keeps its size exactly. Where
+ * Home's block is taller than the camera row (two buttons and a notice, or the
+ * model card), the camera card grows downward into the room that block took,
+ * so the live view does not stay small for the sake of buttons that are not
+ * on screen.
  */
 export function scanCardLayout(args: {
   /** The window. */
@@ -61,24 +72,37 @@ export function scanCardLayout(args: {
   bar: number;
   /** Height of Home's block under the card: buttons, notices, messages. */
   lower: number;
+  /** Measured height of the title block; TITLE_HEIGHT when left out. */
+  title?: number;
+  /** Whether the camera is open. */
+  live?: boolean;
 }): ScanCardLayout {
   const lower = Math.max(0, args.lower);
+  const title = Math.max(TITLE_HEIGHT, args.title ?? TITLE_HEIGHT);
   const room = Math.floor(
-    args.height - args.top - HEADER - TITLE_HEIGHT - args.bar - CLEARANCE,
+    args.height - args.top - HEADER - title - args.bar - CLEARANCE,
   );
-  // What must fit under the card at the smallest gap.
-  const under = Math.max(GAP_MIN + lower, CAMERA_GAP + CAMERA_ROW);
-  const height = clamp(
+  const cameraUnder = CAMERA_GAP + CAMERA_ROW;
+  // What must fit under Home's card at the smallest gap.
+  const under = Math.max(GAP_MIN + lower, cameraUnder);
+  const homeHeight = clamp(
     Math.floor(room - GAP_MIN - under),
     CARD_MIN_HEIGHT,
     FRAME_MAX_HEIGHT,
   );
-  const gap = clamp(Math.floor(room - height - under), GAP_MIN, GAP_MAX);
+  const gap = clamp(Math.floor(room - homeHeight - under), GAP_MIN, GAP_MAX);
+  const height = args.live
+    ? clamp(Math.floor(room - gap - cameraUnder), homeHeight, FRAME_MAX_HEIGHT)
+    : homeHeight;
   return {
     width: clamp(args.width - 2 * PAGE_MARGIN, 0, FRAME_MAX_WIDTH),
     height,
     gap,
-    lowerGap: clamp(Math.floor(room - gap - height - lower), GAP_MIN, GAP_MAX),
+    lowerGap: clamp(
+      Math.floor(room - gap - homeHeight - lower),
+      GAP_MIN,
+      GAP_MAX,
+    ),
   };
 }
 

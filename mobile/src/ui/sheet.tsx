@@ -78,7 +78,7 @@ export function BottomSheet({
             accessibilityViewIsModal
             style={[
               {
-                // See-through, with a light line along the top edge.
+                // Nearly solid, with a light line along the top edge.
                 backgroundColor: rgba(c.glass.sheet.fill),
                 borderTopWidth: 1,
                 borderColor: rgba(c.glass.sheet.border),
@@ -92,7 +92,7 @@ export function BottomSheet({
                 alignSelf: "center",
                 maxHeight: "86%",
               },
-              // See-through, so no Android elevation (see shadowStyle).
+              // Not fully solid, so no Android elevation (see shadowStyle).
               shadowStyle(c.shadows.card),
               {
                 transform: [

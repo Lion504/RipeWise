@@ -1,5 +1,6 @@
 import React, {
   createContext,
+  useId,
   useMemo,
   useRef,
   useSyncExternalStore,
@@ -112,6 +113,8 @@ export function Backdrop({ variant = "calm" }: { variant?: RibbonVariant }) {
   // visible), and a whole-screen filter is drawn again every time a screen
   // comes back, which made each tab switch stall for about a quarter second.
   const blurred = variant === "calm" && Platform.OS !== "android";
+  // Ids are document-wide on web, and every screen has a backdrop.
+  const id = `bd${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const root = useRef<React.ComponentRef<typeof View>>(null);
   // Every backdrop fills the same area, so one shared rectangle is enough.
   const report = () =>
@@ -145,7 +148,13 @@ export function Backdrop({ variant = "calm" }: { variant?: RibbonVariant }) {
       >
         <Defs>
           {c.glows.map((glow, i) => (
-            <RadialGradient key={i} id={`glow${i}`} cx="0.5" cy="0.5" r="0.5">
+            <RadialGradient
+              key={i}
+              id={`${id}glow${i}`}
+              cx="0.5"
+              cy="0.5"
+              r="0.5"
+            >
               <Stop
                 offset="0"
                 stopColor={glow.color}
@@ -163,7 +172,7 @@ export function Backdrop({ variant = "calm" }: { variant?: RibbonVariant }) {
             cy={glow.cy}
             rx={glow.rx}
             ry={glow.ry}
-            fill={`url(#glow${i})`}
+            fill={`url(#${id}glow${i})`}
           />
         ))}
       </Svg>
@@ -180,7 +189,7 @@ export function Backdrop({ variant = "calm" }: { variant?: RibbonVariant }) {
             {/* The region is the whole drawing plus a margin, so the blur is
                 not cut off at the screen edges. */}
             <Filter
-              id="ribbonBlur"
+              id={`${id}blur`}
               filterUnits="userSpaceOnUse"
               x="-10%"
               y="-10%"
@@ -191,7 +200,7 @@ export function Backdrop({ variant = "calm" }: { variant?: RibbonVariant }) {
             </Filter>
           </Defs>
         )}
-        <G filter={blurred ? "url(#ribbonBlur)" : undefined}>
+        <G filter={blurred ? `url(#${id}blur)` : undefined}>
           {strokes.map((stroke, i) => (
             <Path
               key={i}

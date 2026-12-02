@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
   MACRO_COLOURS,
-  PANEL_STOPS,
   ROW_BACKGROUNDS,
   contrast,
   luminance,
@@ -43,9 +42,9 @@ describe("nutrition colours (light)", () => {
 describe("nutrition colours", () => {
   for (const theme of ["dark"] as const) {
     const colours = Object.entries(MACRO_COLOURS[theme]);
-    test(`${theme}: ring and bars read at 3:1 against their backgrounds`, () => {
+    test(`${theme}: bars read at 3:1 against the row tracks`, () => {
       for (const [, colour] of colours) {
-        for (const bg of [...PANEL_STOPS[theme], ...ROW_BACKGROUNDS[theme]])
+        for (const bg of ROW_BACKGROUNDS[theme])
           expect(contrast(colour, bg)).toBeGreaterThanOrEqual(3);
       }
     });

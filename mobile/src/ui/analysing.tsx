@@ -301,7 +301,7 @@ function WaveSweep({ width, height }: { width: number; height: number }) {
  * The three chips at the top of the photo. Each pops in at its own time and
  * stays; all three are there at once when reduced motion is on.
  */
-function WaveChips({ reduced }: { reduced: boolean }) {
+function WaveChips({ reduced, top }: { reduced: boolean; top: number }) {
   const { styles: s } = useTheme();
   const pops = useRef(
     CHIPS.map(() => new Animated.Value(reduced ? 1 : 0)),
@@ -327,7 +327,7 @@ function WaveChips({ reduced }: { reduced: boolean }) {
     return () => animation.stop();
   }, [pops, reduced]);
   return (
-    <View style={styles.chips}>
+    <View style={[styles.chips, { top }]}>
       {CHIPS.map((chip, i) => {
         const pop = pops[i];
         if (!pop) return null;
@@ -370,9 +370,12 @@ function WaveChips({ reduced }: { reduced: boolean }) {
  */
 export function AnalysingOverlay({
   radius,
+  chipTop = 14,
 }: {
   /** Corner radius of the photo window the overlay covers. */
   radius: number;
+  /** Where the chips start; lower when a badge sits in the top-left corner. */
+  chipTop?: number;
 }) {
   const reduced = useReducedMotion();
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -403,7 +406,7 @@ export function AnalysingOverlay({
             />
           </View>
           {!reduced && <WaveSweep width={w} height={h} />}
-          <WaveChips reduced={reduced} />
+          <WaveChips reduced={reduced} top={chipTop} />
         </>
       )}
     </View>
@@ -611,7 +614,6 @@ const styles = StyleSheet.create({
   chips: {
     position: "absolute",
     left: 14,
-    top: 14,
     right: 14,
     flexDirection: "row",
     flexWrap: "wrap",

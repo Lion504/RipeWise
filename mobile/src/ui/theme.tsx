@@ -44,8 +44,8 @@ export type GlassTints = {
   onPrimary: string;
   danger: { top: Tint; bottom: Tint };
   /**
-   * The solid green of the old primary button. Glass no longer uses it; check
-   * marks, the selected radio and the chart still read it.
+   * The solid green of the old primary button. Glass no longer uses it; the
+   * History pick box (white tick on it) and the chart still read it.
    */
   primary: { top: Tint; bottom: Tint };
   /** Selected fruit chip: top to bottom, and its 1 dp border. */
