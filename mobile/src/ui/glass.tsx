@@ -83,7 +83,12 @@ const EDGE = 4.5;
  * On a small piece the band is narrower, or the piece reads as a box inside
  * a box: at most this share of the piece's shorter side.
  */
-const EDGE_SHARE = 0.08;
+const EDGE_SHARE = 0.04;
+/**
+ * The inner highlight and shade lines sit just inside the rim, so on a small
+ * piece they read as a second outline; only pieces at least this tall get them.
+ */
+const LINES_MIN = 96;
 function edgeFor(w: number, h: number) {
   return Math.min(EDGE, Math.min(w, h) * EDGE_SHARE);
 }
@@ -445,6 +450,7 @@ function FillLayers({
     fill: "none" as const,
   });
   const lineInset = RIM + 0.75;
+  const lines = highlight && Math.min(w, h) >= LINES_MIN;
   const topFade = Math.min(h / 2, Math.max(radius, 14));
   const glowHeight = Math.min(h * 0.4, 22);
   // The red danger button keeps its old gloss over the top half.
@@ -581,12 +587,20 @@ function FillLayers({
             height={glowHeight}
             fill={`url(#${id}b)`}
           />
-          <Rect {...ring(lineInset)} stroke={`url(#${id}s)`} strokeWidth={1} />
-          <Rect
-            {...ring(lineInset)}
-            stroke={`url(#${id}t)`}
-            strokeWidth={1.5}
-          />
+          {lines && (
+            <>
+              <Rect
+                {...ring(lineInset)}
+                stroke={`url(#${id}s)`}
+                strokeWidth={1}
+              />
+              <Rect
+                {...ring(lineInset)}
+                stroke={`url(#${id}t)`}
+                strokeWidth={1.5}
+              />
+            </>
+          )}
         </>
       )}
       {frosted ? (
