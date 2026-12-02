@@ -1,5 +1,10 @@
-import React, { useMemo } from "react";
-import { StyleSheet, View } from "react-native";
+import React, {
+  createContext,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from "react";
+import { StyleSheet, View, type Animated } from "react-native";
 import Svg, {
   Defs,
   Ellipse,
@@ -13,10 +18,80 @@ import Svg, {
 import { useTheme } from "./theme";
 import {
   CALM_BLUR,
+  GLOW_BOX,
   RIBBON_BOX,
   ribbonStrokes,
+  type Box,
   type RibbonVariant,
 } from "./ribbons";
+
+// What painted glass pieces need to know about the page background: which
+// ribbons the focused screen shows (the tab bar is shared by all tabs), where
+// the background is in the window, and when to measure themselves again.
+type BackdropState = {
+  variant: RibbonVariant;
+  frame: Box | null;
+  settled: number;
+};
+let state: BackdropState = { variant: "calm", frame: null, settled: 0 };
+const listeners = new Set<() => void>();
+
+function change(next: Partial<BackdropState>) {
+  state = { ...state, ...next };
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** Called by the focused screen: the ribbons that are on show now. */
+export function showBackdrop(variant: RibbonVariant) {
+  if (state.variant !== variant) change({ variant });
+}
+
+/**
+ * Asks painted glass pieces to measure their position again. Called when
+ * something has moved them without a new layout: the end of a scroll or of a
+ * screen's entrance.
+ */
+export function settleGlass() {
+  change({ settled: state.settled + 1 });
+}
+
+/** The ribbons of the focused screen; read by glass outside any screen. */
+export function useShownBackdrop(): RibbonVariant {
+  const read = () => state.variant;
+  return useSyncExternalStore(subscribe, read, read);
+}
+
+/** The page background's rectangle in the window, once it has been laid out. */
+export function useBackdropFrame(): Box | null {
+  const read = () => state.frame;
+  return useSyncExternalStore(subscribe, read, read);
+}
+
+/** Changes whenever painted glass should measure itself again. */
+export function useGlassSettled(): number {
+  const read = () => state.settled;
+  return useSyncExternalStore(subscribe, read, read);
+}
+
+/** How far below its place a screen starts its entrance, in px. */
+export const SCREEN_RISE = 12;
+
+/**
+ * Given by a screen to the glass inside it: the screen's own ribbons, and the
+ * entrance animation's downward offset (SCREEN_RISE falling to 0), which a
+ * painted copy moves against so that it stays still on the screen.
+ */
+export const SceneContext = createContext<{
+  variant: RibbonVariant;
+  rise: Animated.AnimatedInterpolation<number> | null;
+} | null>(null);
 
 /**
  * Page background: the canvas colour, two or three very soft green glows and
@@ -34,8 +109,26 @@ export function Backdrop({ variant = "calm" }: { variant?: RibbonVariant }) {
     [variant, c.ribbons],
   );
   const blurred = variant === "calm";
+  const root = useRef<React.ComponentRef<typeof View>>(null);
+  // Every backdrop fills the same area, so one shared rectangle is enough.
+  const report = () =>
+    root.current?.measureInWindow((x, y, width, height) => {
+      if (!(width > 0) || !(height > 0)) return;
+      const old = state.frame;
+      if (
+        !old ||
+        old.x !== x ||
+        old.y !== y ||
+        old.width !== width ||
+        old.height !== height
+      )
+        change({ frame: { x, y, width, height } });
+    });
   return (
     <View
+      ref={root}
+      collapsable={false}
+      onLayout={report}
       pointerEvents="none"
       accessible={false}
       style={[StyleSheet.absoluteFill, { backgroundColor: c.canvas }]}
@@ -43,7 +136,7 @@ export function Backdrop({ variant = "calm" }: { variant?: RibbonVariant }) {
       <Svg
         width="100%"
         height="100%"
-        viewBox="0 0 100 100"
+        viewBox={`0 0 ${GLOW_BOX} ${GLOW_BOX}`}
         preserveAspectRatio="none"
         accessible={false}
       >

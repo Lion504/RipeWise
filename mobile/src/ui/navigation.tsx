@@ -254,9 +254,14 @@ function TabBar({
       onLayout={(event) => onHeight(event.nativeEvent.layout.height)}
       style={[local.wrap, { paddingBottom: 16 + insets.bottom }]}
     >
+      {/* The bar and its lens do not scroll, so both paint a blurred copy of
+          the page background; which ribbons that is comes from the focused
+          screen. */}
       <GlassPanel
         tone="secondary"
         solid
+        painted
+        shadow="bar"
         radius={34}
         style={local.capsule}
         {...pan.panHandlers}
@@ -275,6 +280,14 @@ function TabBar({
           >
             <GlassPanel
               tone="primary"
+              painted
+              slide={{
+                offset: lens,
+                span: rowWidth,
+                // The lens sits inside the capsule's 1 px edge.
+                x: LENS_PAD + 1,
+                y: LENS_PAD + 1,
+              }}
               radius={BAR_ROW / 2}
               style={StyleSheet.absoluteFill}
             />
@@ -289,7 +302,7 @@ function TabBar({
           {state.routes.map((route, i) => {
             const isSelected = selected === i;
             const label = TAB_LABELS[route.name] ?? route.name;
-            const tint = isSelected ? c.onprimary : c.muted;
+            const tint = isSelected ? c.glass.onPrimary : c.tabMuted;
             return (
               <Pressable
                 key={route.key}

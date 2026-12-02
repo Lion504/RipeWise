@@ -900,7 +900,7 @@ export function HistoryScreen({
           navigation.navigate("Compare", { first, second });
         }}
       >
-        <Text style={type(700, 15, 20, c.onprimary)}>Compare</Text>
+        <Text style={type(700, 15, 20, c.glass.onPrimary)}>Compare</Text>
       </GlassSurface>
     </View>
   );

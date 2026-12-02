@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -33,7 +34,13 @@ import { radii, shadowStyle, useReducedMotion, useTheme } from "./theme";
 import { Icon, type IconName } from "./icons";
 import { GlassButton, GlassIconButton } from "./glass";
 import { RipeWiseLogo } from "./logo";
-import { Backdrop } from "./backdrop";
+import {
+  Backdrop,
+  SCREEN_RISE,
+  SceneContext,
+  settleGlass,
+  showBackdrop,
+} from "./backdrop";
 import type { RibbonVariant } from "./ribbons";
 
 export { useReducedMotion } from "./theme";
@@ -112,11 +119,20 @@ export function Screen({
   const { colors: c } = useTheme();
   const reduced = useReducedMotion();
   const enter = useRef(new Animated.Value(reduced ? 1 : 0)).current;
+  const rise = useMemo(
+    () =>
+      enter.interpolate({
+        inputRange: [0, 1],
+        outputRange: [SCREEN_RISE, 0],
+      }),
+    [enter],
+  );
   // The screen fades in and rises 12 px once; the navigator itself does not
   // animate, so two screens are never drawn on top of each other.
   useEffect(() => {
     if (reduced) {
       enter.setValue(1);
+      settleGlass();
       return;
     }
     const animation = Animated.timing(enter, {
@@ -124,9 +140,19 @@ export function Screen({
       duration: 300,
       useNativeDriver: true,
     });
-    animation.start();
+    // Painted glass measures its place again once the screen has come to rest.
+    animation.start(({ finished }) => {
+      if (finished) settleGlass();
+    });
     return () => animation.stop();
   }, [enter, reduced]);
+  // The tab bar is shared by all tabs: tell it which ribbons are behind it.
+  useFocusEffect(
+    useCallback(() => {
+      showBackdrop(backdrop);
+    }, [backdrop]),
+  );
+  const scene = useMemo(() => ({ variant: backdrop, rise }), [backdrop, rise]);
   // Inside the tabs, tabSpace already includes the bottom inset.
   // With a footer, the scroll area ends where the footer begins (a normal
   // column layout, no measuring), and the footer sits 12 px above the tab bar.
@@ -142,14 +168,7 @@ export function Screen({
         local.safe,
         {
           opacity: enter,
-          transform: [
-            {
-              translateY: enter.interpolate({
-                inputRange: [0, 1],
-                outputRange: [12, 0],
-              }),
-            },
-          ],
+          transform: [{ translateY: rise }],
         },
       ]}
     >
@@ -158,6 +177,9 @@ export function Screen({
         {scroll ? (
           <ScrollView
             keyboardShouldPersistTaps="handled"
+            // Painted glass inside the scroll area lines up again afterwards.
+            onScrollEndDrag={settleGlass}
+            onMomentumScrollEnd={settleGlass}
             contentContainerStyle={[
               local.scroll,
               {
@@ -224,20 +246,23 @@ export function Screen({
   return (
     <View style={[local.safe, { backgroundColor: c.canvas }]}>
       <Backdrop variant={backdrop} />
-      {avoidKeyboard && Platform.OS === "android" ? (
-        <KeyboardAvoidingView behavior="height" style={local.safe}>
-          {content}
-        </KeyboardAvoidingView>
-      ) : (
-        content
-      )}
+      <SceneContext.Provider value={scene}>
+        {avoidKeyboard && Platform.OS === "android" ? (
+          <KeyboardAvoidingView behavior="height" style={local.safe}>
+            {content}
+          </KeyboardAvoidingView>
+        ) : (
+          content
+        )}
+      </SceneContext.Provider>
     </View>
   );
 }
 
 /**
  * Screen header. The top-level header shows the RipeWise logo; screens with a
- * back action show the arrow. There is no help button in headers.
+ * back action show the arrow. There is no help button in headers. The header
+ * does not scroll, so its buttons are painted glass.
  */
 export function Header({
   title,
@@ -260,6 +285,7 @@ export function Header({
           onPress={back}
           size={40}
           iconSize={21}
+          painted
         />
       ) : (
         <View style={local.brand}>
@@ -279,6 +305,7 @@ export function Header({
           onPress={settings}
           size={40}
           iconSize={20}
+          painted
         />
       )}
       {more && (
@@ -288,6 +315,7 @@ export function Header({
           onPress={more}
           size={40}
           iconSize={22}
+          painted
         />
       )}
     </View>
@@ -301,6 +329,7 @@ export function IconButton({
   disabled = false,
   size,
   iconSize,
+  painted = false,
 }: {
   icon: IconName;
   label: string;
@@ -310,6 +339,8 @@ export function IconButton({
   disabled?: boolean;
   size?: number;
   iconSize?: number;
+  /** Painted glass; only for buttons that do not scroll with the content. */
+  painted?: boolean;
 }) {
   return (
     <GlassIconButton
@@ -319,6 +350,7 @@ export function IconButton({
       disabled={disabled}
       size={size}
       iconSize={iconSize}
+      painted={painted}
     />
   );
 }
@@ -331,6 +363,7 @@ export function Button({
   disabled = false,
   destructive = false,
   icon,
+  painted = false,
 }: {
   children: string;
   onPress: () => void;
@@ -339,7 +372,14 @@ export function Button({
   disabled?: boolean;
   destructive?: boolean;
   icon?: IconName;
+  /**
+   * Painted glass: draws a blurred copy of the page background behind the
+   * button. Only for buttons that sit still over the background.
+   */
+  painted?: boolean;
 }) {
+  // The primary button is mint glass; GlassButton picks the dark green text
+  // and icon colour that goes with it (white stays on the red danger button).
   return (
     <GlassButton
       variant={destructive ? "danger" : secondary ? "secondary" : "primary"}
@@ -347,6 +387,7 @@ export function Button({
       busy={busy}
       disabled={disabled}
       icon={icon}
+      painted={painted}
     >
       {children}
     </GlassButton>

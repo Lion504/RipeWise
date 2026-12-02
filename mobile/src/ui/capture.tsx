@@ -802,6 +802,7 @@ export function CaptureScreen({
             {mode === "preview" && !denied && (
               <Button
                 secondary
+                painted
                 onPress={() =>
                   navigation.navigate("Review", {
                     photo: SAMPLE_PHOTO,
@@ -849,6 +850,7 @@ export function CaptureScreen({
             )}
             {mainButton === "permission" ? (
               <Button
+                painted
                 onPress={() => {
                   if (Platform.OS === "web") showHelp();
                   else void Linking.openSettings();
@@ -859,11 +861,11 @@ export function CaptureScreen({
                   : "Open phone settings"}
               </Button>
             ) : mainButton === "camera" ? (
-              <Button icon="camera" onPress={() => void openCamera()}>
+              <Button painted icon="camera" onPress={() => void openCamera()}>
                 Open camera
               </Button>
             ) : mainButton !== "none" ? (
-              <Button onPress={() => phone.startDownload(true)}>
+              <Button painted onPress={() => phone.startDownload(true)}>
                 {mainButton === "download"
                   ? "Download model"
                   : mainButton === "resume"
@@ -997,9 +999,9 @@ export function CaptureScreen({
             >
               <View style={styles.shutterInner}>
                 {taking ? (
-                  <ActivityIndicator color="#FFFFFF" />
+                  <ActivityIndicator color={c.glass.onPrimary} />
                 ) : (
-                  <Icon name="camera" size={26} color="#FFFFFF" />
+                  <Icon name="camera" size={26} color={c.glass.onPrimary} />
                 )}
               </View>
             </GlassPanel>
