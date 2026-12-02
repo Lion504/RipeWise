@@ -78,17 +78,19 @@ export type GlassSlide = {
 
 /** Width of the rim, and of the band just inside it. */
 const RIM = 1.5;
-const EDGE = 4.5;
+const EDGE = 2.4;
 /**
  * On a small piece the band is narrower, or the piece reads as a box inside
  * a box: at most this share of the piece's shorter side.
  */
 const EDGE_SHARE = 0.04;
 /**
- * The inner highlight and shade lines sit just inside the rim, so on a small
- * piece they read as a second outline; only pieces at least this tall get them.
+ * The inner highlight and shade lines sit just inside the rim, so they read as
+ * a second outline on any piece; none draws them. The band along the edge is
+ * kept this thin for the same reason: wider, a large frame reads as one frame
+ * inside another.
  */
-const LINES_MIN = 96;
+const LINES_MIN = Infinity;
 function edgeFor(w: number, h: number) {
   return Math.min(EDGE, Math.min(w, h) * EDGE_SHARE);
 }
