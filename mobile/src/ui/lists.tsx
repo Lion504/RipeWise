@@ -11,23 +11,11 @@ import {
 } from "react-native";
 import { useAppController } from "../controller";
 import { Icon, type IconName } from "./icons";
-import { GlassButton } from "./glass";
-import {
-  faceNames,
-  shadowStyle,
-  useReducedMotion,
-  useTheme,
-  type Tint,
-} from "./theme";
+import { GlassButton, GlassCard } from "./glass";
+import { faceNames, shadowStyle, useReducedMotion, useTheme } from "./theme";
 
 // Shared building blocks for the data and support screens: grouped list cards,
 // list rows, a glass segmented control, a switch, info lines, empty states.
-
-export function rgba(tint: Tint): string {
-  const hex = tint.color.replace("#", "");
-  const n = parseInt(hex, 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${tint.opacity})`;
-}
 
 /** Text style with an exact weight, using the loaded font face when there is one. */
 export function useType() {
@@ -88,48 +76,26 @@ function flattenRows(children: ReactNode): ReactNode[] {
   return out;
 }
 
-/** Translucent list card; children are separated by hairlines. */
+/** Glass list card; children are separated by hairlines. */
 export function GroupedCard({
   children,
   style,
   inset = 16,
-  solid = false,
 }: {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   inset?: number;
-  /** White card instead of the translucent glass one (Help, Guide). */
-  solid?: boolean;
 }) {
-  const { colors: c, dark } = useTheme();
   const rows = flattenRows(children);
   return (
-    <View
-      style={[
-        {
-          borderRadius: 24,
-          borderWidth: 1,
-          borderColor: dark ? "rgba(255,255,255,0.12)" : c.line,
-          backgroundColor: solid
-            ? dark
-              ? c.card
-              : "#FFFFFF"
-            : dark
-              ? "rgba(255,255,255,0.07)"
-              : "rgba(255,255,255,0.78)",
-          overflow: "hidden",
-        },
-        shadowStyle(c.shadows.card, solid),
-        style,
-      ]}
-    >
+    <GlassCard style={[{ overflow: "hidden" }, style]}>
       {rows.map((row, i) => (
         <View key={i}>
           {i > 0 && <Divider inset={inset} />}
           {row}
         </View>
       ))}
-    </View>
+    </GlassCard>
   );
 }
 
@@ -560,23 +526,16 @@ export function EmptyCard({
   label?: string;
   compact?: boolean;
 }) {
-  const { colors: c, dark } = useTheme();
+  const { colors: c } = useTheme();
   const type = useType();
   return (
-    <View
-      style={[
-        {
-          alignItems: "center",
-          gap: compact ? 10 : 14,
-          paddingVertical: compact ? 24 : 32,
-          paddingHorizontal: 20,
-          borderRadius: 24,
-          borderWidth: 1,
-          borderColor: dark ? "rgba(255,255,255,0.12)" : c.line,
-          backgroundColor: dark ? c.card : "#FFFFFF",
-        },
-        shadowStyle(c.shadows.card, true),
-      ]}
+    <GlassCard
+      style={{
+        alignItems: "center",
+        gap: compact ? 10 : 14,
+        paddingVertical: compact ? 24 : 32,
+        paddingHorizontal: 20,
+      }}
     >
       <IconTile
         icon={icon}
@@ -599,6 +558,6 @@ export function EmptyCard({
           </GlassButton>
         </View>
       )}
-    </View>
+    </GlassCard>
   );
 }

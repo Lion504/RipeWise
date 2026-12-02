@@ -36,6 +36,8 @@ export type GlassTints = {
   clear: { start: Tint; middle: Tint; end: Tint };
   /** Milky glass of content cards: top to bottom, and its 1 dp border. */
   milky: { top: Tint; bottom: Tint; border: Tint };
+  /** Green-tinted glass: the Result main card and the soft notice cards. */
+  green: { top: Tint; bottom: Tint };
   /** Mint glass: the primary button and the selected tab. */
   mint: { top: Tint; bottom: Tint };
   /** Text and icons on mint glass. */
@@ -72,8 +74,8 @@ export type Palette = {
   onprimary: string;
   soft: string;
   hero: string;
+  /** Opaque surface colour, read by the navigation theme. */
   card: string;
-  cardPressed: string;
   line: string;
   border: string;
   track: string;
@@ -101,9 +103,9 @@ export type Palette = {
     bar: Shadow;
     /** Big clear-glass cards. */
     hero: Shadow;
-    /** Milky content cards. */
+    /** Content cards. */
     milky: Shadow;
-    /** Older opaque cards. */
+    /** The bottom sheet and the unselected fruit chips. */
     card: Shadow;
   };
 };
@@ -145,7 +147,6 @@ export const palettes: { light: Palette; dark: Palette } = {
     soft: "#E4F3DE",
     hero: "#D2EBC8",
     card: "#FFFFFF",
-    cardPressed: "#EEF5EC",
     line: "#E8EFE5",
     border: "#D3E0D0",
     track: "#CBE0C5",
@@ -176,6 +177,10 @@ export const palettes: { light: Palette; dark: Palette } = {
         top: { color: "#FFFFFF", opacity: 0.74 },
         bottom: { color: "#FFFFFF", opacity: 0.58 },
         border: { color: "#FFFFFF", opacity: 0.8 },
+      },
+      green: {
+        top: { color: "#E2F4DA", opacity: 0.8 },
+        bottom: { color: "#CEECC4", opacity: 0.62 },
       },
       mint: {
         top: { color: "#DEF6D4", opacity: 0.56 },
@@ -250,7 +255,6 @@ export const palettes: { light: Palette; dark: Palette } = {
     soft: "#1A1F1C",
     hero: "#232A25",
     card: "#151817",
-    cardPressed: "#1E2421",
     line: "#222725",
     border: "#2F3632",
     track: "#2B322E",
@@ -280,6 +284,10 @@ export const palettes: { light: Palette; dark: Palette } = {
         top: { color: "#FFFFFF", opacity: 0.11 },
         bottom: { color: "#FFFFFF", opacity: 0.05 },
         border: { color: "#FFFFFF", opacity: 0.1 },
+      },
+      green: {
+        top: { color: "#469668", opacity: 0.34 },
+        bottom: { color: "#2C6848", opacity: 0.24 },
       },
       mint: {
         top: { color: "#60CE94", opacity: 0.44 },

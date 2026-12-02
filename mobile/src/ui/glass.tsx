@@ -15,6 +15,7 @@ import {
   Animated,
   Image,
   PanResponder,
+  Pressable,
   StyleSheet,
   Text,
   View,
@@ -36,7 +37,14 @@ import Svg, {
   Rect,
   Stop,
 } from "react-native-svg";
-import { shadowStyle, type Palette, useReducedMotion, useTheme } from "./theme";
+import {
+  radii,
+  shadowStyle,
+  type Palette,
+  useReducedMotion,
+  useTheme,
+} from "./theme";
+import { rgba, uprightGradient } from "./glassFill";
 import { Icon, type IconName } from "./icons";
 import {
   SCREEN_RISE,
@@ -726,6 +734,82 @@ export function GlassPanel({
   );
 }
 
+export type GlassCardTone = "milky" | "green";
+
+/**
+ * The card every content card is built on: milky glass, or the green-tinted
+ * glass of the Result card and the soft notices.
+ *
+ * Cards scroll and long lists hold many of them, so a card is one view: the
+ * fill is a gradient background on that view. It draws no SVG, measures
+ * nothing and keeps no state. It is never painted glass.
+ */
+export function GlassCard({
+  tone = "milky",
+  radius = radii.card,
+  fill,
+  onPress,
+  style,
+  children,
+  ...rest
+}: Omit<ViewProps, "style" | "children"> & {
+  tone?: GlassCardTone;
+  radius?: number;
+  /** A flat colour in place of the glass fill (the error panel). */
+  fill?: string;
+  /** Makes the card a button; it darkens a little while pressed. */
+  onPress?: () => void;
+  style?: StyleProp<ViewStyle>;
+  children?: ReactNode;
+}) {
+  const { colors: c } = useTheme();
+  const surface = useMemo<ViewStyle>(() => {
+    const coat = tone === "green" ? c.glass.green : c.glass.milky;
+    return {
+      // See-through, so no Android elevation (see shadowStyle).
+      ...shadowStyle(c.shadows.milky),
+      borderRadius: radius,
+      borderWidth: BORDER,
+      borderColor: rgba(c.glass.milky.border),
+      ...(fill
+        ? { backgroundColor: fill }
+        : { backgroundImage: uprightGradient(coat.top, coat.bottom) }),
+    };
+  }, [c, tone, radius, fill]);
+  if (!onPress)
+    return (
+      <View {...rest} style={[surface, style]}>
+        {children}
+      </View>
+    );
+  return (
+    <Pressable
+      accessibilityRole="button"
+      {...rest}
+      onPress={onPress}
+      style={[surface, style]}
+    >
+      {({ pressed }) => (
+        <>
+          {pressed && (
+            <View
+              pointerEvents="none"
+              style={[
+                styles.pressed,
+                {
+                  backgroundColor: c.press,
+                  borderRadius: Math.max(0, radius - BORDER),
+                },
+              ]}
+            />
+          )}
+          {children}
+        </>
+      )}
+    </Pressable>
+  );
+}
+
 const SLOP = 12;
 const SHIFT_X = 8;
 const SHIFT_Y = 5;
@@ -1135,6 +1219,8 @@ const styles = StyleSheet.create({
   },
   copy: { position: "absolute", left: 0, top: 0 },
   layers: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0 },
+  // Inside the card's border, over its fill and under its content.
+  pressed: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0 },
   grain: {
     position: "absolute",
     left: 0,

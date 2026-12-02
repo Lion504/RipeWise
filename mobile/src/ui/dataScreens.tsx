@@ -47,7 +47,8 @@ import { StageScale, stageColour } from "./stageScale";
 import { BottomSheet } from "./sheet";
 import { HistoryChart } from "./historyChart";
 import { scansOnDay, weekSummary } from "../historyDays";
-import { GlassChip, GlassSurface } from "./glass";
+import { GlassCard, GlassChip, GlassSurface } from "./glass";
+import { rgba } from "./glassFill";
 import { NutritionContent, ProduceChips } from "./nutrition";
 
 export const ripenessLabels: Record<Ripeness, string> = {
@@ -186,13 +187,15 @@ function ResultContent({
   const savedUri = photo ? null : photoUri(scan.id);
   const warning =
     scan.status === "assessed" ? WARNING : (scan.limitations[0] ?? WARNING);
+  // Small pieces inside the green card: flat milky white, no card of their own.
+  const milky = rgba(c.glass.milky.top);
   const tile = (
     <View
       style={{
         width: 108,
         height: 108,
         borderRadius: 24,
-        backgroundColor: c.card,
+        backgroundColor: milky,
         alignItems: "center",
         justifyContent: "center",
       }}
@@ -220,32 +223,18 @@ function ResultContent({
       </Arrive>
       {!supported ? (
         <Arrive index={1}>
-          <View
-            style={{
-              backgroundColor: c.soft,
-              borderRadius: 28,
-              padding: 24,
-              gap: 12,
-            }}
-          >
+          <GlassCard tone="green" radius={28} style={{ padding: 24, gap: 12 }}>
             <Icon name="info" size={32} color={c.ink} />
             <Text style={type(700, 20, 28)}>No supported fruit found</Text>
             <Text style={type(400, 16, 24)}>
               RipeWise can assess bananas, apples and tomatoes. Try a photo with
               one of them clearly in view.
             </Text>
-          </View>
+          </GlassCard>
         </Arrive>
       ) : (
         <Arrive index={1}>
-          <View
-            style={{
-              backgroundColor: c.soft,
-              borderRadius: 28,
-              padding: 24,
-              gap: 20,
-            }}
-          >
+          <GlassCard tone="green" radius={28} style={{ padding: 24, gap: 20 }}>
             <View
               style={{ flexDirection: "row", alignItems: "center", gap: 16 }}
             >
@@ -279,7 +268,7 @@ function ResultContent({
                     width: 108,
                     height: 108,
                     borderRadius: 24,
-                    backgroundColor: c.card,
+                    backgroundColor: milky,
                   }}
                   accessibilityLabel={
                     sample
@@ -317,7 +306,7 @@ function ResultContent({
                         width: 24,
                         height: 24,
                         borderRadius: 12,
-                        backgroundColor: c.card,
+                        backgroundColor: milky,
                         alignItems: "center",
                         justifyContent: "center",
                       }}
@@ -331,7 +320,7 @@ function ResultContent({
                 ))}
               </View>
             )}
-          </View>
+          </GlassCard>
         </Arrive>
       )}
       <Arrive index={4}>
@@ -845,15 +834,11 @@ export function HistoryScreen({
     : undefined;
   const canLoadMore = hasMoreLocal || (hasMoreRemote && !moreError);
   const pickBar = (
-    <View
+    <GlassCard
       style={{
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
-        backgroundColor: c.card,
-        borderWidth: 1,
-        borderColor: c.line,
-        borderRadius: 24,
         paddingVertical: 10,
         paddingLeft: 20,
         paddingRight: 12,
@@ -902,7 +887,7 @@ export function HistoryScreen({
       >
         <Text style={type(700, 15, 20, c.glass.onPrimary)}>Compare</Text>
       </GlassSurface>
-    </View>
+    </GlassCard>
   );
   return (
     <Screen

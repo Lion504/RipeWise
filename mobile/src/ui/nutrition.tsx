@@ -11,6 +11,7 @@ import Svg, {
 import { useAppController } from "../controller";
 import type { Facts, Produce } from "../types";
 import { Card, openSource, readableDate } from "./components";
+import { GlassCard } from "./glass";
 import { Icon } from "./icons";
 import { InfoLine, useType } from "./lists";
 import { MACRO_COLOURS, PANEL_STOPS, type MacroKey } from "./nutritionColours";
@@ -523,7 +524,7 @@ export function ProduceChips({
 /** Nutrition card for one fruit: panel with ring, rows, source line. */
 export function NutritionContent({ facts }: { facts: Facts }) {
   const { mode } = useAppController();
-  const { colors: c, dark } = useTheme();
+  const { colors: c } = useTheme();
   const type = useType();
   const [active, setActive] = useState<Key | null>(null);
   useEffect(() => setActive(null), [facts.produce]);
@@ -556,18 +557,7 @@ export function NutritionContent({ facts }: { facts: Facts }) {
         </Card>
       )}
       {hasValues && facts.nutrients ? (
-        <View
-          style={[
-            {
-              backgroundColor: dark ? c.card : "#FFFFFF",
-              borderWidth: 1,
-              borderColor: dark ? "rgba(255,255,255,0.1)" : c.line,
-              borderRadius: 24,
-              overflow: "hidden",
-            },
-            shadowStyle(c.shadows.card, true),
-          ]}
-        >
+        <GlassCard style={{ overflow: "hidden" }}>
           <ProducePanel facts={facts} active={active} />
           <NutrientRows facts={facts} active={active} onSelect={select} />
           <View
@@ -600,7 +590,7 @@ export function NutritionContent({ facts }: { facts: Facts }) {
               <Icon name="link" size={18} color={c.accent} />
             </Pressable>
           </View>
-        </View>
+        </GlassCard>
       ) : (
         <Card soft>
           <Text style={type(400, 16, 24)}>

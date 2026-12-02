@@ -15,11 +15,12 @@ import {
 } from "./components";
 import { ripenessLabels } from "./dataScreens";
 import { Arrive } from "./analysing";
+import { GlassCard } from "./glass";
 import { Icon } from "./icons";
 import { IconTile, InfoLine, useType } from "./lists";
 import { stageColour } from "./stageScale";
 import { type HistoryRoutes } from "./routes";
-import { shadowStyle, useTheme } from "./theme";
+import { useTheme } from "./theme";
 
 const shortDate = (value: string) => {
   const date = new Date(value);
@@ -55,7 +56,7 @@ function ScanCard({
   label: string;
   index: number;
 }) {
-  const { colors: c, dark } = useTheme();
+  const { colors: c } = useTheme();
   const type = useType();
   const [failed, setFailed] = useState(false);
   const uri = photoUri(scan.id);
@@ -65,19 +66,7 @@ function ScanCard({
       : c.off;
   return (
     <Arrive index={index} style={{ flex: 1 }}>
-      <View
-        style={[
-          {
-            backgroundColor: dark ? c.card : "#FFFFFF",
-            borderWidth: 1,
-            borderColor: dark ? "rgba(255,255,255,0.1)" : c.line,
-            borderRadius: 24,
-            padding: 12,
-            gap: 10,
-          },
-          shadowStyle(c.shadows.card, true),
-        ]}
-      >
+      <GlassCard style={{ padding: 12, gap: 10 }}>
         {uri && !failed ? (
           <Image
             accessibilityLabel={`Photo of the ${label.toLowerCase()} scan`}
@@ -123,7 +112,7 @@ function ScanCard({
             </Text>
           </View>
         </View>
-      </View>
+      </GlassCard>
     </Arrive>
   );
 }
