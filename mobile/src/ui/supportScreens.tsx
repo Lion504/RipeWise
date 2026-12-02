@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { useAutoDismiss } from "./autoDismiss";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect, useIsFocused } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAppController } from "../controller";
 import { MODEL_TOTAL_MB } from "../onPhone/manifest";
@@ -21,6 +21,7 @@ import {
   type UpdateRowState,
 } from "../appUpdate";
 import { GlassButton, GlassCard, pillSurface } from "./glass";
+import { ShineLabel } from "./shineLabel";
 import { rgba } from "./glassFill";
 import { DownloadProgress, downloadLine } from "./modelDownload";
 import { createApiService, normalizeBackendUrl } from "../services";
@@ -151,6 +152,7 @@ export function SettingsScreen({
   const app = useAppController();
   const { colors: c } = useTheme();
   const type = useType();
+  const isFocused = useIsFocused();
   const [address, setAddress] = useState(app.backendUrl);
   const [pending, setPending] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -406,6 +408,15 @@ export function SettingsScreen({
             <RadioRow
               icon="ai"
               title="On-device AI"
+              titleNode={
+                <ShineLabel
+                  text="On-device AI"
+                  textStyle={type(600, 16, 22)}
+                  iconColor={c.accent}
+                  showIcon={false}
+                  active={isFocused}
+                />
+              }
               sub={
                 !app.phone.support.supported
                   ? `Not supported. ${app.phone.support.reason}`

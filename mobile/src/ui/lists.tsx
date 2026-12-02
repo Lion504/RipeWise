@@ -9,10 +9,11 @@ import {
   type TextStyle,
   type ViewStyle,
 } from "react-native";
+import { useIsFocused } from "@react-navigation/native";
 import { useAppController } from "../controller";
 import { Icon, type IconName } from "./icons";
-import { modeIcon } from "./modeIcon";
-import { GlassButton, GlassCard } from "./glass";
+import { GlassButton, GlassCard, pillSurface } from "./glass";
+import { ShineLabel } from "./shineLabel";
 import { rgba, uprightGradient } from "./glassFill";
 import { faceNames, shadowStyle, useReducedMotion, useTheme } from "./theme";
 
@@ -210,6 +211,7 @@ export function RadioRow({
   checked,
   disabled = false,
   onPress,
+  titleNode,
 }: {
   title: string;
   sub: string;
@@ -217,6 +219,8 @@ export function RadioRow({
   checked: boolean;
   disabled?: boolean;
   onPress: () => void;
+  /** Replaces the visible title (the accessibility label still uses `title`). */
+  titleNode?: ReactNode;
 }) {
   const { colors: c } = useTheme();
   const type = useType();
@@ -242,7 +246,7 @@ export function RadioRow({
     >
       <IconTile icon={icon} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={type(600, 16, 22)}>{title}</Text>
+        {titleNode ?? <Text style={type(600, 16, 22)}>{title}</Text>}
         <Text style={type(400, 14, 20, c.muted)}>{sub}</Text>
       </View>
       <View
@@ -523,11 +527,12 @@ export function ModePill() {
   const { mode } = useAppController();
   const { colors: c } = useTheme();
   const type = useType();
+  const focused = useIsFocused();
   return (
     <View
       style={{
         alignSelf: "flex-start",
-        backgroundColor: c.soft,
+        ...pillSurface(c),
         borderRadius: 14,
         paddingHorizontal: 12,
         paddingVertical: 6,
@@ -536,14 +541,18 @@ export function ModePill() {
         gap: 6,
       }}
     >
-      {modeIcon(mode, null) && <Icon name="ai" size={16} color={c.accent} />}
-      <Text style={type(600, 13, 18)}>
-        {mode === "preview"
-          ? "Preview mode"
-          : mode === "phone"
-            ? "On-device AI"
-            : "Laptop server"}
-      </Text>
+      {mode === "phone" ? (
+        <ShineLabel
+          text="On-device AI"
+          textStyle={type(600, 13, 18)}
+          iconColor={c.accent}
+          active={focused}
+        />
+      ) : (
+        <Text style={type(600, 13, 18)}>
+          {mode === "preview" ? "Preview mode" : "Laptop server"}
+        </Text>
+      )}
     </View>
   );
 }

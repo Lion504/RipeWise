@@ -32,6 +32,7 @@ export function ShineLabel({
   active = true,
   gap = 6,
   onAccent = false,
+  showIcon = true,
 }: {
   text: string;
   textStyle: StyleProp<TextStyle>;
@@ -42,6 +43,8 @@ export function ShineLabel({
   gap?: number;
   /** The letters are the accent colour: use the band colour made for that. */
   onAccent?: boolean;
+  /** False where the row already shows the AI mark in a tile. */
+  showIcon?: boolean;
 }) {
   const { colors: c } = useTheme();
   const reduced = useReducedMotion();
@@ -98,15 +101,20 @@ export function ShineLabel({
 
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap }}>
-      <Animated.View
-        style={
-          running
-            ? { opacity: twinkleOpacity, transform: [{ scale: twinkleScale }] }
-            : undefined
-        }
-      >
-        <Icon name="ai" size={iconSize} color={iconColor} />
-      </Animated.View>
+      {showIcon && (
+        <Animated.View
+          style={
+            running
+              ? {
+                  opacity: twinkleOpacity,
+                  transform: [{ scale: twinkleScale }],
+                }
+              : undefined
+          }
+        >
+          <Icon name="ai" size={iconSize} color={iconColor} />
+        </Animated.View>
+      )}
       <View onLayout={(e) => setWidth(Math.ceil(e.nativeEvent.layout.width))}>
         <Animated.Text style={textStyle}>{text}</Animated.Text>
         {running && (
