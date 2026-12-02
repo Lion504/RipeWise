@@ -20,6 +20,10 @@ export function RipeWiseLogo({ size = 34 }: { size?: number }) {
     <GlassPanel
       tone="brand"
       painted
+      // No top highlight or bottom-right shade line: on this small dark tile
+      // they sit a little inside the edge and leave the weaker rim outside
+      // them looking like a second outline along the top and right.
+      highlight={false}
       radius={Math.round(size * 0.28)}
       style={{ width: size, height: size }}
       accessible={false}
