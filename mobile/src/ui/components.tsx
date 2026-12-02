@@ -27,7 +27,6 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useFocusEffect } from "@react-navigation/native";
 import { AppError } from "../services";
 import { useReducedMotion, useTheme } from "./theme";
@@ -156,6 +155,8 @@ export function Screen({
   // Inside the tabs, tabSpace already includes the bottom inset.
   // With a footer, the scroll area ends where the footer begins (a normal
   // column layout, no measuring), and the footer sits 12 px above the tab bar.
+  // The footer is see-through over the page background, so nothing is drawn
+  // over the seam: content is cut off 12 px above the footer's button.
   const footerBottom = (tabSpace > 0 ? tabSpace : insets.bottom) + 12;
   const bottomSpace = footer
     ? 12
@@ -215,26 +216,6 @@ export function Screen({
               paddingBottom: footerBottom,
             }}
           >
-            <View
-              pointerEvents="none"
-              style={{
-                position: "absolute",
-                left: 0,
-                right: 0,
-                top: -16,
-                height: 16,
-              }}
-            >
-              <Svg width="100%" height="100%" preserveAspectRatio="none">
-                <Defs>
-                  <LinearGradient id="footfade" x1="0" y1="0" x2="0" y2="1">
-                    <Stop offset="0" stopColor={c.canvas} stopOpacity={0} />
-                    <Stop offset="1" stopColor={c.canvas} stopOpacity={0.9} />
-                  </LinearGradient>
-                </Defs>
-                <Rect width="100%" height="100%" fill="url(#footfade)" />
-              </Svg>
-            </View>
             {footer}
           </View>
         )}

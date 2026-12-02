@@ -45,9 +45,19 @@ export type GlassTints = {
   danger: { top: Tint; bottom: Tint };
   /**
    * The solid green of the old primary button. Glass no longer uses it; check
-   * marks, switches, selected chips and the chart still read it.
+   * marks, the selected radio and the chart still read it.
    */
   primary: { top: Tint; bottom: Tint };
+  /** Selected fruit chip: top to bottom, and its 1 dp border. */
+  chipOn: { top: Tint; bottom: Tint; border: Tint };
+  /** Switch track while on, top to bottom. */
+  switchOn: { top: Tint; bottom: Tint };
+  /** Switch knob, top to bottom. */
+  knob: { top: Tint; bottom: Tint };
+  /** Selected segment of the segmented control. */
+  thumb: Tint;
+  /** Bottom sheet surface, and the 1 dp line along its top edge. */
+  sheet: { fill: Tint; border: Tint };
   /** Rim colour; the opacity is the strength of the whole rim gradient. */
   rim: Tint;
   dangerRim: Tint;
@@ -86,6 +96,8 @@ export type Palette = {
   press: string;
   /** Label and icon of a tab that is not selected. */
   tabMuted: string;
+  /** Ring of a radio that is not selected. */
+  radioRing: string;
   // Older names still read by screens that have not been restyled yet.
   leaf: string;
   white: string;
@@ -105,7 +117,7 @@ export type Palette = {
     hero: Shadow;
     /** Content cards. */
     milky: Shadow;
-    /** The bottom sheet and the unselected fruit chips. */
+    /** The bottom sheet. */
     card: Shadow;
   };
 };
@@ -156,6 +168,7 @@ export const palettes: { light: Palette; dark: Palette } = {
     shine: "#3FBF7F",
     press: "rgba(31, 58, 43, 0.07)",
     tabMuted: "#58685D",
+    radioRing: "#A9BDAE",
     leaf: "#88E0A2",
     white: "#FFFFFF",
     warning: "#F4EEDB",
@@ -194,6 +207,24 @@ export const palettes: { light: Palette; dark: Palette } = {
       primary: {
         top: { color: "#267447", opacity: 0.94 },
         bottom: { color: "#145A34", opacity: 0.96 },
+      },
+      chipOn: {
+        top: { color: "#7EDAA4", opacity: 0.82 },
+        bottom: { color: "#58C68C", opacity: 0.68 },
+        border: { color: "#FFFFFF", opacity: 0.9 },
+      },
+      switchOn: {
+        top: { color: "#45C489", opacity: 1 },
+        bottom: { color: "#2FA56C", opacity: 1 },
+      },
+      knob: {
+        top: { color: "#FFFFFF", opacity: 1 },
+        bottom: { color: "#EEF2EE", opacity: 1 },
+      },
+      thumb: { color: "#FFFFFF", opacity: 0.96 },
+      sheet: {
+        fill: { color: "#FAFDF9", opacity: 0.8 },
+        border: { color: "#FFFFFF", opacity: 0.9 },
       },
       rim: { color: "#FFFFFF", opacity: 1 },
       dangerRim: { color: "#FFFFFF", opacity: 0.45 },
@@ -264,6 +295,7 @@ export const palettes: { light: Palette; dark: Palette } = {
     shine: "#9CF0BC",
     press: "rgba(255, 255, 255, 0.07)",
     tabMuted: "#D9E2DC",
+    radioRing: "#9AA39D",
     leaf: "#2A5A3F",
     white: "#151817",
     warning: "#2A2618",
@@ -301,6 +333,24 @@ export const palettes: { light: Palette; dark: Palette } = {
       primary: {
         top: { color: "#1F6B40", opacity: 0.94 },
         bottom: { color: "#125230", opacity: 0.96 },
+      },
+      chipOn: {
+        top: { color: "#56C48A", opacity: 0.72 },
+        bottom: { color: "#2E9660", opacity: 0.6 },
+        border: { color: "#FFFFFF", opacity: 0.28 },
+      },
+      switchOn: {
+        top: { color: "#3FAE70", opacity: 1 },
+        bottom: { color: "#2B8A55", opacity: 1 },
+      },
+      knob: {
+        top: { color: "#FFFFFF", opacity: 1 },
+        bottom: { color: "#EEF2EE", opacity: 1 },
+      },
+      thumb: { color: "#FFFFFF", opacity: 0.18 },
+      sheet: {
+        fill: { color: "#121614", opacity: 0.76 },
+        border: { color: "#FFFFFF", opacity: 0.22 },
       },
       rim: { color: "#FFFFFF", opacity: 0.28 },
       dangerRim: { color: "#FFFFFF", opacity: 0.3 },

@@ -45,4 +45,32 @@ describe("glass fill strings", () => {
       "linear-gradient(to bottom, rgba(70, 150, 104, 0.34), rgba(44, 104, 72, 0.24))",
     );
   });
+
+  test("the selected fruit chip matches the design", () => {
+    expect(
+      uprightGradient(
+        { color: "#7EDAA4", opacity: 0.82 },
+        { color: "#58C68C", opacity: 0.68 },
+      ),
+    ).toBe(
+      "linear-gradient(to bottom, rgba(126, 218, 164, 0.82), rgba(88, 198, 140, 0.68))",
+    );
+    expect(
+      uprightGradient(
+        { color: "#56C48A", opacity: 0.72 },
+        { color: "#2E9660", opacity: 0.6 },
+      ),
+    ).toBe(
+      "linear-gradient(to bottom, rgba(86, 196, 138, 0.72), rgba(46, 150, 96, 0.6))",
+    );
+  });
+
+  test("the sheet surface matches the design", () => {
+    expect(rgba({ color: "#FAFDF9", opacity: 0.8 })).toBe(
+      "rgba(250, 253, 249, 0.8)",
+    );
+    expect(rgba({ color: "#121614", opacity: 0.76 })).toBe(
+      "rgba(18, 22, 20, 0.76)",
+    );
+  });
 });

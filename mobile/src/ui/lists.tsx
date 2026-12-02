@@ -12,6 +12,7 @@ import {
 import { useAppController } from "../controller";
 import { Icon, type IconName } from "./icons";
 import { GlassButton, GlassCard } from "./glass";
+import { rgba, uprightGradient } from "./glassFill";
 import { faceNames, shadowStyle, useReducedMotion, useTheme } from "./theme";
 
 // Shared building blocks for the data and support screens: grouped list cards,
@@ -249,7 +250,7 @@ export function RadioRow({
           height: 24,
           borderRadius: 12,
           borderWidth: 2,
-          borderColor: checked ? c.glass.primary.top.color : c.muted,
+          borderColor: checked ? c.glass.primary.top.color : c.radioRing,
           alignItems: "center",
           justifyContent: "center",
         }}
@@ -269,7 +270,10 @@ export function RadioRow({
   );
 }
 
-/** Glass segmented control. The selected segment is a raised light thumb. */
+/**
+ * Glass segmented control: a milky glass track like the cards, with the
+ * selected segment as a raised white glass thumb.
+ */
 export function GlassSegmented<T extends string>({
   options,
   value,
@@ -283,21 +287,15 @@ export function GlassSegmented<T extends string>({
   label: string;
   disabled?: boolean;
 }) {
-  const { colors: c, dark } = useTheme();
   return (
-    <View
+    <GlassCard
+      radius={20}
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
       style={{
         flexDirection: "row",
         padding: 4,
         gap: 4,
-        borderRadius: 20,
-        borderWidth: 1,
-        borderColor: dark ? "rgba(255,255,255,0.14)" : c.glass.rim.color,
-        backgroundColor: dark
-          ? "rgba(255,255,255,0.08)"
-          : "rgba(255,255,255,0.55)",
         opacity: disabled ? 0.6 : 1,
       }}
     >
@@ -310,7 +308,7 @@ export function GlassSegmented<T extends string>({
           onPress={() => onChange(option.value)}
         />
       ))}
-    </View>
+    </GlassCard>
   );
 }
 
@@ -360,10 +358,9 @@ function SegmentItem({
           {
             opacity: fade,
             borderRadius: 16,
-            backgroundColor: dark
-              ? "rgba(255,255,255,0.18)"
-              : "rgba(255,255,255,0.96)",
+            backgroundColor: rgba(c.glass.thumb),
           },
+          // See-through, so no Android elevation (see shadowStyle).
           shadowStyle({
             color: c.ink,
             opacity: dark ? 0.3 : 0.14,
@@ -386,7 +383,10 @@ function SegmentItem({
   );
 }
 
-/** Switch: 52 x 44 hit area, 32 high track, white knob. */
+/**
+ * Switch: 52 x 44 hit area, 32 high track, white knob. The green of the "on"
+ * track fades in over the grey one while the knob slides.
+ */
 export function GlassSwitch({
   value,
   onChange,
@@ -399,6 +399,7 @@ export function GlassSwitch({
   disabled?: boolean;
 }) {
   const { colors: c } = useTheme();
+  const g = c.glass;
   const reduced = useReducedMotion();
   const move = useRef(new Animated.Value(value ? 1 : 0)).current;
   useEffect(() => {
@@ -430,20 +431,34 @@ export function GlassSwitch({
           width: 52,
           height: 32,
           borderRadius: 16,
-          borderWidth: 1.5,
-          borderColor: value ? c.glass.primary.top.color : c.muted,
-          backgroundColor: value ? c.glass.primary.top.color : c.off,
+          padding: 3,
+          backgroundColor: c.off,
           justifyContent: "center",
         }}
       >
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              borderRadius: 16,
+              opacity: move,
+              backgroundImage: uprightGradient(
+                g.switchOn.top,
+                g.switchOn.bottom,
+              ),
+            },
+          ]}
+        />
         <Animated.View
           style={[
             {
               width: 26,
               height: 26,
               borderRadius: 13,
-              backgroundColor: "#FFFFFF",
-              marginLeft: 1.5,
+              // The flat colour sits under the gradient, so the knob is opaque.
+              backgroundColor: g.knob.top.color,
+              backgroundImage: uprightGradient(g.knob.top, g.knob.bottom),
               transform: [
                 {
                   translateX: move.interpolate({
@@ -453,13 +468,16 @@ export function GlassSwitch({
                 },
               ],
             },
-            shadowStyle({
-              color: "#000000",
-              opacity: 0.25,
-              radius: 3,
-              y: 1,
-              elevation: 2,
-            }),
+            shadowStyle(
+              {
+                color: "#000000",
+                opacity: 0.25,
+                radius: 3,
+                y: 1,
+                elevation: 2,
+              },
+              true,
+            ),
           ]}
         />
       </View>
