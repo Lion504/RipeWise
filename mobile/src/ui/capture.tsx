@@ -53,7 +53,7 @@ import {
   displayError,
   type DisplayError,
 } from "./components";
-import { modeIcon } from "./modeIcon";
+import { ShineLabel } from "./shineLabel";
 import { GlassButton, GlassPanel, GlassSurface } from "./glass";
 import { Icon } from "./icons";
 import {
@@ -455,20 +455,23 @@ function HomeArt({
       <View style={styles.modeWrap} pointerEvents="none">
         <GlassPanel tone="secondary" radius={17} style={styles.modeChip}>
           <View style={styles.modeText}>
-            <Animated.View style={{ opacity: sparkle }}>
-              <Icon
-                name={modeIcon(mode, "sparkle")}
-                size={16}
-                color={c.accent}
+            {mode === "phone" ? (
+              <ShineLabel
+                text="On-device AI"
+                textStyle={[s.chip, { color: c.ink }]}
+                iconColor={c.accent}
+                active={active}
               />
-            </Animated.View>
-            <Text style={[s.chip, { color: c.ink }]}>
-              {mode === "api"
-                ? "Laptop server"
-                : mode === "phone"
-                  ? "On-device AI"
-                  : "Sample mode"}
-            </Text>
+            ) : (
+              <>
+                <Animated.View style={{ opacity: sparkle }}>
+                  <Icon name="sparkle" size={16} color={c.accent} />
+                </Animated.View>
+                <Text style={[s.chip, { color: c.ink }]}>
+                  {mode === "api" ? "Laptop server" : "Sample mode"}
+                </Text>
+              </>
+            )}
           </View>
         </GlassPanel>
       </View>

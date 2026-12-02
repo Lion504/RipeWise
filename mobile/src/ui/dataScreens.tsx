@@ -26,7 +26,7 @@ import {
   type DisplayError,
 } from "./components";
 import { Icon } from "./icons";
-import { modeIcon } from "./modeIcon";
+import { ShineLabel } from "./shineLabel";
 import {
   EmptyCard,
   GroupedCard,
@@ -151,14 +151,20 @@ function ModeChip({ sample }: { sample: boolean }) {
           : "rgba(255,255,255,0.7)",
       }}
     >
-      <Icon
-        name={sample ? "leaf" : modeIcon(mode, "laptop")}
-        size={16}
-        color={c.accent}
-      />
-      <Text style={type(600, 12, 16)}>
-        {sample ? "Sample mode" : onPhone ? "On-device AI" : "Laptop server"}
-      </Text>
+      {onPhone ? (
+        <ShineLabel
+          text="On-device AI"
+          textStyle={type(600, 12, 16)}
+          iconColor={c.accent}
+        />
+      ) : (
+        <>
+          <Icon name={sample ? "leaf" : "laptop"} size={16} color={c.accent} />
+          <Text style={type(600, 12, 16)}>
+            {sample ? "Sample mode" : "Laptop server"}
+          </Text>
+        </>
+      )}
     </View>
   );
 }

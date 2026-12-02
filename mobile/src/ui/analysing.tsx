@@ -34,6 +34,7 @@ import {
 import { GlassButton, GlassCard } from "./glass";
 import { Icon } from "./icons";
 import { modeIcon } from "./modeIcon";
+import { ShineLabel } from "./shineLabel";
 import { stepStates, type StepState } from "./stepStates";
 import { MAX_LINE_CHARS, typingPlan, visibleLines } from "./typing";
 import { useReducedMotion, useTheme } from "./theme";
@@ -482,6 +483,82 @@ function StepDots({ reduced, color }: { reduced: boolean; color: string }) {
   );
 }
 
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+const TICK = "M5 12.5l4.5 4.5L19 7.5";
+/** The tick is about 19.8 long; the gap is long enough to hide it all. */
+const TICK_DASH = "20 30";
+
+/**
+ * A finished step: a filled green circle with a tick. When it appears as a
+ * step completes, the circle pops in and the tick draws itself; otherwise it is
+ * simply there. The circle is the theme's green; the tick is white on the light
+ * theme and the dark canvas on the dark one (white on that green is only 2.8:1,
+ * the canvas colour is well above 3:1).
+ */
+function StepCheck({ animate }: { animate: boolean }) {
+  const { colors: c, dark } = useTheme();
+  const pop = useRef(new Animated.Value(animate ? 0 : 1)).current;
+  const draw = useRef(new Animated.Value(animate ? 22 : 0)).current;
+  useEffect(() => {
+    if (!animate) return;
+    const animation = Animated.parallel([
+      Animated.timing(pop, {
+        toValue: 1,
+        duration: 300,
+        easing: Easing.out(Easing.back(2)),
+        useNativeDriver: true,
+      }),
+      Animated.timing(draw, {
+        toValue: 0,
+        duration: 250,
+        delay: 80,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      }),
+    ]);
+    animation.start();
+    return () => animation.stop();
+  }, [animate, pop, draw]);
+  return (
+    <Animated.View
+      style={{
+        width: 20,
+        height: 20,
+        borderRadius: 10,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: c.primary,
+        opacity: pop.interpolate({
+          inputRange: [0, 0.4],
+          outputRange: [0, 1],
+          extrapolate: "clamp",
+        }),
+        transform: [
+          {
+            scale: pop.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0.6, 1],
+            }),
+          },
+        ],
+      }}
+    >
+      <Svg width={20} height={20} viewBox="-3 -3 30 30">
+        <AnimatedPath
+          d={TICK}
+          fill="none"
+          stroke={dark ? c.canvas : "#FFFFFF"}
+          strokeWidth={3}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeDasharray={TICK_DASH}
+          strokeDashoffset={draw}
+        />
+      </Svg>
+    </Animated.View>
+  );
+}
+
 /** The live list of steps: done, the current one, then the later ones. */
 function LiveSteps({
   states,
@@ -494,6 +571,8 @@ function LiveSteps({
 }) {
   const { colors: c, styles: s } = useTheme();
   const pulse = useLoop(1400, !reduced);
+  // Steps already done when the card appears show their mark without the pop.
+  const first = useRef(states).current;
   const beat = {
     opacity: reduced
       ? 1
@@ -538,12 +617,10 @@ function LiveSteps({
               height: 22,
               alignItems: "center",
               justifyContent: "center",
-              borderRadius: 11,
-              backgroundColor: state === "done" ? c.soft : "transparent",
             }}
           >
             {state === "done" ? (
-              <Icon name="check" size={14} color={c.accent} />
+              <StepCheck animate={!reduced && first[i] !== "done"} />
             ) : state === "current" ? (
               <Animated.View style={beat}>
                 <Icon name="ai" size={18} color={c.accent} />
@@ -711,16 +788,26 @@ export function AnalysingPanel({
   return (
     <View style={{ gap: 12 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <Animated.View style={{ opacity: reduced ? 1 : sparkle }}>
-          <Icon
-            name={mode ? modeIcon(mode, "sparkle") : "sparkle"}
-            size={16}
-            color={c.accent}
+        {mode === "phone" ? (
+          <ShineLabel
+            text={modeLabel}
+            textStyle={[s.label, { fontSize: 13, color: c.accent }]}
+            iconColor={c.accent}
           />
-        </Animated.View>
-        <Text style={[s.label, { fontSize: 13, color: c.accent }]}>
-          {modeLabel}
-        </Text>
+        ) : (
+          <>
+            <Animated.View style={{ opacity: reduced ? 1 : sparkle }}>
+              <Icon
+                name={mode ? modeIcon(mode, "sparkle") : "sparkle"}
+                size={16}
+                color={c.accent}
+              />
+            </Animated.View>
+            <Text style={[s.label, { fontSize: 13, color: c.accent }]}>
+              {modeLabel}
+            </Text>
+          </>
+        )}
       </View>
       <Animated.Text
         accessibilityRole="header"
