@@ -31,6 +31,7 @@ export function ShineLabel({
   iconSize = 16,
   active = true,
   gap = 6,
+  onAccent = false,
 }: {
   text: string;
   textStyle: StyleProp<TextStyle>;
@@ -39,6 +40,8 @@ export function ShineLabel({
   /** Off while the screen is not in front. */
   active?: boolean;
   gap?: number;
+  /** The letters are the accent colour: use the band colour made for that. */
+  onAccent?: boolean;
 }) {
   const { colors: c } = useTheme();
   const reduced = useReducedMotion();
@@ -146,7 +149,10 @@ export function ShineLabel({
                   <Animated.Text
                     numberOfLines={1}
                     ellipsizeMode="clip"
-                    style={[textStyle, { color: c.aiShine }]}
+                    style={[
+                      textStyle,
+                      { color: onAccent ? c.aiShineOnAccent : c.aiShine },
+                    ]}
                   >
                     {text}
                   </Animated.Text>

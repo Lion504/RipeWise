@@ -793,6 +793,7 @@ export function AnalysingPanel({
             text={modeLabel}
             textStyle={[s.label, { fontSize: 13, color: c.accent }]}
             iconColor={c.accent}
+            onAccent
           />
         ) : (
           <>

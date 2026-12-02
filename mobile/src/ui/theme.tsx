@@ -94,6 +94,8 @@ export type Palette = {
   shine: string;
   /** The band of light that sweeps across the on-device AI label. */
   aiShine: string;
+  /** Shine band for the label when its letters are the accent colour. */
+  aiShineOnAccent: string;
   press: string;
   /** Label and icon of a tab that is not selected. */
   tabMuted: string;
@@ -170,6 +172,7 @@ export const palettes: { light: Palette; dark: Palette } = {
     // A lighter green than the label; mid rather than pale so it stays
     // readable on the white chips for the moment it passes.
     aiShine: "#55BF84",
+    aiShineOnAccent: "#55BF84",
     press: "rgba(31, 58, 43, 0.07)",
     tabMuted: "#58685D",
     radioRing: "#A9BDAE",
@@ -297,7 +300,8 @@ export const palettes: { light: Palette; dark: Palette } = {
     danger: "#F0857C",
     dangerbg: "#C8463C",
     shine: "#9CF0BC",
-    aiShine: "#EAFBF0",
+    aiShine: "#6FE3A6",
+    aiShineOnAccent: "#FFFFFF",
     press: "rgba(255, 255, 255, 0.07)",
     tabMuted: "#D9E2DC",
     radioRing: "#9AA39D",
