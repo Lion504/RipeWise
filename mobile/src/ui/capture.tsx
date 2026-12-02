@@ -64,6 +64,7 @@ import {
   ANALYSING_PANEL_HEIGHT,
   type AnalysingResult,
 } from "./analysing";
+import { reviewPhotoSize } from "./reviewLayout";
 import { stageName } from "./stageScale";
 import { GroupedCard, InfoLine, ListRow } from "./lists";
 import { DownloadProgress, updateMb } from "./modelDownload";
@@ -1000,23 +1001,13 @@ export function ReviewScreen({
   // between idle and analysing: header 64, steps 24 + gap 16, gap 20, the
   // status panel, the Cancel footer (48 + 12 + 12) and the tab bar, plus the
   // screen's content padding (24 top and bottom).
-  const photoSize = Math.max(
-    180,
-    Math.min(
-      width - 48,
-      342,
-      height -
-        insets.top -
-        64 -
-        48 -
-        40 -
-        20 -
-        ANALYSING_PANEL_HEIGHT -
-        72 -
-        (tabSpace > 0 ? tabSpace : insets.bottom + 16) -
-        12,
-    ),
-  );
+  const photoSize = reviewPhotoSize({
+    width,
+    height,
+    topInset: insets.top,
+    bottomSpace: tabSpace > 0 ? tabSpace : insets.bottom + 16,
+    panelHeight: ANALYSING_PANEL_HEIGHT,
+  });
   const reduced = useReducedMotion();
   const [busy, setBusy] = useState(false);
   const [resultLinesState, setResultLines] = useState<AnalysingResult | null>(

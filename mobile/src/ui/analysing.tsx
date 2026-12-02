@@ -434,9 +434,12 @@ const PHASE_NOTES = [
   "Comparing with the ripeness stages",
 ];
 
-/** Height reserved for the process note or the typed result lines. */
+/** Height reserved for the typed result lines. */
 // Three single lines of the 20 px secondary text style, no gaps.
 const LINES_HEIGHT = 60;
+
+/** The one-line process note shown before the result arrives. */
+const NOTE_HEIGHT = 20;
 
 /** Fixed row height, so the card (and Cancel below it) never moves. */
 const STEP_ROW = 26;
@@ -444,9 +447,13 @@ const STEP_PAD = 8;
 // Three rows, the padding above and below, and the card's 1 dp borders.
 const STEPS_HEIGHT = STEP_ROW * 3 + STEP_PAD * 2 + 2;
 
-/** Height of the whole status panel (without the footer Cancel). */
+/**
+ * Height of the status panel while the note is shown (without the footer
+ * Cancel). The typed result lines are taller; they take the room only once
+ * the result is in.
+ */
 export const ANALYSING_PANEL_HEIGHT =
-  18 + 12 + 28 + 12 + LINES_HEIGHT + 12 + STEPS_HEIGHT;
+  18 + 12 + 28 + 12 + NOTE_HEIGHT + 12 + STEPS_HEIGHT;
 
 /** Three dots that light up in turn; still (all shown) with reduced motion. */
 function StepDots({ reduced, color }: { reduced: boolean; color: string }) {
@@ -726,7 +733,7 @@ export function AnalysingPanel({
       {result ? (
         <TypedLines lines={result.lines} onDone={onTyped} />
       ) : (
-        <View style={{ minHeight: LINES_HEIGHT }}>
+        <View style={{ minHeight: NOTE_HEIGHT }}>
           <Text numberOfLines={1} style={[s.secondary, { color: c.muted }]}>
             {loadingModel
               ? "Starting the model on this phone. This takes a few seconds."
