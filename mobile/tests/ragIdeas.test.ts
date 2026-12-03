@@ -108,7 +108,7 @@ describe("createRagIdeaSource", () => {
       return new Response(JSON.stringify(body()));
     }) as never).ideasFor("banana", "overripe");
     expect(called).toContain("/api/v1/recipes?produce=banana&stage=overripe");
-    expect(out.live).toBe(true);
+    expect(out.origin).toBe("server");
     expect(out.ideas).toHaveLength(2);
     expect(out.suggestion).toBe("Bake banana bread.");
     expect(out.note).toContain("food safety");
@@ -124,8 +124,28 @@ describe("createRagIdeaSource", () => {
         mode,
       ).ideasFor("banana", "overripe");
       expect(calls).toBe(0);
-      expect(out).toEqual({ ideas: await samples, live: false });
+      expect(out).toEqual({
+        ideas: await samples,
+        origin: mode === "phone" ? "device" : "sample",
+      });
     }
+  });
+  test("phone mode retrieves from the bundled recipes, three at most, in file order", async () => {
+    const find = (mode: AppMode) =>
+      createIdeaSource(() => ({ mode, url: "http://x:1" }));
+    for (const produce of ["banana", "apple", "tomato"] as const)
+      for (const stage of ["unripe", "turning", "ripe", "overripe"] as const) {
+        const all = await sampleIdeaSource.ideasFor(produce, stage);
+        const device = await find("phone").ideasFor(produce, stage);
+        expect(device.origin).toBe("device");
+        expect(device.ideas).toEqual(all.slice(0, 3));
+        expect(device.ideas.length).toBeGreaterThan(0);
+        expect(device.suggestion).toBeUndefined();
+        expect(device.note).toBeUndefined();
+        expect((await find("preview").ideasFor(produce, stage)).origin).toBe(
+          "sample",
+        );
+      }
   });
   test("falls back on network error, non-200, empty and invalid answers", async () => {
     const cases = [
@@ -139,7 +159,7 @@ describe("createRagIdeaSource", () => {
     ];
     for (const fetcher of cases) {
       const out = await source(fetcher).ideasFor("banana", "overripe");
-      expect(out.live).toBe(false);
+      expect(out.origin).toBe("sample");
       expect(out.suggestion).toBeUndefined();
       expect(out.ideas).toEqual(await samples);
     }
@@ -150,7 +170,7 @@ describe("createRagIdeaSource", () => {
         init.signal?.addEventListener("abort", () => reject(new Error("x"))),
       )) as never;
     const out = await source(never, "api", 20).ideasFor("banana", "overripe");
-    expect(out.live).toBe(false);
+    expect(out.origin).toBe("sample");
     expect(out.ideas).toEqual(await samples);
   });
   test("an external abort stops the request", async () => {
@@ -165,14 +185,14 @@ describe("createRagIdeaSource", () => {
       controller.signal,
     );
     controller.abort();
-    expect((await pending).live).toBe(false);
+    expect((await pending).origin).toBe("sample");
   });
   test("the app's source is sample data outside Laptop server mode", async () => {
     const out = await createIdeaSource(() => ({
       mode: "preview",
       url: "http://x:1",
     })).ideasFor("banana", "overripe");
-    expect(out.live).toBe(false);
+    expect(out.origin).toBe("sample");
     expect(out.ideas).toEqual(await samples);
   });
 });

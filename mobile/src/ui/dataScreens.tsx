@@ -45,7 +45,7 @@ import {
 import { useTheme } from "./theme";
 import { useAutoDismiss } from "./autoDismiss";
 import { Arrive, PopIn, useLoop } from "./analysing";
-import type { IdeaResult } from "../ideas/ragIdeas";
+import type { IdeaOrigin, IdeaResult } from "../ideas/ragIdeas";
 import { StageScale, stageColour } from "./stageScale";
 import { BottomSheet } from "./sheet";
 import { HistoryChart } from "./historyChart";
@@ -224,7 +224,7 @@ function IdeasSection({
   onOpen,
 }: {
   scan: Scan;
-  onOpen: (idea: Idea, live: boolean, note?: string) => void;
+  onOpen: (idea: Idea, origin: IdeaOrigin, note?: string) => void;
 }) {
   const { colors: c } = useTheme();
   const type = useType();
@@ -249,15 +249,15 @@ function IdeasSection({
   if (!produce || !ripeness) return null;
   if (result && result.ideas.length === 0) return null;
   const ideas = result?.ideas ?? [];
-  const live = result?.live ?? false;
+  const origin = result?.origin;
   return (
     <Arrive index={3} style={{ gap: 10 }}>
       <View style={{ gap: 8 }}>
         <Text accessibilityRole="header" style={type(700, 18, 24)}>
           {ideasTitle(produce, ripeness)}
         </Text>
-        {result && !live ? <SamplePill /> : null}
-        {live && result?.suggestion ? (
+        {origin === "sample" ? <SamplePill /> : null}
+        {origin === "server" && result?.suggestion ? (
           <Text style={type(400, 15, 22)}>{result.suggestion}</Text>
         ) : null}
       </View>
@@ -272,7 +272,7 @@ function IdeasSection({
                 key={idea.id}
                 accessibilityRole="button"
                 accessibilityLabel={`${idea.name}. ${meta}`}
-                onPress={() => onOpen(idea, live, result?.note)}
+                onPress={() => onOpen(idea, origin ?? "sample", result?.note)}
                 style={({ pressed }) => [
                   {
                     minHeight: 56,
@@ -316,7 +316,7 @@ function ResultContent({
   photo?: Photo;
   sample?: boolean;
   topRight: React.ReactNode;
-  onOpenIdea: (idea: Idea, live: boolean, note?: string) => void;
+  onOpenIdea: (idea: Idea, origin: IdeaOrigin, note?: string) => void;
 }) {
   const { colors: c } = useTheme();
   const type = useType();
@@ -566,8 +566,8 @@ export function ResultScreen({
         photo={route.params.photo}
         sample={route.params.sample}
         topRight={<ModeChip sample={scan.inference.mode === "mock"} />}
-        onOpenIdea={(idea, live, note) =>
-          navigation.navigate("Recipe", { idea, live, note })
+        onOpenIdea={(idea, origin, note) =>
+          navigation.navigate("Recipe", { idea, origin, note })
         }
       />
     </Screen>
@@ -665,8 +665,8 @@ export function SavedResultScreen({
         {resource.data && (
           <ResultContent
             scan={resource.data}
-            onOpenIdea={(idea, live, note) =>
-              navigation.navigate("Recipe", { idea, live, note })
+            onOpenIdea={(idea, origin, note) =>
+              navigation.navigate("Recipe", { idea, origin, note })
             }
             topRight={
               <GlassChip icon="history" onPress={compare}>

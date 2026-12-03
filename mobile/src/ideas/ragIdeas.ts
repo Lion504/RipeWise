@@ -3,13 +3,20 @@ import type { AppMode, Produce, Ripeness } from "../types";
 import type { Idea } from "./types";
 import type { IdeaSource } from "./ideaSource";
 
-/** Ideas plus where they came from. `live` is true only for server answers. */
+/**
+ * Where ideas came from: `server` (live from the laptop's backend), `device`
+ * (the recipes bundled in the app, searched on the phone) or `sample`
+ * (preview mode, or the fallback when the server did not answer).
+ */
+export type IdeaOrigin = "server" | "device" | "sample";
+
+/** Ideas plus where they came from. */
 export type IdeaResult = {
   ideas: Idea[];
-  live: boolean;
-  /** One line from the server, only when live. */
+  origin: IdeaOrigin;
+  /** One line from the server, only for the `server` origin. */
   suggestion?: string;
-  /** Food-safety note from the server, only when live. */
+  /** Food-safety note from the server, only for the `server` origin. */
   note?: string;
 };
 
@@ -90,9 +97,11 @@ export function recipesUrl(
 }
 
 /**
- * Recipe ideas from the backend in Laptop server mode. Every other case
- * (other modes, no answer, a bad answer) returns the fallback ideas, with
- * `live` false.
+ * Recipe ideas for a scan result. Laptop server mode asks the backend; "On
+ * this phone" mode retrieves from the bundled recipes (the corpus, the first
+ * `RAG_LIMIT` for the produce and stage, in file order, as the backend does
+ * without notes). Every other case (preview mode, no answer, a bad answer)
+ * returns the fallback sample ideas.
  */
 export function createRagIdeaSource(options: {
   getBackend: () => { mode: AppMode; url: string };
@@ -106,9 +115,17 @@ export function createRagIdeaSource(options: {
     async ideasFor(produce, stage, signal) {
       const sample = async (): Promise<IdeaResult> => ({
         ideas: await options.fallback.ideasFor(produce, stage),
-        live: false,
+        origin: "sample",
       });
       const { mode, url } = options.getBackend();
+      if (mode === "phone")
+        return {
+          ideas: (await options.fallback.ideasFor(produce, stage)).slice(
+            0,
+            RAG_LIMIT,
+          ),
+          origin: "device",
+        };
       if (mode !== "api" || signal?.aborted) return sample();
       const controller = new AbortController();
       const cancel = () => controller.abort();
@@ -124,7 +141,7 @@ export function createRagIdeaSource(options: {
         if (!parsed || parsed.ideas.length === 0) return sample();
         return {
           ideas: parsed.ideas,
-          live: true,
+          origin: "server",
           ...(parsed.suggestion ? { suggestion: parsed.suggestion } : {}),
           ...(parsed.note ? { note: parsed.note } : {}),
         };

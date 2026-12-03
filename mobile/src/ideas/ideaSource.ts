@@ -1,5 +1,5 @@
 import type { AppMode, Produce, Ripeness } from "../types";
-import { createRagIdeaSource } from "./ragIdeas";
+import { createRagIdeaSource, type IdeaOrigin } from "./ragIdeas";
 import { sampleIdeas } from "./sampleIdeas";
 import type { Idea } from "./types";
 
@@ -18,7 +18,8 @@ export const sampleIdeaSource: IdeaSource = {
 
 /**
  * The one swap point. Laptop server mode asks the backend's recipe search;
- * every other case falls back to `sampleIdeaSource`.
+ * "On this phone" mode retrieves from the bundled recipes; every other case
+ * falls back to `sampleIdeaSource`.
  */
 export function createIdeaSource(
   getBackend: () => { mode: AppMode; url: string },
@@ -52,16 +53,31 @@ export function ideaMeta(idea: Pick<Idea, "time" | "serves">): string {
     .join(" · ");
 }
 
-/** Text with a capital first letter. */
-/** The one food-safety line: the server's note when live, else the app's. */
+/**
+ * The backend's food-safety note (`FOOD_SAFETY_NOTE` in
+ * backend/app/services/recipes.py), shown for ideas from the phone's own
+ * recipes, so both places say the same thing.
+ */
+export const DEVICE_FOOD_SAFETY_NOTE =
+  "These recipes are about taste and texture, not food safety. A photo cannot " +
+  "tell if fruit is safe to eat: throw away fruit with mould, a sour or " +
+  "fermented smell, or leaking liquid.";
+
+/**
+ * The one food-safety line: the server's note for server ideas, the full
+ * note for the phone's own recipes, else the app's short line.
+ */
 export function foodSafetyNote(
-  live: boolean | undefined,
+  origin: IdeaOrigin | undefined,
   serverNote: string | undefined,
   appNote: string,
 ): string {
-  return live && serverNote ? serverNote : appNote;
+  if (origin === "server" && serverNote) return serverNote;
+  if (origin === "device") return DEVICE_FOOD_SAFETY_NOTE;
+  return appNote;
 }
 
+/** Text with a capital first letter. */
 export function capitalFirst(text: string): string {
   const trimmed = text.trim();
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
