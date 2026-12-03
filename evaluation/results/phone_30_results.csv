@@ -1,4 +1,4 @@
-filename,expected_produce,expected_ripeness,predicted_status,predicted_produce,predicted_ripeness,duration_s, notes
+filename,expected_produce,expected_ripeness,predicted_status,predicted_produce,predicted_ripeness,duration_s, notes,
 evaluation/photos/banana1.jpeg,banana,ripe,assessed,banana,overripe,22.5,,
 evaluation/photos/banana2.jpeg,banana,unripe,assessed,banana,unripe,22,,
 evaluation/photos/banana3.jpeg,banana,overripe,assessed,banana,overripe,22.1,,
