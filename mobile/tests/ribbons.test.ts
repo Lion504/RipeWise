@@ -6,7 +6,6 @@ import {
   CALM_BLUR,
   GLASS_BLUR,
   GLASS_SATURATION,
-  HAIRLINE_WIDTH,
   PAGE,
   RIBBON_COLOURS,
   RIBBON_PATHS,
@@ -18,7 +17,6 @@ import {
   type BackdropKind,
   type RibbonScheme,
   type RibbonStroke,
-  type RibbonVariant,
 } from "../src/ui/ribbons";
 
 const widths = (strokes: RibbonStroke[]) => strokes.map((s) => s.width);
@@ -45,9 +43,7 @@ describe("mix", () => {
 });
 
 describe("ribbon colours", () => {
-  test("the striped colours are the design values", () => {
-    expect(RIBBON_COLOURS.light.home).toEqual(STRIPED_COLOURS.light);
-    expect(RIBBON_COLOURS.dark.home).toEqual(STRIPED_COLOURS.dark);
+  test("the palette colours are the design values", () => {
     expect(STRIPED_COLOURS.light.middle).toEqual([
       "#F9D0C6",
       "#F28570",
@@ -61,19 +57,19 @@ describe("ribbon colours", () => {
       "#B89A2A",
     ]);
   });
-  test("calm colours are the first 2, 3 and 3 striped colours, mixed", () => {
+  test("band colours are the first 2, 3 and 3 palette colours, mixed", () => {
     for (const scheme of ["light", "dark"] as const) {
-      const calm = RIBBON_COLOURS[scheme].calm;
+      const calm = RIBBON_COLOURS[scheme];
       expect(calm.top).toHaveLength(2);
       expect(calm.middle).toHaveLength(3);
       expect(calm.bottom).toHaveLength(3);
     }
-    expect(RIBBON_COLOURS.light.calm.top).toEqual(
+    expect(RIBBON_COLOURS.light.top).toEqual(
       STRIPED_COLOURS.light.top
         .slice(0, 2)
         .map((colour) => mix(colour, "#FFFFFF", 0.5)),
     );
-    expect(RIBBON_COLOURS.dark.calm.bottom).toEqual(
+    expect(RIBBON_COLOURS.dark.bottom).toEqual(
       STRIPED_COLOURS.dark.bottom
         .slice(0, 3)
         .map((colour) => mix(colour, "#0A0C0B", 0.45)),
@@ -81,101 +77,24 @@ describe("ribbon colours", () => {
   });
 });
 
-describe("home strokes", () => {
-  const light = ribbonStrokes("home", RIBBON_COLOURS.light);
-  const dark = ribbonStrokes("home", RIBBON_COLOURS.dark);
-  test("eleven bands and three hairlines", () => {
-    expect(light).toHaveLength(14);
-    expect(dark).toHaveLength(14);
-  });
-  test("bands are top, middle, bottom, widest first", () => {
-    expect(widths(light).slice(0, 11)).toEqual([
-      118, 74, 30, 196, 150, 96, 40, 170, 124, 76, 26,
-    ]);
-    expect(widths(dark)).toEqual(widths(light));
-    expect(light.slice(0, 11).map((s) => s.d)).toEqual([
-      ...Array(3).fill(RIBBON_PATHS.top),
-      ...Array(4).fill(RIBBON_PATHS.middle),
-      ...Array(4).fill(RIBBON_PATHS.bottom),
-    ]);
-    for (const band of [...light, ...dark].filter((s) => s.width > 2)) {
-      expect(band.opacity).toBe(1);
-      expect(band.dy).toBe(0);
-    }
-  });
-  test("band colours in light and dark", () => {
-    expect(colours(light).slice(0, 11)).toEqual([
-      "#D3F1CC",
-      "#94DB95",
-      "#5CC474",
-      "#F9D0C6",
-      "#F28570",
-      "#E9604F",
-      "#F7A24E",
-      "#FFF1B6",
-      "#FBDD63",
-      "#F4C734",
-      "#FFE994",
-    ]);
-    expect(colours(dark).slice(0, 11)).toEqual([
-      "#0F2B22",
-      "#17493A",
-      "#1F6B52",
-      "#10301F",
-      "#1B5A36",
-      "#2A8A52",
-      "#3FAE70",
-      "#2E2A10",
-      "#5A4E16",
-      "#8A741C",
-      "#B89A2A",
-    ]);
-  });
-  test("hairlines come last: middle up 86, bottom up 72, top down 50", () => {
-    const lines = light.slice(11);
-    expect(lines.map((s) => s.d)).toEqual([
-      RIBBON_PATHS.middle,
-      RIBBON_PATHS.bottom,
-      RIBBON_PATHS.top,
-    ]);
-    expect(lines.map((s) => s.dy)).toEqual([-86, -72, 50]);
-    expect(widths(lines)).toEqual([2, 2, 2]);
-    expect(HAIRLINE_WIDTH).toBe(2);
-    expect(colours(lines)).toEqual(["#FFFFFF", "#FFFFFF", "#FFFFFF"]);
-    expect(lines.map((s) => s.opacity)).toEqual([0.85, 0.85, 0.8]);
-    const darkLines = dark.slice(11);
-    expect(darkLines.map((s) => s.dy)).toEqual([-86, -72, 50]);
-    expect(colours(darkLines)).toEqual(["#FFFFFF", "#FFFFFF", "#FFFFFF"]);
-    expect(darkLines.map((s) => s.opacity)).toEqual([0.22, 0.22, 0.2]);
-  });
-});
-
-describe("calm strokes", () => {
-  const light = ribbonStrokes("calm", RIBBON_COLOURS.light);
-  const dark = ribbonStrokes("calm", RIBBON_COLOURS.dark);
+describe("strokes", () => {
+  const light = ribbonStrokes(RIBBON_COLOURS.light);
+  const dark = ribbonStrokes(RIBBON_COLOURS.dark);
   test("eight bands", () => {
     expect(light).toHaveLength(8);
     expect(dark).toHaveLength(8);
     expect(widths(light)).toEqual([118, 58, 196, 130, 54, 170, 112, 48]);
     expect(widths(dark)).toEqual(widths(light));
     expect(widths(light)).toEqual([
-      ...BAND_WIDTHS.calm.top,
-      ...BAND_WIDTHS.calm.middle,
-      ...BAND_WIDTHS.calm.bottom,
+      ...BAND_WIDTHS.top,
+      ...BAND_WIDTHS.middle,
+      ...BAND_WIDTHS.bottom,
     ]);
     expect(light.map((s) => s.d)).toEqual([
       ...Array(2).fill(RIBBON_PATHS.top),
       ...Array(3).fill(RIBBON_PATHS.middle),
       ...Array(3).fill(RIBBON_PATHS.bottom),
     ]);
-  });
-  test("no hairlines", () => {
-    for (const stroke of [...light, ...dark]) {
-      expect(stroke.width).toBeGreaterThan(HAIRLINE_WIDTH);
-      expect(stroke.color).not.toBe("#FFFFFF");
-      expect(stroke.opacity).toBe(1);
-      expect(stroke.dy).toBe(0);
-    }
   });
   test("light colours are half-way to white", () => {
     expect(colours(light)).toEqual([
@@ -204,7 +123,6 @@ describe("calm strokes", () => {
 });
 
 const SCHEMES: RibbonScheme[] = ["light", "dark"];
-const VARIANTS: RibbonVariant[] = ["home", "calm"];
 const KINDS: BackdropKind[] = ["sharp", "soft"];
 const count = (text: string, part: string) => text.split(part).length - 1;
 
@@ -212,52 +130,41 @@ describe("the page background drawing", () => {
   test("is the design frame, drawn at 3x sharp and 1.5x soft", () => {
     expect(backdropSize("sharp")).toEqual({ width: 1170, height: 2532 });
     expect(backdropSize("soft")).toEqual({ width: 585, height: 1266 });
-    const svg = backdropSvg("light", "home", "sharp");
+    const svg = backdropSvg("light", "sharp");
     expect(svg).toContain('width="1170" height="2532" viewBox="0 0 390 844"');
   });
 
   test("has the canvas colour, every glow and every stroke of its theme", () => {
-    for (const scheme of SCHEMES)
-      for (const variant of VARIANTS) {
-        const svg = backdropSvg(scheme, variant, "sharp");
-        const strokes = ribbonStrokes(variant, RIBBON_COLOURS[scheme]);
-        expect(svg).toContain(`fill="${PAGE[scheme].canvas}"`);
-        expect(count(svg, "<ellipse ")).toBe(PAGE[scheme].glows.length);
-        expect(count(svg, "<radialGradient ")).toBe(PAGE[scheme].glows.length);
-        expect(count(svg, "<path ")).toBe(strokes.length);
-        for (const stroke of strokes)
-          expect(svg).toContain(
-            `stroke="${stroke.color}" stroke-width="${stroke.width}"`,
-          );
-      }
+    for (const scheme of SCHEMES) {
+      const svg = backdropSvg(scheme, "sharp");
+      const strokes = ribbonStrokes(RIBBON_COLOURS[scheme]);
+      expect(svg).toContain(`fill="${PAGE[scheme].canvas}"`);
+      expect(count(svg, "<ellipse ")).toBe(PAGE[scheme].glows.length);
+      expect(count(svg, "<radialGradient ")).toBe(PAGE[scheme].glows.length);
+      expect(count(svg, "<path ")).toBe(strokes.length);
+      for (const stroke of strokes)
+        expect(svg).toContain(
+          `stroke="${stroke.color}" stroke-width="${stroke.width}"`,
+        );
+    }
   });
 
   test("glows are placed as percentages of the 390 x 844 frame", () => {
     // Light: the first glow is at 88% across and 2% down, 72% by 38% in size.
-    const svg = backdropSvg("light", "home", "sharp");
+    const svg = backdropSvg("light", "sharp");
     expect(svg).toContain('cx="343.2" cy="16.88" rx="280.8" ry="320.72"');
   });
 
-  test("hairlines keep their move", () => {
-    const svg = backdropSvg("light", "home", "sharp");
-    expect(svg).toContain('transform="translate(0 -86)"');
-    expect(svg).toContain('transform="translate(0 50)"');
-    expect(backdropSvg("light", "calm", "sharp")).not.toContain("translate(");
-  });
-
-  test("only the calm ribbons are blurred in the sharp picture", () => {
-    const blur = `<feGaussianBlur stdDeviation="${CALM_BLUR}"/>`;
-    expect(backdropSvg("light", "home", "sharp")).not.toContain("<filter");
-    const calm = backdropSvg("light", "calm", "sharp");
-    expect(calm).toContain(blur);
-    // The blur is on the ribbons, not on the glows or the canvas.
+  test("the ribbons are blurred in the sharp picture, not the glows or canvas", () => {
+    const calm = backdropSvg("light", "sharp");
+    expect(calm).toContain(`<feGaussianBlur stdDeviation="${CALM_BLUR}"/>`);
     expect(calm).toContain('<g filter="url(#calm)"><path ');
     expect(calm).toContain("<g><rect ");
   });
 
   test("the soft picture blurs and saturates everything", () => {
-    for (const variant of VARIANTS) {
-      const svg = backdropSvg("dark", variant, "soft");
+    {
+      const svg = backdropSvg("dark", "soft");
       expect(svg).toContain(`<feGaussianBlur stdDeviation="${GLASS_BLUR}"/>`);
       expect(svg).toContain(
         `<feColorMatrix type="saturate" values="${GLASS_SATURATION}"/>`,
@@ -267,7 +174,7 @@ describe("the page background drawing", () => {
   });
 
   test("is drawn past the frame on every side, so a blur has no rim", () => {
-    const svg = backdropSvg("light", "calm", "soft");
+    const svg = backdropSvg("light", "soft");
     expect(svg).toContain('<rect x="-120" y="-120" width="630" height="1084"');
     expect(count(svg, 'x="-120" y="-120" width="630" height="1084"')).toBe(3);
   });
@@ -282,12 +189,9 @@ describe("the rendered background images", () => {
     return { width: file.readUInt32BE(16), height: file.readUInt32BE(20) };
   };
 
-  test("there is one of the right size for each theme, version and kind", () => {
+  test("there is one of the right size for each theme and kind", () => {
     for (const scheme of SCHEMES)
-      for (const variant of VARIANTS)
-        for (const kind of KINDS)
-          expect(sizeOf(`${scheme}-${variant}-${kind}`)).toEqual(
-            backdropSize(kind),
-          );
+      for (const kind of KINDS)
+        expect(sizeOf(`${scheme}-calm-${kind}`)).toEqual(backdropSize(kind));
   });
 });

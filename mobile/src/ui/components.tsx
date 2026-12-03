@@ -39,9 +39,7 @@ import {
   SceneContext,
   ScrollContext,
   settleGlass,
-  showBackdrop,
 } from "./backdrop";
-import type { RibbonVariant } from "./ribbons";
 
 export { useReducedMotion } from "./theme";
 
@@ -100,14 +98,11 @@ export function Screen({
   avoidKeyboard = false,
   fill = false,
   footer,
-  backdrop = "calm",
 }: {
   children: ReactNode;
   header: ReactNode;
   scroll?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
-  /** Background ribbons: "home" is the striped version, used by Home only. */
-  backdrop?: RibbonVariant;
   /** Children fill the area between header and tab bar (scrolls if too tall). */
   fill?: boolean;
   /** Pinned above the tab bar (or the bottom edge), e.g. a selection bar. */
@@ -146,12 +141,6 @@ export function Screen({
     });
     return () => animation.stop();
   }, [enter, reduced]);
-  // The tab bar is shared by all tabs: tell it which ribbons are behind it.
-  useFocusEffect(
-    useCallback(() => {
-      showBackdrop(backdrop);
-    }, [backdrop]),
-  );
   // Glass inside the screen finds its place on the background from the view
   // that holds it, and holds the background still against the entrance rise
   // and against scrolling.
@@ -167,10 +156,7 @@ export function Screen({
       }),
     [scrollY],
   );
-  const scene = useMemo(
-    () => ({ variant: backdrop, root, size, rise }),
-    [backdrop, size, rise],
-  );
+  const scene = useMemo(() => ({ root, size, rise }), [size, rise]);
   // Inside the tabs, tabSpace already includes the bottom inset.
   // With a footer, the scroll area ends where the footer begins (a normal
   // column layout, no measuring), and the footer sits 12 px above the tab bar.
@@ -259,7 +245,7 @@ export function Screen({
       }}
       style={[local.safe, { backgroundColor: c.canvas }]}
     >
-      <Backdrop variant={backdrop} />
+      <Backdrop />
       <SceneContext.Provider value={scene}>
         {avoidKeyboard && Platform.OS === "android" ? (
           <KeyboardAvoidingView behavior="height" style={local.safe}>

@@ -48,7 +48,6 @@ import {
   ScrollContext,
   useBackdropFrame,
   useGlassSettled,
-  useShownBackdrop,
 } from "./backdrop";
 import { BACKDROP_IMAGES } from "./backdropImages";
 import { type Box } from "./ribbons";
@@ -170,8 +169,6 @@ function PaintedCopy({
   const { dark } = useTheme();
   const scene = useContext(SceneContext);
   const scrollY = useContext(ScrollContext);
-  const shown = useShownBackdrop();
-  const variant = scene?.variant ?? shown;
   const panel = useContext(PaintedPanelContext);
   const screen = useWindowDimensions();
   const windowFrame = useBackdropFrame();
@@ -253,7 +250,7 @@ function PaintedCopy({
     return transform.length > 0 ? { transform } : undefined;
   }, [slide, counter, rise, scrollY]);
 
-  const images = BACKDROP_IMAGES[dark ? "dark" : "light"][variant];
+  const images = BACKDROP_IMAGES[dark ? "dark" : "light"];
   const inset = RIM + edge;
   const picture = (source: ImageSourcePropType, by: number) =>
     place && (

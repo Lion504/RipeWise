@@ -719,7 +719,6 @@ export function CaptureScreen({
     <Screen
       header={<Header title="RipeWise" settings={showSettings} />}
       fill
-      backdrop={live ? "calm" : "home"}
       contentStyle={styles.screen}
     >
       <View style={styles.page}>
