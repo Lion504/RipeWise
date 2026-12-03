@@ -15,6 +15,7 @@ Persistence and guide-version mappings are defined in [DATABASE](DATABASE.md); b
 | `DELETE /api/v1/scans/{id}`    | Scan ID                                                            | `204`: empty body; unknown ID returns `404`                                                   |
 | `GET /api/v1/guides/{produce}` | `produce`: `banana`, `apple` or `tomato`                           | `200`: reviewed guide object                                                                  |
 | `GET /api/v1/facts/{produce}`  | Supports `banana`, `apple`, `tomato`                               | `200`: nutrition reference and availability state                                             |
+| `GET /api/v1/recipes`          | `produce`, `stage` (required), optional `notes`, `limit` (1–10, default 3) | `200`: matching recipes and a short `suggestion` written from them; called after a scan |
 
 History items use the same scan shape as the create response. The first version stores assessment records without retaining uploaded photos. Technical failures do not create scan records; `unclear` and `unsupported` assessments do.
 

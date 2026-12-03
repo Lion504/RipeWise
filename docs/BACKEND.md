@@ -79,6 +79,17 @@ All endpoints conform to the contract defined in [API.md](API.md) and use the sh
 | `DELETE` | `/api/v1/scans/{id}`       | Delete a scan record by ID.                                                                   | `204 No Content` / `404 Not Found` |
 | `GET`    | `/api/v1/guides/{produce}` | Retrieve reviewed selection guidance (supports `banana`).                                     | `200 OK` / `404 Not Found`         |
 | `GET`    | `/api/v1/facts/{produce}`  | Retrieve nutrition data with source provenance (`cached`, `live`, `stale`, or `unavailable`). | `200 OK`                           |
+| `GET`    | `/api/v1/recipes`          | Recipe suggestions for a scan result (RAG): matching recipes plus a short suggestion.        | `200 OK` / `422`                   |
+
+
+### Recipe suggestions after a scan (RAG)
+
+After a scan, the app calls `GET /api/v1/recipes?produce=…&stage=…` and shows the result under the scan. There is no chat. `backend/app/services/recipes.py`:
+
+1. **Retrieve:** each `## Recipe:` section in `data/recipes/` is one chunk, tagged with its item and stage. The scan's item and stage filter the chunks, so a scan never gets recipes for another stage. Optional `notes` (scan observations) rank what is left: by meaning with an embedding model when `RAG_EMBEDDING_BASE_URL` is set, otherwise by word match. With 25 recipes the filter does most of the work; ranking is there for a larger corpus.
+2. **Generate:** Qwen writes a one- or two-sentence suggestion from the retrieved recipes only, without food-safety verdicts. It is cached per scan result. In `MODEL_MODE=mock`, or if the model fails or times out, a template sentence is used, so the recipes always show.
+
+Check the suggestions for all 12 scan results with `uv run python -m app.eval_recipes` (grounded in the retrieved recipes, no recipes from other stages, no safety verdict, short).
 
 ---
 
@@ -158,6 +169,9 @@ MODEL_THINKING=true
 MODEL_SCAN_GUIDE_TOOL=true
 # Model scans: 'pipeline' (one function) or 'graph' (the same calls as LangGraph agents).
 MODEL_SCAN_FLOW=pipeline
+# Recipe RAG: OpenAI-compatible embedding endpoint (e.g. llama-server --embeddings). Empty: keyword search.
+RAG_EMBEDDING_BASE_URL=
+RAG_EMBEDDING_MODEL=nomic-embed-text-v1.5
 
 # SQLite database file path
 DATABASE_PATH=backend/data/ripewise.db
