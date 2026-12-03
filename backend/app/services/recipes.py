@@ -304,6 +304,20 @@ SUGGESTION_PROMPT = (
 )
 
 
+# The suggestion is one or two sentences, so the model answers directly:
+# thinking took 8 to 10 seconds here and about one second without it.
+SUGGESTION_MAX_TOKENS = 120
+
+
+def _suggestion_model(settings: Settings) -> Any:
+    """The chat client for the suggestion: thinking off and a short answer."""
+    return _build_chat_model(
+        settings.model_copy(
+            update={"model_thinking": False, "model_max_tokens": SUGGESTION_MAX_TOKENS}
+        )
+    )
+
+
 def _recipe_context(recipes: list[dict[str, Any]]) -> str:
     return "\n".join(
         f"- {r['name']} ({r['time']}): {r['why_this_stage']}" for r in recipes
@@ -465,7 +479,7 @@ async def suggest_recipes(
         else:
             try:
                 reply = await _ask_model(
-                    llm or _build_chat_model(settings),
+                    llm or _suggestion_model(settings),
                     [
                         SystemMessage(content=SUGGESTION_PROMPT),
                         HumanMessage(
