@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.errors import register_exception_handlers
-from app.routers import facts, guides, health, scans
+from app.routers import facts, guides, health, recipes, scans
 
 
 @asynccontextmanager
@@ -56,6 +56,7 @@ def create_app() -> FastAPI:
     app.include_router(guides.router)
     app.include_router(scans.router)
     app.include_router(facts.router)
+    app.include_router(recipes.router)
 
     return app
 

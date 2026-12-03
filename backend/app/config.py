@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     # pipeline: the two-pass scan as one function; graph: the same calls run as
     # LangGraph agents (app.services.scan_graph).
     model_scan_flow: Literal["pipeline", "graph"] = "pipeline"
+    # Recipe RAG: an OpenAI-compatible embedding endpoint, e.g. a second
+    # llama-server started with --embeddings. Unset: keyword search only.
+    rag_embedding_base_url: str | None = None
+    rag_embedding_model: str = "nomic-embed-text-v1.5"
     database_path: str = "backend/data/ripewise.db"
     expo_public_api_url: str = "http://192.168.1.100:8000"
     cors_origins: list[str] = ["*"]
