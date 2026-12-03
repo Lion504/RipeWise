@@ -10,13 +10,13 @@ export type ScanRoutes = {
   Capture: undefined;
   Review: { photo: Photo; sample?: boolean };
   Result: { scan: Scan; photo?: Photo; sample?: boolean };
-  Recipe: { idea: Idea };
+  Recipe: { idea: Idea; live?: boolean; note?: string };
 };
 export type HistoryRoutes = {
   HistoryHome: { deleted?: boolean; compareWith?: string } | undefined;
   SavedResult: { id: string };
   Compare: { first: string; second: string };
-  Recipe: { idea: Idea };
+  Recipe: { idea: Idea; live?: boolean; note?: string };
 };
 export type TabRoutes = {
   Scan: NavigatorScreenParams<ScanRoutes> | undefined;

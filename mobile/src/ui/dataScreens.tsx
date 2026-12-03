@@ -44,7 +44,8 @@ import {
 } from "./routes";
 import { useTheme } from "./theme";
 import { useAutoDismiss } from "./autoDismiss";
-import { Arrive, PopIn } from "./analysing";
+import { Arrive, PopIn, useLoop } from "./analysing";
+import type { IdeaResult } from "../ideas/ragIdeas";
 import { StageScale, stageColour } from "./stageScale";
 import { BottomSheet } from "./sheet";
 import { HistoryChart } from "./historyChart";
@@ -52,7 +53,7 @@ import { scansOnDay, weekSummary } from "../historyDays";
 import { GlassCard, GlassChip, GlassSurface } from "./glass";
 import { rgba } from "./glassFill";
 import {
-  ideaSource,
+  createIdeaSource,
   ideaMeta,
   ideasTitle,
   firstSentence,
@@ -170,74 +171,133 @@ function ModeChip({ sample }: { sample: boolean }) {
   );
 }
 
-/** What to make with the scanned fruit at its stage; nothing until there are ideas. */
+/** Three quiet rows while ideas load, about as tall as the real list. */
+function IdeasSkeleton() {
+  const { colors: c } = useTheme();
+  const reduced = useReducedMotion();
+  const loop = useLoop(1400, !reduced);
+  const opacity = loop.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [0.55, 1, 0.55],
+  });
+  const bar = (width: `${number}%`, height: number) => (
+    <View
+      style={{
+        width,
+        height,
+        borderRadius: height / 2,
+        backgroundColor: c.press,
+      }}
+    />
+  );
+  return (
+    <Animated.View
+      accessible
+      accessibilityLabel="Loading ideas"
+      style={{ opacity: reduced ? 1 : opacity }}
+    >
+      <GroupedCard>
+        {[0, 1, 2].map((i) => (
+          <View
+            key={i}
+            style={{
+              minHeight: 108,
+              justifyContent: "center",
+              gap: 8,
+              paddingHorizontal: 16,
+              paddingVertical: 12,
+            }}
+          >
+            {bar("55%", 14)}
+            {bar("35%", 10)}
+            {bar("90%", 10)}
+          </View>
+        ))}
+      </GroupedCard>
+    </Animated.View>
+  );
+}
+
+/** What to make with the scanned fruit at its stage; nothing if there are no ideas. */
 function IdeasSection({
   scan,
   onOpen,
 }: {
   scan: Scan;
-  onOpen: (idea: Idea) => void;
+  onOpen: (idea: Idea, live: boolean, note?: string) => void;
 }) {
   const { colors: c } = useTheme();
   const type = useType();
-  const [ideas, setIdeas] = useState<Idea[]>([]);
+  const { mode, backendUrl } = useAppController();
+  const backend = useRef({ mode, url: backendUrl });
+  backend.current = { mode, url: backendUrl };
+  const source = useMemo(() => createIdeaSource(() => backend.current), []);
+  const [result, setResult] = useState<IdeaResult | null>(null);
   const { produce, ripeness } = scan;
   useEffect(() => {
-    let cancelled = false;
-    setIdeas([]);
+    const controller = new AbortController();
+    setResult(null);
     if (produce && ripeness)
-      void ideaSource
-        .ideasFor(produce, ripeness)
+      void source
+        .ideasFor(produce, ripeness, controller.signal)
         .then((found) => {
-          if (!cancelled) setIdeas(found);
+          if (!controller.signal.aborted) setResult(found);
         })
         .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [produce, ripeness]);
-  if (!produce || !ripeness || ideas.length === 0) return null;
+    return () => controller.abort();
+  }, [produce, ripeness, source]);
+  if (!produce || !ripeness) return null;
+  if (result && result.ideas.length === 0) return null;
+  const ideas = result?.ideas ?? [];
+  const live = result?.live ?? false;
   return (
     <Arrive index={3} style={{ gap: 10 }}>
       <View style={{ gap: 8 }}>
         <Text accessibilityRole="header" style={type(700, 18, 24)}>
           {ideasTitle(produce, ripeness)}
         </Text>
-        <SamplePill />
+        {result && !live ? <SamplePill /> : null}
+        {live && result?.suggestion ? (
+          <Text style={type(400, 15, 22)}>{result.suggestion}</Text>
+        ) : null}
       </View>
-      <GroupedCard>
-        {ideas.map((idea) => {
-          const meta = ideaMeta(idea);
-          return (
-            <Pressable
-              key={idea.id}
-              accessibilityRole="button"
-              accessibilityLabel={`${idea.name}. ${meta}`}
-              onPress={() => onOpen(idea)}
-              style={({ pressed }) => [
-                {
-                  minHeight: 56,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 12,
-                  paddingHorizontal: 16,
-                  paddingVertical: 12,
-                },
-                pressed && { backgroundColor: c.press },
-              ]}
-            >
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={type(700, 16, 22)}>{idea.name}</Text>
-                <Text style={type(600, 13, 18, c.accent)}>{meta}</Text>
-                <Text numberOfLines={2} style={type(400, 14, 20, c.muted)}>
-                  {capitalFirst(firstSentence(idea.why))}
-                </Text>
-              </View>
-              <Icon name="chevron" size={20} color={c.muted} />
-            </Pressable>
-          );
-        })}
-      </GroupedCard>
+      {!result ? (
+        <IdeasSkeleton />
+      ) : (
+        <GroupedCard>
+          {ideas.map((idea) => {
+            const meta = ideaMeta(idea);
+            return (
+              <Pressable
+                key={idea.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${idea.name}. ${meta}`}
+                onPress={() => onOpen(idea, live, result?.note)}
+                style={({ pressed }) => [
+                  {
+                    minHeight: 56,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 12,
+                    paddingHorizontal: 16,
+                    paddingVertical: 12,
+                  },
+                  pressed && { backgroundColor: c.press },
+                ]}
+              >
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={type(700, 16, 22)}>{idea.name}</Text>
+                  <Text style={type(600, 13, 18, c.accent)}>{meta}</Text>
+                  <Text numberOfLines={2} style={type(400, 14, 20, c.muted)}>
+                    {capitalFirst(firstSentence(idea.why))}
+                  </Text>
+                </View>
+                <Icon name="chevron" size={20} color={c.muted} />
+              </Pressable>
+            );
+          })}
+        </GroupedCard>
+      )}
       <Text style={[type(400, 13, 18, c.muted), { paddingHorizontal: 4 }]}>
         {FOOD_NOTE}
       </Text>
@@ -256,7 +316,7 @@ function ResultContent({
   photo?: Photo;
   sample?: boolean;
   topRight: React.ReactNode;
-  onOpenIdea: (idea: Idea) => void;
+  onOpenIdea: (idea: Idea, live: boolean, note?: string) => void;
 }) {
   const { colors: c } = useTheme();
   const type = useType();
@@ -506,7 +566,9 @@ export function ResultScreen({
         photo={route.params.photo}
         sample={route.params.sample}
         topRight={<ModeChip sample={scan.inference.mode === "mock"} />}
-        onOpenIdea={(idea) => navigation.navigate("Recipe", { idea })}
+        onOpenIdea={(idea, live, note) =>
+          navigation.navigate("Recipe", { idea, live, note })
+        }
       />
     </Screen>
   );
@@ -603,7 +665,9 @@ export function SavedResultScreen({
         {resource.data && (
           <ResultContent
             scan={resource.data}
-            onOpenIdea={(idea) => navigation.navigate("Recipe", { idea })}
+            onOpenIdea={(idea, live, note) =>
+              navigation.navigate("Recipe", { idea, live, note })
+            }
             topRight={
               <GlassChip icon="history" onPress={compare}>
                 Compare

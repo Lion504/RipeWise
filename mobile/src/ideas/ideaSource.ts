@@ -1,4 +1,5 @@
-import type { Produce, Ripeness } from "../types";
+import type { AppMode, Produce, Ripeness } from "../types";
+import { createRagIdeaSource } from "./ragIdeas";
 import { sampleIdeas } from "./sampleIdeas";
 import type { Idea } from "./types";
 
@@ -15,8 +16,15 @@ export const sampleIdeaSource: IdeaSource = {
     ),
 };
 
-// The RAG replaces this one line.
-export const ideaSource: IdeaSource = sampleIdeaSource;
+/**
+ * The one swap point. Laptop server mode asks the backend's recipe search;
+ * every other case falls back to `sampleIdeaSource`.
+ */
+export function createIdeaSource(
+  getBackend: () => { mode: AppMode; url: string },
+) {
+  return createRagIdeaSource({ getBackend, fallback: sampleIdeaSource });
+}
 
 // Lower-case stage words, matching the app's display names (Turning ripe).
 const stageWords: Record<Ripeness, string> = {

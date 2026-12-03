@@ -51,15 +51,15 @@ export function RecipeScreen({
   route,
 }: {
   navigation: { goBack: () => void };
-  route: { params: { idea: Idea } };
+  route: { params: { idea: Idea; live?: boolean; note?: string } };
 }) {
-  const { idea } = route.params;
+  const { idea, live, note } = route.params;
   const { colors: c } = useTheme();
   const type = useType();
   const stageChip = fruitAtStage(idea.produce, idea.stage);
   return (
     <Screen header={<Header title="Recipe" back={() => navigation.goBack()} />}>
-      <SamplePill />
+      {live ? null : <SamplePill />}
       <Text
         accessibilityRole="header"
         style={[type(700, 28, 34), { letterSpacing: -0.4 }]}
@@ -126,6 +126,11 @@ export function RecipeScreen({
       <Text style={[type(400, 13, 18, c.muted), { paddingHorizontal: 4 }]}>
         {FOOD_NOTE}
       </Text>
+      {live && note ? (
+        <Text style={[type(400, 13, 18, c.muted), { paddingHorizontal: 4 }]}>
+          {note}
+        </Text>
+      ) : null}
     </Screen>
   );
 }
