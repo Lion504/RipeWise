@@ -10,17 +10,17 @@ Grade banana, apple and tomato ripeness at 90% or more with the small
 Qwen3.5-0.8B model (Q4_K_M, served locally by llama.cpp), without the user
 naming the fruit, and fast enough for a phone scan.
 
-## Data
+## Datasets
 
-| Fruit | Source | Stages in the app |
-| --- | --- | --- |
-| Banana | BananaImageBD v2 | unripe, turning, ripe, overripe |
-| Apple | Mendeley Multi-Stage Apple dataset | unripe, turning, ripe |
-| Tomato | OpenField-BD Tomato Maturity | unripe, ripe |
+| Fruit | Stage dataset | Stages in the app | Licence |
+| --- | --- | --- | --- |
+| Banana | [BananaImageBD v2](https://doi.org/10.17632/ptfscwtnyz.2) | unripe, turning, ripe, overripe | CC BY 4.0 |
+| Apple | [Multi-Stage Apple Dataset v4](https://doi.org/10.17632/gfcmdbvw65.4) | unripe, turning, ripe | CC BY-NC 4.0 applied (non-commercial) |
+| Tomato | [OpenField-BD Tomato Maturity](https://doi.org/10.5281/zenodo.20176021) | unripe, ripe | CC BY 4.0 |
 
-Banana was also tested on harder versions of the same test photos: new
-backgrounds, indoor light, blur, and fruit cut by or small in the frame. Dataset
-licences and splits are in [DATASETS](DATASETS.md).
+[THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) lists every dataset used to train the add-ons, with authors and licences. No images are redistributed.
+
+The test sets are apple (304 photos), tomato (418) and banana (80), plus harder banana sets with new backgrounds, indoor light, blur, and fruit cut by the frame edge or small in it. The validation set was used to choose each add-on's epoch, using phone-format answers.
 
 ## What was tried
 

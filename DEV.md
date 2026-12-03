@@ -1,140 +1,94 @@
 # RipeWise developer notes
 
-Repository layout and development conventions. See [README](README.md) for project instructions.
+Setup, commands and layout. For the project overview, see the [README](README.md).
 
 ## Repository map
 
-```text
-RipeWise/
-├── .github/workflows/
-│   └── checks.yml        GitHub check: formatting, dependencies, mobile type/contract tests
-├── backend/
-│   ├── app/              HTTP API, SQLite layer and model-facing database tools
-│   ├── tests/            backend tests
-│   ├── data/             local SQLite database
-│   ├── pyproject.toml    API and test dependencies
-│   ├── uv.lock           Resolved backend dependencies
-│   └── .python-version   Python version for uv
-├── mobile/
-│   ├── index.ts          Expo entry point
-│   ├── App.tsx           App controller and navigation
-│   ├── app.json          Expo and Android configuration
-│   ├── assets/           App icon and illustration
-│   ├── plugins/          Local Android HTTP configuration
-│   ├── src/              Screens, API contracts/services and preview storage
-│   ├── tests/            Contract, service and persistence checks
-│   ├── package.json      Frontend dependencies
-│   ├── bun.lock          Resolved frontend dependencies
-│   └── README.md         Phone UI setup, modes and build limitations
-├── experiments/
-│   ├── outputs/          model experiment results
-│   ├── pyproject.toml    Evaluation and optional training dependencies
-│   ├── uv.lock           Resolved experiment dependencies
-│   └── .python-version   Python version for uv
-├── notebooks/            Colab notebooks
-├── scripts/              development utilities
-├── data/
-│   ├── raw/              original datasets and photographs
-│   ├── processed/        prepared datasets
-│   ├── recipes/          recipe corpus for the suggestions
-│   └── evaluation.csv    early model evaluation runs
-├── evaluation/
-│   └── results/          local evaluation outputs (ignored)
-├── models/               local model weights
-├── docs/
-│   ├── API.md
-│   ├── DATABASE.md
-│   ├── ASSESSMENT_LABELS.md
-│   ├── DATASETS.md
-│   ├── MODEL_TRAINING.md
-│   └── TEST_RESULTS.md
-├── README.md
-├── DEV.md
-├── Justfile              Setup, development and verification commands
-├── .env.example         Shared configuration template
-├── ruff.toml            Python formatting and lint rules
-├── .prettierrc.json      Mobile formatting rules
-├── .prettierignore       Generated mobile files
-├── .editorconfig
-└── .gitignore
-```
+| Path | Contents |
+| --- | --- |
+| `backend/` | FastAPI API, SQLite layer, model tools and tests (uv project) |
+| `mobile/` | Expo / React Native Android app and browser preview (Bun project); see [phone app guide](mobile/README.md) |
+| `experiments/` | Model evaluation and LoRA training code (uv project) |
+| `models/ripeness-addons/` | The four ripeness add-ons; the base model is not in the repository |
+| `data/`, `notebooks/`, `scripts/`, `docs/` | Datasets and recipes; Colab notebooks; development utilities; project documents |
+| `evaluation/results/` | Local evaluation output (git-ignored) |
+| `.github/workflows/checks.yml` | The "Formatting and dependencies" GitHub check |
+| `Justfile`, `.env.example` | Commands; settings template |
 
 ## Dependencies
 
-Bun manages `mobile/package.json`; uv manages the separate Python projects in `backend/` and `experiments/`. Both Python environments select Python 3.12. Dependencies use `>=` minimums with mobile compatibility bounds. React is pinned to the exact version required by the selected Expo SDK.
+Backend and experiments use uv; the phone app uses Bun. Each project keeps its own manifest and lockfile. Dependencies use `>=` minimums, and React matches the exact version the Expo SDK requires.
 
-| Project     | Included dependencies                                                                                                                                               |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Backend     | FastAPI, Uvicorn, HTTPX, Pillow, pydantic-settings, python-multipart, LangChain, langchain-openai; pytest and Ruff in the dev group                                 |
-| Experiments | PyTorch, Transformers, Accelerate, Pillow, HTTPX, ipykernel; PEFT in the optional `training` extra                                                                  |
-| Mobile      | Expo, Expo Camera, React Native, React Navigation, safe areas, SVG and local settings/preview storage; React Native Web for browser review; TypeScript and Prettier |
-
-SQLite is built into Python. llama.cpp is a separate executable; the backend already includes an MCP guide interface. Experiments/training and native phone inference are separate from ordinary backend/mobile setup.
+| Project | Main dependencies |
+| --- | --- |
+| Backend | FastAPI, Uvicorn, HTTPX, Pillow, pydantic-settings, LangChain; pytest and Ruff (dev) |
+| Experiments | PyTorch, Transformers, Accelerate; PEFT in the `training` extra |
+| Mobile | Expo, React Native, React Navigation, React Native Web, TypeScript, Prettier |
 
 ## Dependency setup
 
-Install [Just](https://just.systems/man/en/installation.html), uv and Bun first. Expo development also requires Node.js 24.x (at least 24.3.0), as declared in `mobile/package.json`. On macOS, Just is available through `brew install just`. From the repository root:
+Install [Just](https://just.systems/man/en/installation.html) (macOS: `brew install just`), [uv](https://docs.astral.sh/uv/) (CI uses 0.10.4) and [Bun](https://bun.sh) (CI uses 1.4.4). Expo needs Node.js 24.3.0 or later, below 25 (see `engines` in `mobile/package.json`). Model laptop server mode needs llama.cpp (`llama-server`). Python 3.12 is set in each Python project.
 
 ```sh
-just                    # List commands
 just setup-backend
 just setup-mobile
-just setup-experiments  # Model evaluation and notebooks
-just setup-training     # Experiments plus optional PEFT
+just setup-experiments  # model evaluation; check GPU/PyTorch compatibility in Colab first
+just setup-training     # experiments plus optional PEFT
 ```
 
-### Shared macOS and Windows setup
-
-Use Python 3.12, Bun 1.4.4 and uv 0.10.4 to match the current CI tool versions. The mobile project separately requires Node.js 24.x (at least 24.3.0 and below 25); CI does not pin a Node version. Install Just on each machine. On macOS use the normal terminal; on Windows use Git Bash with `sh` available for the existing Just recipes. Just defaults to `sh` on Windows as well, and the recipes contain `&&`; these instructions do not assume Windows PowerShell 5 can execute them. See the [Just shell documentation](https://just.systems/man/en/shell.html).
-
-From the repository root, copy the shared template once, keeping each machine's values private:
+Copy the settings template once. Do not overwrite an existing `.env`. Then create the database; `--samples` adds demo history:
 
 ```sh
-if [ ! -e .env ]; then cp .env.example .env; fi
-just setup-backend
-just setup-mobile
+cp .env.example .env
+just db-init
 ```
 
-Do not overwrite an existing `.env`. Set `DATABASE_PATH` to a local database and `EXPO_PUBLIC_API_URL` to the backend laptop's current LAN address. Start with `MODEL_MODE=mock`; enable model mode only after separately verifying that machine's model endpoint, alias, matching vision component and runtime. The model endpoint normally stays on laptop loopback; the phone API URL uses the laptop LAN address. Permit the backend port only on the intended trusted network using that OS's firewall settings, then verify health from the phone. Never disable the firewall as a setup shortcut or place secrets in `EXPO_PUBLIC_` settings.
+Set `EXPO_PUBLIC_API_URL` to the laptop's LAN address. Never put secrets in `EXPO_PUBLIC_` values.
 
-Share source and the committed lockfiles. Recreate `.venv`, `node_modules`, native Android output and caches locally; do not copy them between operating systems. Keep `.env`, SQLite history, model weights/binaries and Android `local.properties` machine-local and outside Git. Only install experiments or training dependencies when working on those features. Record actual hardware and model/runtime revisions when evaluating; a shared model alias does not imply identical performance or outputs.
+Machine setup:
 
-Native Android setup and build acceptance must be qualified separately on each host. Configure local JDK/Android SDK paths rather than copying another machine’s shell profile or generated native output. Windows native execution has not been verified.
+- macOS: use the normal Terminal app. Windows: use Git Bash. Native Windows execution has not been verified.
+- Keep `.env`, the database, model files and build output on each machine. Share source and lockfiles only.
+- Open port 8000 only on a trusted network. Never disable the firewall.
 
-The root `Justfile` coordinates commands; each project retains its own dependency manifest, environment and lockfile. Run only the setup commands needed for the current work. After `just setup-backend`, `just db-init` creates the local SQLite database (`--samples` adds mock demo history) and `just test-backend` runs the backend tests; see [database implementation](docs/DATABASE.md#implementation-locations).
-
-Setup commands use `uv sync --locked` and `bun install --frozen-lockfile`. Each project has a generated lockfile; commit it alongside its manifest. Lockfiles reproduce resolved package versions but do not guarantee application behavior or GPU compatibility. The mobile entry point is `mobile/index.ts`; see [phone UI setup and modes](mobile/README.md). The backend HTTP entry point is `app.main:app`; `just dev-backend` serves the API. The model assistant is available through `uv run python -m app.model` from `backend/`. See [verified integration results and limitations](docs/TEST_RESULTS.md).
-
-To try the app on an iPhone, run `just share-iphone` on the laptop (LAN only; needs `.env`, the model and `just setup-mobile`). The tester installs Expo Go, joins the same Wi-Fi and scans the QR code with the Camera app; scans run on the laptop. The on-device model does not run in Expo Go. Step-by-step instructions for a first-time tester are in [Try RipeWise on your iPhone](docs/IPHONE.md).
-
-For the phone UI, `just mobile-web` starts the browser preview, `just mobile-android` builds the local development app and `just test-mobile` checks TypeScript and API/preview contracts. Just loads the root public environment settings before these commands. Native Android builds require the listed JDK/SDK toolchain and the standard Node-based Expo CLI; see [Android setup](mobile/README.md#run-locally).
-
-Check GPU/PyTorch compatibility in Colab before installing the experiment environment. After mobile dependency changes, run `bun --bun node_modules/expo/bin/cli install --check` inside `mobile/` to verify Expo compatibility. See the [uv project guide](https://docs.astral.sh/uv/guides/projects/) and [Expo CLI dependency checks](https://docs.expo.dev/more/expo-cli/).
-
-## Team contribution workflow
-
-1. Start a focused branch from current `main`, using a descriptive name such as `feature/banana-upload` or `fix/image-validation`.
-2. Follow the [API contract](docs/API.md), [database design](docs/DATABASE.md) and [assessment labels](docs/ASSESSMENT_LABELS.md). Update the relevant document in the same change if a shared interface changes.
-3. Run local checks below and any tests relevant to the change. Record actual evaluation evidence in [TEST_RESULTS](docs/TEST_RESULTS.md).
-4. Open a pull request explaining the change, validation and remaining limitations. Review the diff for secrets, datasets, model weights and generated outputs.
-5. Merge after team review and passing checks: the GitHub **Formatting and dependencies** check and the local Jenkins job, which runs the same checks on a full clone.
-
-### Local checks
-
-After backend/mobile setup:
+## Run
 
 ```sh
-just format-check  # Python formatting/lint and mobile JS/TS/JSON
-just test-mobile   # TypeScript and API/preview contract checks
-just format        # Apply formatting and Python import fixes
+just dev-backend        # API on port 8000
+just mobile-web         # phone UI in the browser
+just mobile-android     # build and install the development app
+just test-mobile        # TypeScript and API/preview contract checks
+```
+
+- Entry point: `app.main:app`. The text model assistant is described in [BACKEND](docs/BACKEND.md).
+- Laptop server mode: set `MODEL_DIR` in `.env` to the folder with `Qwen3.5-0.8B-Q4_K_M.gguf` and `mmproj-BF16.gguf`. Run `just model-server` (listens on 127.0.0.1:8090), then set `MODEL_MODE=model`. The default `MODEL_MODE=mock` needs no model.
+- `python3 scripts/export_mobile_data.py` rebuilds `mobile/src/data/bundled.json` (latest guides and nutrition facts) from `backend/data/ripewise.db`.
+- `just` loads `.env` for its commands; commands run directly in `mobile/` do not.
+- iPhone: `just share-iphone` serves the backend and a QR code on the local network only. Scans run on the laptop, and the on-device model does not run in Expo Go. Steps: [Try RipeWise on your iPhone](docs/IPHONE.md).
+
+## Local checks
+
+```sh
+just format-check   # Ruff (Python), Prettier (mobile)
+just test-mobile
+just test-backend
+just format         # applies formatting and Python import fixes
 uv lock --check --project backend
 uv lock --check --project experiments
 ```
 
-Ruff covers backend, experiments, scripts and notebooks; Prettier covers mobile. `just setup-mobile` verifies its frozen lockfile. The `Checks` workflow repeats formatting, lockfile, mobile TypeScript/contract tests and Expo compatibility checks on pushes and pull requests. Formatting runs through Bun locally and in CI; both mobile formatting scripts load the root ignore file. Android builds and device checks run separately.
+The `Checks` workflow repeats these and also checks Expo compatibility.
 
-### Dependency changes
+## Contributing
 
-Add Python packages with `uv add --project backend PACKAGE` or `uv add --project experiments PACKAGE`; add mobile packages with `bun add PACKAGE` inside `mobile/`. Preserve our version-range policy and check Expo compatibility for native packages.
+1. Branch from current `main`, for example `feature/banana-upload`.
+2. Follow the [API contract](docs/API.md) and [database design](docs/DATABASE.md). Update them in the same change when a shared interface changes.
+3. Run the local checks and the tests for your change. Record evaluation evidence, with hardware and model/runtime revisions, in [TEST_RESULTS](docs/TEST_RESULTS.md).
+4. Open a pull request with the change, validation and limitations. Check the diff for secrets, datasets, model weights and generated outputs.
+5. Merge after team review and passing checks: the GitHub **Formatting and dependencies** check and the local Jenkins job, which runs the same checks on a full clone.
 
-For intentional upgrades, use `uv lock --upgrade --project backend`, `uv lock --upgrade --project experiments`, or `bun update` inside `mobile/`. Commit the affected manifest and generated lockfile together, review transitive changes and rerun local checks.
+## Dependency changes
+
+- Add packages with `uv add --project backend PACKAGE` (or `experiments`), or `bun add PACKAGE` inside `mobile/`. Check Expo compatibility for native packages.
+- Upgrade with `uv lock --upgrade --project backend` or `bun update` inside `mobile/`. Commit each manifest with its lockfile.
+- After mobile dependency changes, run `bun --bun node_modules/expo/bin/cli install --check` inside `mobile/`.

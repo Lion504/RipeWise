@@ -11,7 +11,9 @@
 
 An Android school project that reads the visible ripeness stage of a banana, apple or tomato from one photo, to help buyers make their own produce-selection decisions.
 
-**Status:** version 1.0.2 is released as a signed Android APK (see [Install on Android](#install-on-android)). The app has three modes. "On-device AI" (named "On this phone" in release 1.0.2) downloads the ripeness model once (813 MB) and then scans on the phone, with no server and no network. "Laptop server" sends the photo to the FastAPI backend in `backend/`, with the model server running on the laptop. "Preview mode" shows sample results. The app covers camera capture with a square crop, the assessment result with a stage scale, a 7-day history with compare, nutrition facts, settings, and light and dark themes; see the [mobile app instructions](mobile/README.md). The FastAPI endpoints, SQLite storage, LangChain tool adapter and MCP server are implemented in `backend/`. What was checked, and what was not, is in [verified results and limitations](docs/TEST_RESULTS.md).
+## Status
+
+Version 1.0.2 is released as a signed Android APK (see [Install on Android](#install-on-android)). The app has three modes: **On-device AI** downloads the ripeness model once (813 MB) and then scans on the phone with no network; **Laptop server** sends the photo to the FastAPI backend in `backend/`, which runs the model on the laptop; **Preview** shows sample results. Mode details are in the [phone app guide](mobile/README.md).
 
 ## See it on a phone
 
@@ -27,26 +29,24 @@ Scan the code, or open the [latest release](https://github.com/Lion504/RipeWise/
 
 ## Stack
 
-- Android: Expo / React Native and TypeScript, managed with Bun.
-- Backend: Python FastAPI, LangChain and SQLite, managed with uv.
-- Model serving: local Qwen3.5-0.8B through llama.cpp, with four small ripeness add-ons (see [models/ripeness-addons](models/ripeness-addons/README.md)).
-- Experiments: Colab with PyTorch and reusable Python modules.
+- Android app: Expo / React Native and TypeScript, managed with Bun (`mobile/`).
+- Backend: Python FastAPI, LangChain and SQLite, managed with uv (`backend/`).
+- Model: Qwen3.5-0.8B through llama.cpp, with four ripeness add-ons (see [models/ripeness-addons](models/ripeness-addons/README.md)).
+- Experiments: Colab with PyTorch and reusable Python modules (`experiments/`).
 
 ## Licences
 
-The fine-tuned ripeness model is released under CC BY-NC 4.0, so the model is for non-commercial use only. Credits and licences for the model, the base model, llama.cpp and llama.rn, the datasets, the font and the illustration are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The RipeWise source code is under the [MIT licence](LICENSE). That licence covers the code only, not the model or the datasets.
+The fine-tuned ripeness model is released under CC BY-NC 4.0, so it is for non-commercial use only. Credits and licences for the model, the base model, llama.cpp, llama.rn, the datasets, the font and the illustration are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The source code is under the [MIT licence](LICENSE). MIT covers the code only, not the model or the datasets.
 
 ## Project documents
 
-- [Developer notes and repository map](DEV.md)
-- [Model training summary](docs/MODEL_TRAINING.md)
-- [Backend architecture and implementation](docs/BACKEND.md)
-- [API contract](docs/API.md)
-- [Database design](docs/DATABASE.md)
-- [Assessment label definitions](docs/ASSESSMENT_LABELS.md)
-- [Dataset sources and evaluation method](docs/DATASETS.md)
-- [Implementation and testing status](docs/TEST_RESULTS.md)
+- [DEV.md](DEV.md): setup, commands and repository map
+- [docs/API.md](docs/API.md): API contract
+- [docs/ASSESSMENT_LABELS.md](docs/ASSESSMENT_LABELS.md): ripeness labels and per-fruit stages
+- [docs/BACKEND.md](docs/BACKEND.md): backend design
+- [docs/DATABASE.md](docs/DATABASE.md): database design
+- [docs/MODEL_TRAINING.md](docs/MODEL_TRAINING.md): model training and datasets
+- [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md): verified results and limitations
+- [docs/IPHONE.md](docs/IPHONE.md): try RipeWise on an iPhone
 
-For Laptop server mode, start the model server with `just model-server` (the model folder is set with `MODEL_DIR`), then run the backend with `MODEL_MODE=model` in `.env`. The default is `mock`, which needs no model.
-
-Run `just` to list the root setup commands. See [dependency setup](DEV.md#dependency-setup) for prerequisites and usage.
+Run `just` to list the commands. Setup and details are in [DEV.md](DEV.md).
