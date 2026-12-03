@@ -1,0 +1,43 @@
+{
+  "total_photos": 30,
+  "produce_accuracy": 0.9667,
+  "ripeness_accuracy": 0.8333,
+  "produce_correct": 29,
+  "ripeness_correct": 25,
+  "by_fruit": {
+    "banana": {
+      "total": 10,
+      "produce_correct": 10,
+      "ripeness_correct": 8
+    },
+    "apple": {
+      "total": 10,
+      "produce_correct": 10,
+      "ripeness_correct": 8
+    },
+    "tomato": {
+      "total": 10,
+      "produce_correct": 9,
+      "ripeness_correct": 9
+    }
+  },
+  "timing_s": {
+    "total": 355.84,
+    "min": 3.0,
+    "median": 12.04,
+    "max": 13.56
+  },
+  "confusion": {
+    "apple:ripe -> apple:ripe": 5,
+    "tomato:ripe -> tomato:ripe": 5,
+    "banana:ripe -> banana:ripe": 4,
+    "tomato:unripe -> tomato:unripe": 4,
+    "banana:overripe -> banana:overripe": 3,
+    "banana:ripe -> banana:overripe": 2,
+    "apple:unripe -> apple:unripe": 2,
+    "apple:turning -> apple:ripe": 2,
+    "banana:unripe -> banana:unripe": 1,
+    "apple:turning -> apple:turning": 1,
+    "tomato:unripe -> none:none": 1
+  }
+}
