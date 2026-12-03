@@ -4,26 +4,17 @@
 // scripts/render-backdrops.js renders into the images in assets/backdrop. The
 // values and the drawing are checked in tests/ribbons.test.ts.
 export type RibbonName = "top" | "middle" | "bottom";
-/** "home" is the striped version with hairlines; "calm" is the quiet one. */
-export type RibbonVariant = "home" | "calm";
 export type RibbonScheme = "light" | "dark";
 
 type PerRibbon<T> = Record<RibbonName, T>;
 
-export type RibbonColours = {
-  home: PerRibbon<readonly string[]>;
-  calm: PerRibbon<readonly string[]>;
-  hairline: string;
-  hairlineOpacity: PerRibbon<number>;
-};
+/** One colour per band of each ribbon, widest band first. */
+export type RibbonColours = PerRibbon<readonly string[]>;
 
 export type RibbonStroke = {
   d: string;
   width: number;
   color: string;
-  opacity: number;
-  /** Vertical move of the whole path, in box units (negative is up). */
-  dy: number;
 };
 
 /** The design frame the paths are drawn in. */
@@ -38,22 +29,13 @@ export const RIBBON_PATHS: PerRibbon<string> = {
 /** Drawing order of the ribbons; inside one ribbon the widest band is first. */
 export const RIBBON_ORDER: readonly RibbonName[] = ["top", "middle", "bottom"];
 
-export const BAND_WIDTHS: Record<
-  RibbonVariant,
-  PerRibbon<readonly number[]>
-> = {
-  home: {
-    top: [118, 74, 30],
-    middle: [196, 150, 96, 40],
-    bottom: [170, 124, 76, 26],
-  },
-  calm: {
-    top: [118, 58],
-    middle: [196, 130, 54],
-    bottom: [170, 112, 48],
-  },
+export const BAND_WIDTHS: PerRibbon<readonly number[]> = {
+  top: [118, 58],
+  middle: [196, 130, 54],
+  bottom: [170, 112, 48],
 };
 
+/** The full design palette; the page background uses the first colours of it. */
 export const STRIPED_COLOURS: Record<
   RibbonScheme,
   PerRibbon<readonly string[]>
@@ -70,7 +52,7 @@ export const STRIPED_COLOURS: Record<
   },
 };
 
-/** Calm colours are the striped ones mixed toward this colour by this amount. */
+/** Band colours are the palette ones mixed toward this colour by this amount. */
 export const CALM_MIX: Record<
   RibbonScheme,
   { toward: string; amount: number }
@@ -81,19 +63,6 @@ export const CALM_MIX: Record<
 
 /** Blur of the whole calm layer. */
 export const CALM_BLUR = 2.5;
-
-export const HAIRLINE_WIDTH = 2;
-export const HAIRLINE_COLOUR = "#FFFFFF";
-/** Each hairline is one ribbon path moved up (negative) or down, in this order. */
-export const HAIRLINES: readonly { ribbon: RibbonName; dy: number }[] = [
-  { ribbon: "middle", dy: -86 },
-  { ribbon: "bottom", dy: -72 },
-  { ribbon: "top", dy: 50 },
-];
-export const HAIRLINE_OPACITY: Record<RibbonScheme, PerRibbon<number>> = {
-  light: { middle: 0.85, bottom: 0.85, top: 0.8 },
-  dark: { middle: 0.22, bottom: 0.22, top: 0.2 },
-};
 
 /** Mixes "#RRGGBB" toward another "#RRGGBB"; amount 0 keeps it, 1 replaces it. */
 export function mix(colour: string, toward: string, amount: number): string {
@@ -112,12 +81,12 @@ export function mix(colour: string, toward: string, amount: number): string {
   );
 }
 
-function calmColours(scheme: RibbonScheme): PerRibbon<readonly string[]> {
+function bandColours(scheme: RibbonScheme): RibbonColours {
   const { toward, amount } = CALM_MIX[scheme];
-  // One colour per calm band: the first 2, 3 and 3 of the striped colours.
+  // One colour per band: the first 2, 3 and 3 of the palette colours.
   const derive = (name: RibbonName) =>
     STRIPED_COLOURS[scheme][name]
-      .slice(0, BAND_WIDTHS.calm[name].length)
+      .slice(0, BAND_WIDTHS[name].length)
       .map((colour) => mix(colour, toward, amount));
   return {
     top: derive("top"),
@@ -126,54 +95,23 @@ function calmColours(scheme: RibbonScheme): PerRibbon<readonly string[]> {
   };
 }
 
-function coloursFor(scheme: RibbonScheme): RibbonColours {
-  return {
-    home: STRIPED_COLOURS[scheme],
-    calm: calmColours(scheme),
-    hairline: HAIRLINE_COLOUR,
-    hairlineOpacity: HAIRLINE_OPACITY[scheme],
-  };
-}
-
 /** Ribbon colours of each theme; the palettes in theme.tsx carry these. */
 export const RIBBON_COLOURS: Record<RibbonScheme, RibbonColours> = {
-  light: coloursFor("light"),
-  dark: coloursFor("dark"),
+  light: bandColours("light"),
+  dark: bandColours("dark"),
 };
 
 /**
- * The strokes to draw, in drawing order, for one variant and one theme's
- * colours: every band of the top, middle and bottom ribbon (widest first),
- * then, for "home" only, the three hairlines.
+ * The strokes to draw, in drawing order, for one theme's colours: every band
+ * of the top, middle and bottom ribbon, widest first.
  */
-export function ribbonStrokes(
-  variant: RibbonVariant,
-  colours: RibbonColours,
-): RibbonStroke[] {
+export function ribbonStrokes(colours: RibbonColours): RibbonStroke[] {
   const strokes: RibbonStroke[] = [];
-  for (const name of RIBBON_ORDER) {
-    const bandColours = colours[variant][name];
-    BAND_WIDTHS[variant][name].forEach((width, i) => {
-      const color = bandColours[i];
-      if (color)
-        strokes.push({
-          d: RIBBON_PATHS[name],
-          width,
-          color,
-          opacity: 1,
-          dy: 0,
-        });
+  for (const name of RIBBON_ORDER)
+    BAND_WIDTHS[name].forEach((width, i) => {
+      const color = colours[name][i];
+      if (color) strokes.push({ d: RIBBON_PATHS[name], width, color });
     });
-  }
-  if (variant === "home")
-    for (const line of HAIRLINES)
-      strokes.push({
-        d: RIBBON_PATHS[line.ribbon],
-        width: HAIRLINE_WIDTH,
-        color: colours.hairline,
-        opacity: colours.hairlineOpacity[line.ribbon],
-        dy: line.dy,
-      });
   return strokes;
 }
 
@@ -253,14 +191,10 @@ export function backdropSize(kind: BackdropKind) {
 
 /**
  * The page background as an SVG document: canvas colour, glows, then the
- * ribbons. The calm ribbons are blurred slightly, as the design has them; the
+ * ribbons. The ribbons are blurred slightly, as the design has them; the
  * soft kind blurs and saturates the whole picture on top of that.
  */
-export function backdropSvg(
-  scheme: RibbonScheme,
-  variant: RibbonVariant,
-  kind: BackdropKind,
-): string {
+export function backdropSvg(scheme: RibbonScheme, kind: BackdropKind): string {
   const { width: w, height: h } = RIBBON_BOX;
   const size = backdropSize(kind);
   const page = PAGE[scheme];
@@ -282,24 +216,19 @@ export function backdropSvg(
         `rx="${(glow.rx * w) / GLOW_BOX}" ry="${(glow.ry * h) / GLOW_BOX}" fill="url(#glow${i})"/>`,
     )
     .join("");
-  const strokes = ribbonStrokes(variant, RIBBON_COLOURS[scheme])
+  const strokes = ribbonStrokes(RIBBON_COLOURS[scheme])
     .map(
       (stroke) =>
         `<path d="${stroke.d}" fill="none" stroke="${stroke.color}" ` +
-        `stroke-width="${stroke.width}" stroke-linecap="round" opacity="${stroke.opacity}"` +
-        (stroke.dy ? ` transform="translate(0 ${stroke.dy})"` : "") +
-        `/>`,
+        `stroke-width="${stroke.width}" stroke-linecap="round"/>`,
     )
     .join("");
-  const calm = variant === "calm";
   const soft = kind === "soft";
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}" viewBox="0 0 ${w} ${h}">` +
     `<defs>${gradients}` +
-    (calm
-      ? `<filter id="calm" filterUnits="userSpaceOnUse" ${region}>` +
-        `<feGaussianBlur stdDeviation="${CALM_BLUR}"/></filter>`
-      : "") +
+    `<filter id="calm" filterUnits="userSpaceOnUse" ${region}>` +
+    `<feGaussianBlur stdDeviation="${CALM_BLUR}"/></filter>` +
     (soft
       ? `<filter id="soft" filterUnits="userSpaceOnUse" ${region} color-interpolation-filters="sRGB">` +
         `<feGaussianBlur stdDeviation="${GLASS_BLUR}"/>` +
@@ -309,7 +238,7 @@ export function backdropSvg(
     `<g${soft ? ` filter="url(#soft)"` : ""}>` +
     `<rect ${region} fill="${page.canvas}"/>` +
     glows +
-    `<g${calm ? ` filter="url(#calm)"` : ""}>${strokes}</g>` +
+    `<g filter="url(#calm)">${strokes}</g>` +
     `</g></svg>`
   );
 }

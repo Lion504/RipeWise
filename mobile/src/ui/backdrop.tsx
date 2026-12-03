@@ -2,17 +2,15 @@ import React, { createContext, useRef, useSyncExternalStore } from "react";
 import { Image, StyleSheet, View, type Animated } from "react-native";
 import { useTheme } from "./theme";
 import { BACKDROP_IMAGES } from "./backdropImages";
-import { type Box, type RibbonVariant } from "./ribbons";
+import { type Box } from "./ribbons";
 
 // What glass outside any screen (the tab bar) needs to know about the page
-// background: which ribbons the focused screen shows, where the background is
-// in the window, and when to measure itself again.
+// background: where it is in the window, and when to measure itself again.
 type BackdropState = {
-  variant: RibbonVariant;
   frame: Box | null;
   settled: number;
 };
-let state: BackdropState = { variant: "calm", frame: null, settled: 0 };
+let state: BackdropState = { frame: null, settled: 0 };
 const listeners = new Set<() => void>();
 
 function change(next: Partial<BackdropState>) {
@@ -27,23 +25,12 @@ function subscribe(listener: () => void) {
   };
 }
 
-/** Called by the focused screen: the ribbons that are on show now. */
-export function showBackdrop(variant: RibbonVariant) {
-  if (state.variant !== variant) change({ variant });
-}
-
 /**
  * Asks painted glass pieces to measure their place again. Called when a
  * screen has come to rest after its entrance.
  */
 export function settleGlass() {
   change({ settled: state.settled + 1 });
-}
-
-/** The ribbons of the focused screen; read by glass outside any screen. */
-export function useShownBackdrop(): RibbonVariant {
-  const read = () => state.variant;
-  return useSyncExternalStore(subscribe, read, read);
 }
 
 /** The page background's rectangle in the window, once it has been laid out. */
@@ -63,7 +50,6 @@ export const SCREEN_RISE = 12;
 
 /**
  * Given by a screen to the glass inside it:
- * - the screen's own ribbons;
  * - the view that holds the screen's background, and its size, so that a glass
  *   piece can find where it lies on that background;
  * - the entrance animation's downward offset (SCREEN_RISE falling to 0), which
@@ -71,7 +57,6 @@ export const SCREEN_RISE = 12;
  *   on the screen.
  */
 export const SceneContext = createContext<{
-  variant: RibbonVariant;
   root: React.RefObject<React.ComponentRef<typeof View> | null>;
   size: { width: number; height: number } | null;
   rise: Animated.AnimatedInterpolation<number> | null;
@@ -86,14 +71,13 @@ export const ScrollContext = createContext<Animated.Value | null>(null);
 
 /**
  * Page background: one picture of the canvas colour, the soft green glows and
- * the ribbons on top. "home" is the striped version with hairlines; "calm"
- * (every other screen) has fewer, paler bands. The picture covers the screen
+ * the ribbons on top (a few pale bands). The picture covers the screen
  * the way the design frame does: scaled to fill, centred, cropped.
  *
  * It is an image, rendered ahead of time, and every screen and every glass
  * piece shows the same one, so nothing is drawn again when a screen comes back.
  */
-export function Backdrop({ variant = "calm" }: { variant?: RibbonVariant }) {
+export function Backdrop() {
   const { colors: c, dark } = useTheme();
   const root = useRef<React.ComponentRef<typeof View>>(null);
   // Every backdrop fills the same area, so one shared rectangle is enough.
@@ -120,7 +104,7 @@ export function Backdrop({ variant = "calm" }: { variant?: RibbonVariant }) {
       style={[StyleSheet.absoluteFill, { backgroundColor: c.canvas }]}
     >
       <Image
-        source={BACKDROP_IMAGES[dark ? "dark" : "light"][variant].sharp}
+        source={BACKDROP_IMAGES[dark ? "dark" : "light"].sharp}
         resizeMode="cover"
         fadeDuration={0}
         accessible={false}
