@@ -17,9 +17,13 @@ Version 1.0.2 is released as a signed Android APK (see [Install on Android](#ins
 
 ## See it on a phone
 
-A real scan on the phone in "On-device AI" mode, from photo to result, then History and Nutrition. The recording was made before the current design: it shows the mode under its earlier name, "On this phone", and the earlier screens. The photo is of blank paper, so the result is "No supported fruit found". The waiting part of the scan is shown six times faster.
+A real scan of an apple in "On-device AI" mode: photo, assessment, result with recipe ideas, then History and Nutrition.
 
-<img src="docs/phone-demo.gif" alt="RipeWise on an Android phone: taking a photo, the on-phone assessment, the result, History and Nutrition" width="260">
+<img src="docs/phone-demo.gif" alt="RipeWise on an Android phone: taking a photo of an apple, the on-device assessment, the result with recipe ideas, History and Nutrition" width="260">
+
+## How it fits together
+
+<img src="docs/architecture.svg" alt="RipeWise architecture: the phone app's three modes, the laptop backend with SQLite, model server, recipe RAG and MCP server, and the outside services Fruityvice, Hugging Face and GitHub Releases">
 
 ## Install on Android
 
