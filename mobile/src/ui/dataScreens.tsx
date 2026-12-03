@@ -384,15 +384,17 @@ function IdeasSection({
       });
     return () => controller.abort();
   }, [result, sentenceKey, produce, ripeness, suggestions]);
+  const sentence = remembered ?? written;
+  // Only a sentence that arrives while the "writing" line is shown fades in
+  // (once it is written it also counts as remembered, so that is not a test).
+  // Every hook runs before the early returns below, so the number of hooks
+  // never changes between renders.
+  const sawWriting = useRef("");
+  if (forDevice && !sentence) sawWriting.current = sentenceKey;
   if (!produce || !ripeness) return null;
   if (result && result.ideas.length === 0) return null;
   const ideas = result?.ideas ?? [];
   const origin = result?.origin;
-  const sentence = remembered ?? written;
-  // Only a sentence that arrives while the "writing" line is shown fades in
-  // (once it is written it also counts as remembered, so that is not a test).
-  const sawWriting = useRef("");
-  if (forDevice && !sentence) sawWriting.current = sentenceKey;
   return (
     <Arrive index={3} style={{ gap: 10 }}>
       <View style={{ gap: 8 }}>
