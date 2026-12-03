@@ -8,7 +8,9 @@ import React, {
 import {
   AccessibilityInfo,
   Animated,
+  Easing,
   Image,
+  type LayoutChangeEvent,
   Pressable,
   Text,
   View,
@@ -227,6 +229,94 @@ function IdeasSkeleton() {
   );
 }
 
+const SLIDE_MS = 220;
+const FADE_MS = 180;
+
+/**
+ * Holds the "writing" line or the sentence. It is as high as what it holds:
+ * when that changes, the height eases to the new value, so the cards below
+ * slide instead of jumping (at once with reduced motion). The content is
+ * measured in an absolutely placed view, so it is never squeezed.
+ */
+function SentenceSlot({
+  reduced,
+  children,
+}: {
+  reduced: boolean;
+  children: React.ReactNode;
+}) {
+  const height = useRef(new Animated.Value(22)).current;
+  const measured = useRef(false);
+  const onLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const next = event.nativeEvent.layout.height;
+      if (!(next > 0)) return;
+      height.stopAnimation();
+      if (!measured.current || reduced) {
+        measured.current = true;
+        height.setValue(next);
+        return;
+      }
+      Animated.timing(height, {
+        toValue: next,
+        duration: SLIDE_MS,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      }).start();
+    },
+    [height, reduced],
+  );
+  return (
+    <Animated.View style={{ height, overflow: "hidden" }}>
+      <View
+        onLayout={onLayout}
+        style={{ position: "absolute", left: 0, right: 0, top: 0 }}
+      >
+        {children}
+      </View>
+    </Animated.View>
+  );
+}
+
+/** The written sentence; fades in when it has just arrived. */
+function SuggestionText({
+  sentence,
+  fade,
+}: {
+  sentence: Suggestion;
+  fade: boolean;
+}) {
+  const { colors: c } = useTheme();
+  const type = useType();
+  const opacity = useRef(new Animated.Value(fade ? 0 : 1)).current;
+  useEffect(() => {
+    if (!fade) return;
+    Animated.timing(opacity, {
+      toValue: 1,
+      duration: FADE_MS,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: true,
+    }).start();
+  }, [fade, opacity]);
+  return (
+    <Animated.View
+      style={{
+        opacity,
+        flexDirection: "row",
+        alignItems: "flex-start",
+        gap: 8,
+      }}
+    >
+      {sentence.source === "model" ? (
+        <View style={{ height: 22, justifyContent: "center" }}>
+          <Icon name="ai" size={16} color={c.accent} />
+        </View>
+      ) : null}
+      <Text style={[type(400, 15, 22), { flex: 1 }]}>{sentence.text}</Text>
+    </Animated.View>
+  );
+}
+
 /** What to make with the scanned fruit at its stage; nothing if there are no ideas. */
 function IdeasSection({
   scan,
@@ -237,6 +327,7 @@ function IdeasSection({
 }) {
   const { colors: c } = useTheme();
   const type = useType();
+  const reduced = useReducedMotion();
   const { mode, backendUrl, suggestions } = useAppController();
   const backend = useRef({ mode, url: backendUrl });
   backend.current = { mode, url: backendUrl };
@@ -298,6 +389,10 @@ function IdeasSection({
   const ideas = result?.ideas ?? [];
   const origin = result?.origin;
   const sentence = remembered ?? written;
+  // Only a sentence that arrives while the "writing" line is shown fades in
+  // (once it is written it also counts as remembered, so that is not a test).
+  const sawWriting = useRef("");
+  if (forDevice && !sentence) sawWriting.current = sentenceKey;
   return (
     <Arrive index={3} style={{ gap: 10 }}>
       <View style={{ gap: 8 }}>
@@ -309,25 +404,12 @@ function IdeasSection({
           <Text style={type(400, 15, 22)}>{result.suggestion}</Text>
         ) : null}
         {forDevice ? (
-          // Four lines of height are kept (a sentence wraps to 3-5 lines on a phone), so the list jumps less.
-          <View style={{ minHeight: 88, justifyContent: "flex-start" }}>
+          <SentenceSlot reduced={reduced}>
             {sentence ? (
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "flex-start",
-                  gap: 8,
-                }}
-              >
-                {sentence.source === "model" ? (
-                  <View style={{ height: 22, justifyContent: "center" }}>
-                    <Icon name="ai" size={16} color={c.accent} />
-                  </View>
-                ) : null}
-                <Text style={[type(400, 15, 22), { flex: 1 }]}>
-                  {sentence.text}
-                </Text>
-              </View>
+              <SuggestionText
+                sentence={sentence}
+                fade={!reduced && sawWriting.current === sentenceKey}
+              />
             ) : (
               <View style={{ height: 22, justifyContent: "center" }}>
                 <ShineLabel
@@ -337,7 +419,7 @@ function IdeasSection({
                 />
               </View>
             )}
-          </View>
+          </SentenceSlot>
         ) : null}
       </View>
       {!result ? (
