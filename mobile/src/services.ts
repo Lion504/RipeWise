@@ -465,7 +465,8 @@ export function createApiService(
 
 export const SETTINGS_KEY = "ripewise.settings.v1";
 export const PREVIEW_HISTORY_KEY = "ripewise.preview-history.v1";
-export function defaultSettings(address?: string): Settings {
+// First-launch mode from EXPO_PUBLIC_DEFAULT_MODE: only a valid value counts.
+export function defaultSettings(address?: string, mode?: string): Settings {
   let backendUrl = "http://192.168.1.100:8000";
   if (address) {
     try {
@@ -473,7 +474,7 @@ export function defaultSettings(address?: string): Settings {
     } catch {}
   }
   return {
-    mode: "preview",
+    mode: mode === "api" || mode === "phone" ? mode : "preview",
     backendUrl,
     appearance: "light",
     savePhotos: true,

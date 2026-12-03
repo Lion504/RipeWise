@@ -20,6 +20,27 @@ setup-mobile:
 mobile-start *args:
     cd mobile && bun run start {{args}}
 
+# Share the app with an iPhone on the same Wi-Fi: starts the model and backend, then shows an Expo Go QR code.
+share-iphone:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ip=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || true)
+    if [ -z "$ip" ]; then echo "No Wi-Fi address found on en0 or en1: join a Wi-Fi network first." >&2; exit 1; fi
+    just db-init >/dev/null  # a new checkout has no scan tables yet
+    set -m  # each background job gets its own process group, so only our own jobs are stopped
+    pids=()
+    cleanup() { trap '' INT TERM; for p in "${pids[@]}"; do kill -TERM -- "-$p" 2>/dev/null || true; done; }
+    trap cleanup EXIT
+    trap 'exit 130' INT TERM
+    # Sample answers (MODEL_MODE=mock) need no model server.
+    if [ "${MODEL_MODE:-mock}" = "model" ]; then just model-server >/dev/null 2>&1 & pids+=($!); fi
+    just dev-backend >/dev/null 2>&1 & pids+=($!)
+    echo "Waiting for the backend at http://$ip:8000 ..."
+    for _ in $(seq 1 90); do curl -sf "http://127.0.0.1:8000/health" >/dev/null && break; sleep 1; done
+    curl -sf "http://127.0.0.1:8000/health" >/dev/null || { echo "The backend did not start within 90 seconds." >&2; exit 1; }
+    echo "Tester: install Expo Go, join the same Wi-Fi as this laptop, and scan the QR code below with the Camera app."
+    cd mobile && EXPO_PUBLIC_API_URL="http://$ip:8000" EXPO_PUBLIC_DEFAULT_MODE=api bun run start --go
+
 # Build and install the local Android development app.
 mobile-android *args:
     cd mobile && bun run android {{args}}

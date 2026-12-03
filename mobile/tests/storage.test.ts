@@ -208,6 +208,24 @@ describe("settings and API/preview isolation", () => {
     expect(historyLimit("all")).toBeNull();
   });
 
+  test("EXPO_PUBLIC_DEFAULT_MODE only sets a valid first-launch mode", async () => {
+    expect(defaultSettings(undefined, "api").mode).toBe("api");
+    expect(defaultSettings(undefined, "phone").mode).toBe("phone");
+    expect(defaultSettings(undefined, "preview").mode).toBe("preview");
+    expect(defaultSettings(undefined, "laptop").mode).toBe("preview");
+    expect(defaultSettings(undefined, "").mode).toBe("preview");
+    expect(defaultSettings().mode).toBe("preview");
+    // Saved settings still win over the default.
+    const storage = new MemoryStorage();
+    await saveSettings(storage, {
+      ...defaultSettings("http://localhost:8000"),
+      mode: "preview",
+    });
+    expect(
+      (await readSettings(storage, defaultSettings(undefined, "api"))).mode,
+    ).toBe("preview");
+  });
+
   test("invalid stored settings fall back safely and bad writes cannot replace valid settings", async () => {
     const storage = new MemoryStorage();
     const defaults = defaultSettings("http://localhost:8000");

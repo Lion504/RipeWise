@@ -152,6 +152,25 @@ def test_model_suggestion_is_cached_per_scan_result(monkeypatch):
     assert llm.calls == 1
 
 
+def test_the_suggestion_is_asked_without_thinking_and_kept_short(monkeypatch):
+    seen = {}
+    llm = FakeModel("Try the apple pie.")
+
+    def build(settings):
+        seen["thinking"] = settings.model_thinking
+        seen["max_tokens"] = settings.model_max_tokens
+        return llm
+
+    monkeypatch.setattr(recipes_service, "_build_chat_model", build)
+    anyio.run(lambda: suggest_recipes(MODEL, "apple", "overripe"))
+    assert seen == {
+        "thinking": False,
+        "max_tokens": recipes_service.SUGGESTION_MAX_TOKENS,
+    }
+    # The scan settings themselves are not changed.
+    assert MODEL.model_thinking is True
+
+
 @pytest.mark.parametrize(
     ("reply", "why"),
     [
