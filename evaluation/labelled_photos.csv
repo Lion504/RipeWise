@@ -1,0 +1,31 @@
+filename,produce,expected_ripeness,notes
+evaluation/photos/banana1.jpeg,banana,ripe,yellow color with small black dots
+evaluation/photos/banana2.jpeg,banana,unripe,green color banana
+evaluation/photos/banana3.jpeg,banana,overripe,Extensive brown spotting/darkening
+evaluation/photos/banana4.jpeg,banana,overripe,Extensive brown spotting/darkening
+evaluation/photos/banana5.jpeg,banana,ripe,yellow color with light brown shades
+evaluation/photos/banana6.jpeg,banana,overripe,all brown banana
+evaluation/photos/banana7.jpeg,banana,ripe,yellow color banana no spot
+evaluation/photos/banana8.jpeg,banana,ripe,yellow color banana no spot
+evaluation/photos/banana9.jpeg,banana,ripe,yellow banana with small brown spots
+evaluation/photos/banana10.jpeg,banana,ripe,yellow banana with some brown spots
+evaluation/photos/apple1.jpeg,apple,turning,green apple with red shading
+evaluation/photos/apple2.jpeg,apple,ripe,red apple no spots
+evaluation/photos/apple3.jpeg,apple,unripe,green apple
+evaluation/photos/apple4.jpeg,apple,unripe,green apple
+evaluation/photos/apple5.jpeg,apple,turning,apple with red green shading
+evaluation/photos/apple6.jpeg,apple,ripe,red apple no spots
+evaluation/photos/apple7.jpeg,apple,ripe,apple with small yellow spots
+evaluation/photos/apple8.jpeg,apple,ripe,red apple no spots
+evaluation/photos/apple9.jpeg,apple,ripe,red apple no spots
+evaluation/photos/apple10.jpeg,apple,turning,red apple with green shading
+evaluation/photos/tomato1.jpeg,tomato,ripe,red tomato no spot
+evaluation/photos/tomato2.jpeg,tomato,unripe,green tomato no red spots
+evaluation/photos/tomato3.jpeg,tomato,unripe,green tomato no red spots
+evaluation/photos/tomato4.jpeg,tomato,ripe,red tomato no dark or green spots (converted from webp)
+evaluation/photos/tomato5.jpeg,tomato,ripe,red tomato no spot
+evaluation/photos/tomato6.jpeg,tomato,ripe,red tomato no spots
+evaluation/photos/tomato7.jpeg,tomato,ripe,red tomato no spot
+evaluation/photos/tomato8.jpeg,tomato,unripe,green tomato
+evaluation/photos/tomato9.jpeg,tomato,unripe,green tomato
+evaluation/photos/tomato10.jpg,tomato,unripe,green tomato
