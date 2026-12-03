@@ -1,0 +1,142 @@
+{
+  "mode": "model",
+  "cases": 12,
+  "grounded": 12,
+  "no_leak": 12,
+  "no_safety_verdict": 12,
+  "short": 12,
+  "rows": [
+    {
+      "item": "banana",
+      "stage": "unripe",
+      "generated_by": "model",
+      "seconds": 24.19,
+      "suggestion": "You can make a Green banana curry or boiled green bananas. The unripe stage makes the banana firm enough to boil whole and serve as a side dish.",
+      "grounded": true,
+      "no_leak": true,
+      "no_safety_verdict": true,
+      "short": true
+    },
+    {
+      "item": "banana",
+      "stage": "turning",
+      "generated_by": "model",
+      "seconds": 23.64,
+      "suggestion": "You can make a banana stir-fry with peanuts. It is a little sweet but still firm, so it keeps its shape in a hot pan.",
+      "grounded": true,
+      "no_leak": true,
+      "no_safety_verdict": true,
+      "short": true
+    },
+    {
+      "item": "banana",
+      "stage": "ripe",
+      "generated_by": "model",
+      "seconds": 22.32,
+      "suggestion": "You can make a banana and oat breakfast bowl or frozen banana bites with a ripe banana.",
+      "grounded": true,
+      "no_leak": true,
+      "no_safety_verdict": true,
+      "short": true
+    },
+    {
+      "item": "banana",
+      "stage": "overripe",
+      "generated_by": "model",
+      "seconds": 26.35,
+      "suggestion": "Use the Classic banana bread recipe. The overripe bananas are the sweetest and softest, which gives a moist loaf with strong banana flavour. Use the Two-ingredient banana pancakes recipe. The overripe banana mashes smoothly and binds the eggs without flour. Use the Banana smoothie recipe. The soft, sweet bananas blend smoothly and replace sugar.",
+      "grounded": true,
+      "no_leak": true,
+      "no_safety_verdict": true,
+      "short": true
+    },
+    {
+      "item": "apple",
+      "stage": "unripe",
+      "generated_by": "model",
+      "seconds": 23.29,
+      "suggestion": "Green apple jelly (2 hours plus overnight straining) Unripe apples have the most pectin, so the jelly sets on its own without added pectin.",
+      "grounded": true,
+      "no_leak": true,
+      "no_safety_verdict": true,
+      "short": true
+    },
+    {
+      "item": "apple",
+      "stage": "turning",
+      "generated_by": "model",
+      "seconds": 23.07,
+      "suggestion": "Apple pie is ideal for semi-mature apples because they are firm and hold their shape in the oven. Baked apples are perfect for firm apples that soften in the oven but don't collapse.",
+      "grounded": true,
+      "no_leak": true,
+      "no_safety_verdict": true,
+      "short": true
+    },
+    {
+      "item": "apple",
+      "stage": "ripe",
+      "generated_by": "model",
+      "seconds": 26.61,
+      "suggestion": "You can make an apple and celery and walnut salad or apple slices with peanut butter dip. The first recipe is ideal for the first recipe, as it needs crispness and sweetness. The second recipe is perfect for the second recipe, as it needs crispness and sweetness.",
+      "grounded": true,
+      "no_leak": true,
+      "no_safety_verdict": true,
+      "short": true
+    },
+    {
+      "item": "apple",
+      "stage": "overripe",
+      "generated_by": "model",
+      "seconds": 31.17,
+      "suggestion": "The overripe apple is perfect for apple muffins, as the soft fruit melts into the batter and keeps the muffins moist.",
+      "grounded": true,
+      "no_leak": true,
+      "no_safety_verdict": true,
+      "short": true
+    },
+    {
+      "item": "tomato",
+      "stage": "unripe",
+      "generated_by": "model",
+      "seconds": 30.5,
+      "suggestion": "Based on the recipes provided, you can make fried green tomatoes or quick pickled green tomatoes. The fried version is perfect because the tomatoes are firm enough to slice and fry without turning to mush, while the pickled version keeps them crunchy in the fridge.",
+      "grounded": true,
+      "no_leak": true,
+      "no_safety_verdict": true,
+      "short": true
+    },
+    {
+      "item": "tomato",
+      "stage": "turning",
+      "generated_by": "model",
+      "seconds": 35.13,
+      "suggestion": "This tomato is turning, so it's perfect for the Roasted tomato and pepper salad recipe. It keeps its shape in the oven while roasting brings out sweetness.",
+      "grounded": true,
+      "no_leak": true,
+      "no_safety_verdict": true,
+      "short": true
+    },
+    {
+      "item": "tomato",
+      "stage": "ripe",
+      "generated_by": "model",
+      "seconds": 36.92,
+      "suggestion": "I will make a tomato bruschetta. It gives juicy, sweet topping that soaks into the toast.",
+      "grounded": true,
+      "no_leak": true,
+      "no_safety_verdict": true,
+      "short": true
+    },
+    {
+      "item": "tomato",
+      "stage": "overripe",
+      "generated_by": "model",
+      "seconds": 23.37,
+      "suggestion": "You can make a tomato sauce with the soft tomatoes from overripe ones. The soft tomatoes break down fast and have the most concentrated flavour, which is what a sauce needs.",
+      "grounded": true,
+      "no_leak": true,
+      "no_safety_verdict": true,
+      "short": true
+    }
+  ]
+}

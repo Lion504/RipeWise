@@ -234,3 +234,15 @@ def test_unauthenticated_delete_and_cors_wildcard_present(eval_client: TestClien
     cors_resp = eval_client.get("/health", headers={"Origin": "https://untrusted.example"})
     assert cors_resp.headers.get("access-control-allow-origin") == "https://untrusted.example"
     assert cors_resp.headers.get("access-control-allow-credentials") == "true"
+
+
+def test_recipes_endpoint_rejects_invalid_produce_and_oversized_notes(eval_client: TestClient):
+    """Verify /api/v1/recipes validates produce/stage and bounds notes length."""
+    bad_produce = eval_client.get("/api/v1/recipes?produce=mango&stage=ripe")
+    assert bad_produce.status_code == 422
+
+    bad_stage = eval_client.get("/api/v1/recipes?produce=banana&stage=' OR '1'='1")
+    assert bad_stage.status_code == 422
+
+    too_long = eval_client.get("/api/v1/recipes", params={"produce": "banana", "stage": "ripe", "notes": "a" * 501})
+    assert too_long.status_code == 422

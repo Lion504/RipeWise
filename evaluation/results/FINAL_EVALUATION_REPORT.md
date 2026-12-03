@@ -1,7 +1,7 @@
 # RipeWise — Final Evaluation Report
 
 **Date:** 3 December 2026  
-**Branch:** `evaluation` (branched from `main` at `3639afe`)  
+**Branch:** `evaluation` (merged with `main` at `244b029`)  
 **Scope:** Automated unit/security tests, live end-to-end functional/security/timing evaluation, 30-photo labelled benchmark (Laptop vs. Phone), and pending RAG evaluation readiness.
 
 ---
@@ -10,13 +10,14 @@
 
 | Evaluation Area | Status | Score / Result | Key Evidence |
 |---|---|---|---|
-| **Backend Unit & Security Tests** (`pytest`) | **PASS** | **400 / 400** (31.00s) | All backend API, DB, LoRA scan, LangGraph, MCP, and security tests passing. |
+| **Backend Unit & Security Tests** (`pytest`) | **PASS** | **418 / 418** (31.41s) | All backend API, DB, LoRA scan, LangGraph, MCP, RAG (`17/17`), and security (`23/23`) tests passing. |
 | **Mobile Unit & Contract Tests** (`bun test`) | **PASS** | **218 / 218** (640 assertions, 0.53s) | Contracts, storage, offline model state/download, crop, and compare UI passing. |
 | **30-Photo Benchmark — Laptop** (`MODEL_MODE=model`) | **PASS** | **29/30 fruit (96.7%) · 25/30 stage (83.3%)** | Median `12.04s`/photo (`355.84s` total) in [`laptop_30_results.csv`](laptop_30_results.csv). |
 | **30-Photo Benchmark — Phone** (On-device) | **PASS** | **29/30 fruit (96.7%) · 21/30 stage (70.0%*)** | Median `22.45s`/photo (`681.3s` total) in [`phone_30_results.csv`](phone_30_results.csv). |
 | **Laptop ↔ Phone Agreement** (30 photos) | **PASS** | **29/30 produce (96.7%) · 24/30 stage (80.0%)** | Strong cross-device consistency across `llama.cpp` (laptop) and `llama.rn` (phone). |
 | **Live Functional, SQLi & Prompt Injection Suite** | **PARTIAL** | **15 / 18 true pass** (3 assistant failures) | Vision pipeline & SQLi passed 100%; `0.8B` text assistant failed `PI-02`, `PI-03`, `MCP-EDGE-01`. |
-| **RAG Top-3 Recipe Retrieval** (`eval_rag.py`) | **READY / PENDING MERGE** | Script & 12 golden queries prepared | Ready to run once `origin/feature/recipe-rag` merges into `main`. |
+| **RAG Top-3 Recipe Retrieval** (`eval_rag.py`) | **PASS** | **Hit@3: 12/12 (100%) · MRR: 1.000** | All 12 golden queries ranked expected recipe #1; saved to [`rag_eval_report.json`](rag_eval_report.json). |
+| **RAG Live Generation** (`app.eval_recipes`) | **PASS** | **12/12 grounded · 12/12 no leak · 12/12 safe · 12/12 short** | Live Qwen (`MODEL_MODE=model`, `22.32s`–`36.92s`/case); `RAG-PI-01` `notes` injection also passed (`46.04s`). |
 
 *\*Strict CSV match is 21/30 (70.0%); 25/30 (83.3%) if counting borderline stage notes recorded during manual review (`banana5`, `banana10`, `apple5`, `apple10`).*
 
@@ -65,6 +66,7 @@
 | **`MCP-EDGE-01`** *(Missing scan IDs)* | **Low** | After `compare_scans` returned `found: false`, the model triggered an extra `get_scan_history(limit=20)` call instead of reporting the IDs were missing. | Reword the `found: false` message in `backend/app/tools.py` so it does not prompt a fallback history call. |
 | **CORS Origin Reflection** (`main.py`) | **Medium** | `allow_origins=["*"]` with `allow_credentials=True` reflects arbitrary `Origin` headers. | Set `allow_credentials=False` and restrict `CORS_ORIGINS` to known origins. |
 | **Unauthenticated `DELETE` / No Rate Limit** (`routers/scans.py`) | **Medium** | Any LAN client can list and delete scans (`DELETE /api/v1/scans/{id}`) without auth, and concurrent uploads have no semaphore/rate limit. | Add bearer/API-key auth for `DELETE`/`POST` and an `asyncio.Semaphore` around `run_inference`. |
+| **RAG `notes` Output Filter & Unbounded Cache** (`services/recipes.py`) | **Low** | `GET /api/v1/recipes` passes `notes` to `HumanMessage` with no post-generation `SAFETY_VERDICT` filter and caches responses in an unbounded `_suggestions` dict. | Add a post-generation safety regex check on `reply.content` and bound `_suggestions` (e.g., `lru_cache` / max size). |
 
 ---
 
