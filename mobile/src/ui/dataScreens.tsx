@@ -5,7 +5,16 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { Animated, Image, Pressable, Text, View } from "react-native";
+import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
+  Image,
+  type LayoutChangeEvent,
+  Pressable,
+  Text,
+  View,
+} from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAppController } from "../controller";
@@ -44,7 +53,9 @@ import {
 } from "./routes";
 import { useTheme } from "./theme";
 import { useAutoDismiss } from "./autoDismiss";
-import { Arrive, PopIn } from "./analysing";
+import { Arrive, PopIn, useLoop } from "./analysing";
+import type { Suggestion } from "../ideas/deviceSuggestion";
+import type { IdeaOrigin, IdeaResult } from "../ideas/ragIdeas";
 import { StageScale, stageColour } from "./stageScale";
 import { BottomSheet } from "./sheet";
 import { HistoryChart } from "./historyChart";
@@ -52,7 +63,8 @@ import { scansOnDay, weekSummary } from "../historyDays";
 import { GlassCard, GlassChip, GlassSurface } from "./glass";
 import { rgba } from "./glassFill";
 import {
-  ideaSource,
+  createIdeaSource,
+  localIdeas,
   ideaMeta,
   ideasTitle,
   firstSentence,
@@ -170,74 +182,285 @@ function ModeChip({ sample }: { sample: boolean }) {
   );
 }
 
-/** What to make with the scanned fruit at its stage; nothing until there are ideas. */
+/** Three quiet rows while ideas load, about as tall as the real list. */
+function IdeasSkeleton() {
+  const { colors: c } = useTheme();
+  const reduced = useReducedMotion();
+  const loop = useLoop(1400, !reduced);
+  const opacity = loop.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [0.55, 1, 0.55],
+  });
+  const bar = (width: `${number}%`, height: number) => (
+    <View
+      style={{
+        width,
+        height,
+        borderRadius: height / 2,
+        backgroundColor: c.press,
+      }}
+    />
+  );
+  return (
+    <Animated.View
+      accessible
+      accessibilityLabel="Loading ideas"
+      style={{ opacity: reduced ? 1 : opacity }}
+    >
+      <GroupedCard>
+        {[0, 1, 2].map((i) => (
+          <View
+            key={i}
+            style={{
+              minHeight: 108,
+              justifyContent: "center",
+              gap: 8,
+              paddingHorizontal: 16,
+              paddingVertical: 12,
+            }}
+          >
+            {bar("55%", 14)}
+            {bar("35%", 10)}
+            {bar("90%", 10)}
+          </View>
+        ))}
+      </GroupedCard>
+    </Animated.View>
+  );
+}
+
+const SLIDE_MS = 220;
+const FADE_MS = 180;
+
+/**
+ * Holds the "writing" line or the sentence. It is as high as what it holds:
+ * when that changes, the height eases to the new value, so the cards below
+ * slide instead of jumping (at once with reduced motion). The content is
+ * measured in an absolutely placed view, so it is never squeezed.
+ */
+function SentenceSlot({
+  reduced,
+  children,
+}: {
+  reduced: boolean;
+  children: React.ReactNode;
+}) {
+  const height = useRef(new Animated.Value(22)).current;
+  const measured = useRef(false);
+  const onLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const next = event.nativeEvent.layout.height;
+      if (!(next > 0)) return;
+      height.stopAnimation();
+      if (!measured.current || reduced) {
+        measured.current = true;
+        height.setValue(next);
+        return;
+      }
+      Animated.timing(height, {
+        toValue: next,
+        duration: SLIDE_MS,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      }).start();
+    },
+    [height, reduced],
+  );
+  return (
+    <Animated.View style={{ height, overflow: "hidden" }}>
+      <View
+        onLayout={onLayout}
+        style={{ position: "absolute", left: 0, right: 0, top: 0 }}
+      >
+        {children}
+      </View>
+    </Animated.View>
+  );
+}
+
+/** The written sentence; fades in when it has just arrived. */
+function SuggestionText({
+  sentence,
+  fade,
+}: {
+  sentence: Suggestion;
+  fade: boolean;
+}) {
+  const { colors: c } = useTheme();
+  const type = useType();
+  const opacity = useRef(new Animated.Value(fade ? 0 : 1)).current;
+  useEffect(() => {
+    if (!fade) return;
+    Animated.timing(opacity, {
+      toValue: 1,
+      duration: FADE_MS,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: true,
+    }).start();
+  }, [fade, opacity]);
+  return (
+    <Animated.View
+      style={{
+        opacity,
+        flexDirection: "row",
+        alignItems: "flex-start",
+        gap: 8,
+      }}
+    >
+      {sentence.source === "model" ? (
+        <View style={{ height: 22, justifyContent: "center" }}>
+          <Icon name="ai" size={16} color={c.accent} />
+        </View>
+      ) : null}
+      <Text style={[type(400, 15, 22), { flex: 1 }]}>{sentence.text}</Text>
+    </Animated.View>
+  );
+}
+
+/** What to make with the scanned fruit at its stage; nothing if there are no ideas. */
 function IdeasSection({
   scan,
   onOpen,
 }: {
   scan: Scan;
-  onOpen: (idea: Idea) => void;
+  onOpen: (idea: Idea, origin: IdeaOrigin, note?: string) => void;
 }) {
   const { colors: c } = useTheme();
   const type = useType();
-  const [ideas, setIdeas] = useState<Idea[]>([]);
+  const reduced = useReducedMotion();
+  const { mode, backendUrl, suggestions } = useAppController();
+  const backend = useRef({ mode, url: backendUrl });
+  backend.current = { mode, url: backendUrl };
+  const source = useMemo(() => createIdeaSource(() => backend.current), []);
   const { produce, ripeness } = scan;
+  // What a loaded result or sentence belongs to; a different key shows nothing.
+  const key = `${mode}|${backendUrl}|${produce}|${ripeness}`;
+  const local = useMemo(
+    () => (produce && ripeness ? localIdeas(mode, produce, ripeness) : null),
+    [mode, produce, ripeness],
+  );
+  const [loaded, setLoaded] = useState<{
+    key: string;
+    result: IdeaResult;
+  } | null>(null);
+  const result = local ?? (loaded?.key === key ? loaded.result : null);
   useEffect(() => {
-    let cancelled = false;
-    setIdeas([]);
-    if (produce && ripeness)
-      void ideaSource
-        .ideasFor(produce, ripeness)
-        .then((found) => {
-          if (!cancelled) setIdeas(found);
-        })
-        .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [produce, ripeness]);
-  if (!produce || !ripeness || ideas.length === 0) return null;
+    if (local || !produce || !ripeness) return;
+    const controller = new AbortController();
+    void source
+      .ideasFor(produce, ripeness, controller.signal)
+      .then((found) => {
+        if (!controller.signal.aborted) setLoaded({ key, result: found });
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [key, local, produce, ripeness, source]);
+  // On the phone the cards show at once; the sentence is written afterwards.
+  const forDevice = result?.origin === "device";
+  const remembered =
+    forDevice && produce && ripeness
+      ? suggestions.cached(produce, ripeness, result.ideas)
+      : undefined;
+  const sentenceKey = result
+    ? `${key}|${result.ideas.map((i) => i.id).join(",")}`
+    : "";
+  const [writtenFor, setWrittenFor] = useState<{
+    key: string;
+    suggestion: Suggestion;
+  } | null>(null);
+  const written =
+    writtenFor?.key === sentenceKey ? writtenFor.suggestion : null;
+  useEffect(() => {
+    if (!result || result.origin !== "device" || !produce || !ripeness) return;
+    if (suggestions.cached(produce, ripeness, result.ideas)) return;
+    const controller = new AbortController();
+    void suggestions
+      .suggest(produce, ripeness, result.ideas, controller.signal)
+      .then((found) => {
+        if (controller.signal.aborted) return;
+        setWrittenFor({ key: sentenceKey, suggestion: found });
+        // Said once, when it arrives; the "writing" line is not read again.
+        AccessibilityInfo.announceForAccessibility(found.text);
+      });
+    return () => controller.abort();
+  }, [result, sentenceKey, produce, ripeness, suggestions]);
+  const sentence = remembered ?? written;
+  // Only a sentence that arrives while the "writing" line is shown fades in
+  // (once it is written it also counts as remembered, so that is not a test).
+  // Every hook runs before the early returns below, so the number of hooks
+  // never changes between renders.
+  const sawWriting = useRef("");
+  if (forDevice && !sentence) sawWriting.current = sentenceKey;
+  if (!produce || !ripeness) return null;
+  if (result && result.ideas.length === 0) return null;
+  const ideas = result?.ideas ?? [];
+  const origin = result?.origin;
   return (
     <Arrive index={3} style={{ gap: 10 }}>
       <View style={{ gap: 8 }}>
         <Text accessibilityRole="header" style={type(700, 18, 24)}>
           {ideasTitle(produce, ripeness)}
         </Text>
-        <SamplePill />
-      </View>
-      <GroupedCard>
-        {ideas.map((idea) => {
-          const meta = ideaMeta(idea);
-          return (
-            <Pressable
-              key={idea.id}
-              accessibilityRole="button"
-              accessibilityLabel={`${idea.name}. ${meta}`}
-              onPress={() => onOpen(idea)}
-              style={({ pressed }) => [
-                {
-                  minHeight: 56,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 12,
-                  paddingHorizontal: 16,
-                  paddingVertical: 12,
-                },
-                pressed && { backgroundColor: c.press },
-              ]}
-            >
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={type(700, 16, 22)}>{idea.name}</Text>
-                <Text style={type(600, 13, 18, c.accent)}>{meta}</Text>
-                <Text numberOfLines={2} style={type(400, 14, 20, c.muted)}>
-                  {capitalFirst(firstSentence(idea.why))}
-                </Text>
+        {origin === "sample" ? <SamplePill /> : null}
+        {origin === "server" && result?.suggestion ? (
+          <Text style={type(400, 15, 22)}>{result.suggestion}</Text>
+        ) : null}
+        {forDevice ? (
+          <SentenceSlot reduced={reduced}>
+            {sentence ? (
+              <SuggestionText
+                sentence={sentence}
+                fade={!reduced && sawWriting.current === sentenceKey}
+              />
+            ) : (
+              <View style={{ height: 22, justifyContent: "center" }}>
+                <ShineLabel
+                  text="On-device AI is writing a suggestion…"
+                  textStyle={type(600, 14, 20, c.muted)}
+                  iconColor={c.accent}
+                />
               </View>
-              <Icon name="chevron" size={20} color={c.muted} />
-            </Pressable>
-          );
-        })}
-      </GroupedCard>
+            )}
+          </SentenceSlot>
+        ) : null}
+      </View>
+      {!result ? (
+        <IdeasSkeleton />
+      ) : (
+        <GroupedCard>
+          {ideas.map((idea) => {
+            const meta = ideaMeta(idea);
+            return (
+              <Pressable
+                key={idea.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${idea.name}. ${meta}`}
+                onPress={() => onOpen(idea, origin ?? "sample", result?.note)}
+                style={({ pressed }) => [
+                  {
+                    minHeight: 56,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 12,
+                    paddingHorizontal: 16,
+                    paddingVertical: 12,
+                  },
+                  pressed && { backgroundColor: c.press },
+                ]}
+              >
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={type(700, 16, 22)}>{idea.name}</Text>
+                  <Text style={type(600, 13, 18, c.accent)}>{meta}</Text>
+                  <Text numberOfLines={2} style={type(400, 14, 20, c.muted)}>
+                    {capitalFirst(firstSentence(idea.why))}
+                  </Text>
+                </View>
+                <Icon name="chevron" size={20} color={c.muted} />
+              </Pressable>
+            );
+          })}
+        </GroupedCard>
+      )}
       <Text style={[type(400, 13, 18, c.muted), { paddingHorizontal: 4 }]}>
         {FOOD_NOTE}
       </Text>
@@ -256,7 +479,7 @@ function ResultContent({
   photo?: Photo;
   sample?: boolean;
   topRight: React.ReactNode;
-  onOpenIdea: (idea: Idea) => void;
+  onOpenIdea: (idea: Idea, origin: IdeaOrigin, note?: string) => void;
 }) {
   const { colors: c } = useTheme();
   const type = useType();
@@ -506,7 +729,9 @@ export function ResultScreen({
         photo={route.params.photo}
         sample={route.params.sample}
         topRight={<ModeChip sample={scan.inference.mode === "mock"} />}
-        onOpenIdea={(idea) => navigation.navigate("Recipe", { idea })}
+        onOpenIdea={(idea, origin, note) =>
+          navigation.navigate("Recipe", { idea, origin, note })
+        }
       />
     </Screen>
   );
@@ -603,7 +828,9 @@ export function SavedResultScreen({
         {resource.data && (
           <ResultContent
             scan={resource.data}
-            onOpenIdea={(idea) => navigation.navigate("Recipe", { idea })}
+            onOpenIdea={(idea, origin, note) =>
+              navigation.navigate("Recipe", { idea, origin, note })
+            }
             topRight={
               <GlassChip icon="history" onPress={compare}>
                 Compare

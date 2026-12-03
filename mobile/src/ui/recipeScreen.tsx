@@ -1,6 +1,12 @@
 import React from "react";
 import { Text, View } from "react-native";
-import { capitalFirst, fruitAtStage, servesText } from "../ideas/ideaSource";
+import {
+  capitalFirst,
+  foodSafetyNote,
+  fruitAtStage,
+  servesText,
+} from "../ideas/ideaSource";
+import type { IdeaOrigin } from "../ideas/ragIdeas";
 import type { Idea } from "../ideas/types";
 import { Header, Screen } from "./components";
 import { GlassCard, pillSurface } from "./glass";
@@ -51,15 +57,15 @@ export function RecipeScreen({
   route,
 }: {
   navigation: { goBack: () => void };
-  route: { params: { idea: Idea } };
+  route: { params: { idea: Idea; origin?: IdeaOrigin; note?: string } };
 }) {
-  const { idea } = route.params;
+  const { idea, origin, note } = route.params;
   const { colors: c } = useTheme();
   const type = useType();
   const stageChip = fruitAtStage(idea.produce, idea.stage);
   return (
     <Screen header={<Header title="Recipe" back={() => navigation.goBack()} />}>
-      <SamplePill />
+      {origin === "server" || origin === "device" ? null : <SamplePill />}
       <Text
         accessibilityRole="header"
         style={[type(700, 28, 34), { letterSpacing: -0.4 }]}
@@ -124,7 +130,7 @@ export function RecipeScreen({
         ))}
       </GlassCard>
       <Text style={[type(400, 13, 18, c.muted), { paddingHorizontal: 4 }]}>
-        {FOOD_NOTE}
+        {foodSafetyNote(origin, note, FOOD_NOTE)}
       </Text>
     </Screen>
   );

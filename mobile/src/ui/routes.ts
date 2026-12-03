@@ -3,6 +3,7 @@ import {
   StackActions,
   type NavigatorScreenParams,
 } from "@react-navigation/native";
+import type { IdeaOrigin } from "../ideas/ragIdeas";
 import type { Idea } from "../ideas/types";
 import type { Photo, Produce, Scan } from "../types";
 
@@ -10,13 +11,13 @@ export type ScanRoutes = {
   Capture: undefined;
   Review: { photo: Photo; sample?: boolean };
   Result: { scan: Scan; photo?: Photo; sample?: boolean };
-  Recipe: { idea: Idea };
+  Recipe: { idea: Idea; origin?: IdeaOrigin; note?: string };
 };
 export type HistoryRoutes = {
   HistoryHome: { deleted?: boolean; compareWith?: string } | undefined;
   SavedResult: { id: string };
   Compare: { first: string; second: string };
-  Recipe: { idea: Idea };
+  Recipe: { idea: Idea; origin?: IdeaOrigin; note?: string };
 };
 export type TabRoutes = {
   Scan: NavigatorScreenParams<ScanRoutes> | undefined;

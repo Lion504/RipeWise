@@ -117,3 +117,13 @@ describe("idea text helpers", () => {
     expect(firstSentence("No full stop")).toBe("No full stop");
   });
 });
+
+describe("localIdeas", () => {
+  test("is synchronous for phone and preview, null for laptop server", async () => {
+    const { localIdeas } = await import("../src/ideas/ideaSource");
+    expect(localIdeas("api", "banana", "ripe")).toBeNull();
+    expect(localIdeas("phone", "banana", "ripe")?.origin).toBe("device");
+    expect(localIdeas("phone", "banana", "ripe")!.ideas.length).toBeLessThan(4);
+    expect(localIdeas("sample", "banana", "ripe")?.origin).toBe("sample");
+  });
+});

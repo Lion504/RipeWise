@@ -1,4 +1,10 @@
-import type { Produce, Ripeness } from "../types";
+import type { AppMode, Produce, Ripeness } from "../types";
+import {
+  RAG_LIMIT,
+  createRagIdeaSource,
+  type IdeaOrigin,
+  type IdeaResult,
+} from "./ragIdeas";
 import { sampleIdeas } from "./sampleIdeas";
 import type { Idea } from "./types";
 
@@ -15,8 +21,36 @@ export const sampleIdeaSource: IdeaSource = {
     ),
 };
 
-// The RAG replaces this one line.
-export const ideaSource: IdeaSource = sampleIdeaSource;
+/**
+ * The one swap point. Laptop server mode asks the backend's recipe search;
+ * "On this phone" mode retrieves from the bundled recipes; every other case
+ * falls back to `sampleIdeaSource`.
+ */
+export function createIdeaSource(
+  getBackend: () => { mode: AppMode; url: string },
+) {
+  return createRagIdeaSource({ getBackend, fallback: sampleIdeaSource });
+}
+
+/**
+ * The ideas that need no network: the phone's own recipes in "On this phone"
+ * mode, the sample recipes in every mode except laptop server mode (which
+ * returns null). The bundled lookup is synchronous, so a screen can show the
+ * final state at once.
+ */
+export function localIdeas(
+  mode: AppMode,
+  produce: Produce,
+  stage: Ripeness,
+): IdeaResult | null {
+  if (mode === "api") return null;
+  const found = sampleIdeas.filter(
+    (idea) => idea.produce === produce && idea.stage === stage,
+  );
+  return mode === "phone"
+    ? { ideas: found.slice(0, RAG_LIMIT), origin: "device" }
+    : { ideas: found, origin: "sample" };
+}
 
 // Lower-case stage words, matching the app's display names (Turning ripe).
 const stageWords: Record<Ripeness, string> = {
@@ -42,6 +76,30 @@ export function ideaMeta(idea: Pick<Idea, "time" | "serves">): string {
   return [idea.time, idea.serves && servesText(idea.serves)]
     .filter(Boolean)
     .join(" · ");
+}
+
+/**
+ * The backend's food-safety note (`FOOD_SAFETY_NOTE` in
+ * backend/app/services/recipes.py), shown for ideas from the phone's own
+ * recipes, so both places say the same thing.
+ */
+export const DEVICE_FOOD_SAFETY_NOTE =
+  "These recipes are about taste and texture, not food safety. A photo cannot " +
+  "tell if fruit is safe to eat: throw away fruit with mould, a sour or " +
+  "fermented smell, or leaking liquid.";
+
+/**
+ * The one food-safety line: the server's note for server ideas, the full
+ * note for the phone's own recipes, else the app's short line.
+ */
+export function foodSafetyNote(
+  origin: IdeaOrigin | undefined,
+  serverNote: string | undefined,
+  appNote: string,
+): string {
+  if (origin === "server" && serverNote) return serverNote;
+  if (origin === "device") return DEVICE_FOOD_SAFETY_NOTE;
+  return appNote;
 }
 
 /** Text with a capital first letter. */
