@@ -35,6 +35,6 @@ The smoke set verifies the workflow; the held-out benchmark measures:
 
 Record the decision and observable evidence; confidence calibration needs a separate evaluation.
 
-Templates are in [data/labels.csv](../data/labels.csv) and [data/evaluation.csv](../data/evaluation.csv). They contain headers only. Keep actual results distinct from expected behaviour and illustrative examples.
+Early model evaluation runs are in [data/evaluation.csv](../data/evaluation.csv). Keep actual results distinct from expected behaviour and illustrative examples.
 
 In `data/evaluation.csv`, status fields use `assessed`, `unclear` or `unsupported`; condition fields use [ASSESSMENT_LABELS](ASSESSMENT_LABELS.md). A blank expected condition means unannotated, not a negative example. A blank prediction means no label was returned; status and error fields distinguish abstention from technical failure.

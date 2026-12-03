@@ -36,13 +36,10 @@ RipeWise/
 ├── data/
 │   ├── raw/              original datasets and photographs
 │   ├── processed/        prepared datasets
-│   ├── datasets.csv      Dataset source register
-│   ├── labels.csv        Empty annotation template
-│   ├── evaluation.csv    Empty model evaluation template
-│   └── README.md         Dataset usage notes
+│   ├── recipes/          recipe corpus for the suggestions
+│   └── evaluation.csv    early model evaluation runs
 ├── evaluation/
-│   ├── results/          test results
-│   └── README.md         Evaluation plan
+│   └── results/          local evaluation outputs (ignored)
 ├── models/               local model weights
 ├── docs/
 │   ├── API.md

@@ -125,4 +125,4 @@ At the end of the earlier native-only phase, both targets were returned to Previ
 - Releases are signed with a local keystore and distributed as GitHub releases; store distribution is not set up. Install from the release on at least a few other phones and Android versions.
 - Measure load time, time per scan, memory and battery over a series of scans on the phone.
 
-Follow the [evaluation evidence guidance](../evaluation/README.md) and use [data/evaluation.csv](../data/evaluation.csv) for model results. Keep software checks, native UI acceptance and model accuracy measurements separate.
+Use [data/evaluation.csv](../data/evaluation.csv) for model results. Keep software checks, native UI acceptance and model accuracy measurements separate.
