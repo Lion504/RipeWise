@@ -4,11 +4,12 @@ import { useTheme } from "./theme";
 
 /**
  * RipeWise logo: the ripeness ring with its leaf (the app icon's mark) on a
- * flat white rounded tile. The tile stays white in the dark theme, and in the
- * light one a hairline border keeps it visible on the pale page.
+ * flat rounded tile. In the light theme the tile is white with a hairline
+ * border; in the dark one it is the raised dark surface with a light hairline
+ * and the mark with the lighter leaf.
  */
 export function RipeWiseLogo({ size = 34 }: { size?: number }) {
-  const { dark } = useTheme();
+  const { dark, colors } = useTheme();
   const mark = Math.round(size * 0.84);
   return (
     <View
@@ -17,15 +18,19 @@ export function RipeWiseLogo({ size = 34 }: { size?: number }) {
         width: size,
         height: size,
         borderRadius: Math.round(size * 0.28),
-        backgroundColor: "#FFFFFF",
-        borderWidth: dark ? 0 : 1,
-        borderColor: "rgba(31,58,43,0.10)",
+        backgroundColor: dark ? colors.hero : "#FFFFFF",
+        borderWidth: 1,
+        borderColor: dark ? "rgba(255,255,255,0.12)" : "rgba(31,58,43,0.10)",
         alignItems: "center",
         justifyContent: "center",
       }}
     >
       <Image
-        source={require("../../assets/logo-mark.png")}
+        source={
+          dark
+            ? require("../../assets/logo-mark-dark.png")
+            : require("../../assets/logo-mark.png")
+        }
         style={{ width: mark, height: mark }}
         accessible={false}
       />

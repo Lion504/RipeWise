@@ -64,6 +64,32 @@ describe("the RipeWise mark", () => {
   });
 });
 
+describe("the mark variants", () => {
+  test("dark keeps the arc colours, with a lighter leaf and stronger ghost ring", () => {
+    const svg = logoMarkSvg(150, "dark");
+    expect(svg).toContain('<g opacity="0.28">');
+    expect(svg).toContain(`<path d="${LOGO_MARK.leaf}" fill="#5FCB8A"/>`);
+    expect(svg).not.toContain("#267447");
+    expect(svg).toContain(`stroke="${arcSegments(72)[0].colour}"`);
+    expect(svg.split("<path ").length - 1).toBe(72 + 144 + 1);
+  });
+
+  test("mono is a single white colour", () => {
+    const svg = logoMarkSvg(150, "mono");
+    expect(svg).toContain('<g opacity="0.35">');
+    expect(svg).toContain(`<path d="${LOGO_MARK.leaf}" fill="#FFFFFF"/>`);
+    const colours = new Set(svg.match(/(?:stroke|fill)="(#[0-9A-Fa-f]{6})"/g));
+    expect([...colours]).toEqual(
+      expect.arrayContaining(['stroke="#FFFFFF"', 'fill="#FFFFFF"']),
+    );
+    expect(colours.size).toBe(2);
+  });
+
+  test("light is the default", () => {
+    expect(logoMarkSvg(150)).toBe(logoMarkSvg(150, "light"));
+  });
+});
+
 describe("the rendered icon files", () => {
   // The PNG header holds the pixel size at bytes 16 to 23 and the colour type
   // at byte 25 (6 is colour with alpha).
@@ -94,11 +120,17 @@ describe("the rendered icon files", () => {
   test("the favicon is 96 px and the in-app mark 512 px", () => {
     expect(read("favicon.png")).toMatchObject({ width: 96, height: 96 });
     expect(read("logo-mark.png")).toMatchObject({ width: 512, height: 512 });
+    expect(read("logo-mark-dark.png")).toMatchObject({
+      width: 512,
+      height: 512,
+    });
   });
 
   test("the mark layers are see-through and the white icon is not", () => {
     expect(read("adaptive-foreground.png").alpha).toBe(true);
     expect(read("logo-mark.png").alpha).toBe(true);
+    expect(read("logo-mark-dark.png").alpha).toBe(true);
+    expect(read("adaptive-monochrome.png").alpha).toBe(true);
     expect(read("icon.png").alpha).toBe(false);
   });
 

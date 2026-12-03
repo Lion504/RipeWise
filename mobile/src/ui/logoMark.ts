@@ -89,49 +89,65 @@ function arcMarkup(
   segments: ArcSegment[],
   span: number,
   stops: readonly string[],
+  solid?: string,
 ) {
   const { ring } = LOGO_MARK;
   const paths = segments
     .map(
       (s) =>
-        `<path d="${s.d}" fill="none" stroke="${s.colour}" stroke-width="${ring.width}"/>`,
+        `<path d="${s.d}" fill="none" stroke="${solid ?? s.colour}" stroke-width="${ring.width}"/>`,
     )
     .join("");
   // Round ends: a disc at each end in that end's colour.
   const caps = [0, span]
     .map((angle, k) => {
       const p = ringPoint(angle);
-      return `<circle cx="${f3(p.x)}" cy="${f3(p.y)}" r="${ring.width / 2}" fill="${colourAt(stops, k)}"/>`;
+      return `<circle cx="${f3(p.x)}" cy="${f3(p.y)}" r="${ring.width / 2}" fill="${solid ?? colourAt(stops, k)}"/>`;
     })
     .join("");
   return paths + caps;
 }
 
 /**
+ * The looks of the mark: `light` for white or pale surfaces, `dark` for dark
+ * tiles (a lighter leaf, a slightly stronger ghost ring), and `mono` for the
+ * Android themed icon, one colour whose alpha the launcher uses.
+ */
+export type LogoVariant = "light" | "dark" | "mono";
+
+export const LOGO_VARIANTS: Record<
+  LogoVariant,
+  { ghostOpacity: number; leaf: string; solid?: string }
+> = {
+  light: { ghostOpacity: LOGO_MARK.ghostOpacity, leaf: LOGO_MARK.leafColour },
+  dark: { ghostOpacity: 0.28, leaf: "#5FCB8A" },
+  mono: { ghostOpacity: 0.35, leaf: "#FFFFFF", solid: "#FFFFFF" },
+};
+
+/**
  * The whole mark as SVG markup (faint full ring, ripening arc, leaf) on a
  * transparent ground, cropped to its bounds and `size` px wide and tall.
  */
-export function logoMarkSvg(size: number, segments = 72): string {
-  const {
-    bounds: b,
-    colours,
-    ghostOpacity,
-    arcSpan,
-    leaf,
-    leafColour,
-  } = LOGO_MARK;
+export function logoMarkSvg(
+  size: number,
+  variant: LogoVariant = "light",
+  segments = 72,
+): string {
+  const { bounds: b, colours, arcSpan, leaf } = LOGO_MARK;
+  const v = LOGO_VARIANTS[variant];
   // The ghost ring goes once round and comes back to the first colour.
   const ghostStops = [...colours, colours[0]];
   const ghost = arcMarkup(
     arcSegments(segments * 2, 359.9, ghostStops),
     359.9,
     ghostStops,
+    v.solid,
   );
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${b.x} ${b.y} ${b.width} ${b.height}">` +
-    `<g opacity="${ghostOpacity}">${ghost}</g>` +
-    arcMarkup(arcSegments(segments), arcSpan, colours) +
-    `<path d="${leaf}" fill="${leafColour}"/>` +
+    `<g opacity="${v.ghostOpacity}">${ghost}</g>` +
+    arcMarkup(arcSegments(segments), arcSpan, colours, v.solid) +
+    `<path d="${leaf}" fill="${v.leaf}"/>` +
     `</svg>`
   );
 }

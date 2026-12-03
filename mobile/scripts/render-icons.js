@@ -6,10 +6,12 @@
 //                            circle a launcher may cut from the middle
 //   favicon.png              a white rounded tile with the mark, small
 //   logo-mark.png            the mark only, see-through, for use in the app
+//   logo-mark-dark.png       the same for the dark tile (lighter leaf)
+//   adaptive-monochrome.png  Android themed icon: the mark in one colour, the
+//                            same size and place as adaptive-foreground.png
 //
 // The mark comes from src/ui/logoMark.ts; Chrome turns the drawing into PNG
-// files. The Android background is the plain colour #FFFFFF in app.json, and
-// adaptive-monochrome.png is not made here. Run it again when the mark
+// files. The Android background is the plain colour #FFFFFF in app.json. Run it again when the mark
 // changes:
 //
 //   cd mobile && bun scripts/render-icons.js
@@ -31,9 +33,15 @@ const work = mkdtempSync(join(tmpdir(), "icons-"));
 // The mark's box is square and centred on its ring and leaf together, so
 // putting it in the middle of a picture centres what is seen.
 // `share` is how much of the picture's width the box takes.
-const centred = (px, share, background = "transparent", radius = 0) => {
+const centred = (
+  px,
+  share,
+  background = "transparent",
+  radius = 0,
+  variant = "light",
+) => {
   const side = Math.round(px * share);
-  return `<div style="width:${px}px;height:${px}px;background:${background};border-radius:${radius}px;display:flex;align-items:center;justify-content:center">${logoMarkSvg(side)}</div>`;
+  return `<div style="width:${px}px;height:${px}px;background:${background};border-radius:${radius}px;display:flex;align-items:center;justify-content:center">${logoMarkSvg(side, variant)}</div>`;
 };
 
 const pictures = [
@@ -48,7 +56,17 @@ const pictures = [
     px: 96,
     body: centred(96, 0.98, "#FFFFFF", 22),
   },
+  {
+    name: "adaptive-monochrome",
+    px: 1024,
+    body: centred(1024, 0.53, "transparent", 0, "mono"),
+  },
   { name: "logo-mark", px: 512, body: centred(512, 1) },
+  {
+    name: "logo-mark-dark",
+    px: 512,
+    body: centred(512, 1, "transparent", 0, "dark"),
+  },
 ];
 
 let failed = false;
