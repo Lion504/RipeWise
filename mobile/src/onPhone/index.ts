@@ -1,10 +1,21 @@
 import type { Photo, Produce, Scan } from "../types";
-import { loadEngine, type Engine, type EngineLog } from "./engine";
+import {
+  loadEngine,
+  type Engine,
+  type EngineLog,
+  type TextRequest,
+} from "./engine";
 import { deleteTemp, prepareForModel } from "./image";
 import { runScan, type PassLog } from "./scan";
 
 export type OnPhoneScanner = {
   scan(photo: Photo, expectedProduce?: Produce): Promise<Scan>;
+  /**
+   * Plain text from the loaded model, for the recipe suggestion. It shares the
+   * scan's model, never runs with a scan, and gives null when a scan is
+   * running or starts, or when `signal` aborts.
+   */
+  writeText(request: TextRequest, signal?: AbortSignal): Promise<string | null>;
   release(): Promise<void>;
 };
 
@@ -46,6 +57,7 @@ export async function createOnPhoneScanner(
           deps.deleteTemp(prepared);
         }
       }),
+    writeText: (request, signal) => engine.text(request, signal),
     release: () => engine.release(),
   };
 }

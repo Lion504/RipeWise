@@ -45,6 +45,7 @@ import {
 import { useTheme } from "./theme";
 import { useAutoDismiss } from "./autoDismiss";
 import { Arrive, PopIn, useLoop } from "./analysing";
+import type { Suggestion } from "../ideas/deviceSuggestion";
 import type { IdeaOrigin, IdeaResult } from "../ideas/ragIdeas";
 import { StageScale, stageColour } from "./stageScale";
 import { BottomSheet } from "./sheet";
@@ -228,7 +229,7 @@ function IdeasSection({
 }) {
   const { colors: c } = useTheme();
   const type = useType();
-  const { mode, backendUrl } = useAppController();
+  const { mode, backendUrl, suggestions } = useAppController();
   const backend = useRef({ mode, url: backendUrl });
   backend.current = { mode, url: backendUrl };
   const source = useMemo(() => createIdeaSource(() => backend.current), []);
@@ -246,10 +247,30 @@ function IdeasSection({
         .catch(() => undefined);
     return () => controller.abort();
   }, [produce, ripeness, source]);
+  // On the phone the cards show at once; the sentence is written afterwards.
+  const forDevice = result?.origin === "device";
+  const remembered =
+    forDevice && produce && ripeness
+      ? suggestions.cached(produce, ripeness, result.ideas)
+      : undefined;
+  const [written, setWritten] = useState<Suggestion | null>(null);
+  useEffect(() => {
+    setWritten(null);
+    if (!result || result.origin !== "device" || !produce || !ripeness) return;
+    if (suggestions.cached(produce, ripeness, result.ideas)) return;
+    const controller = new AbortController();
+    void suggestions
+      .suggest(produce, ripeness, result.ideas, controller.signal)
+      .then((found) => {
+        if (!controller.signal.aborted) setWritten(found);
+      });
+    return () => controller.abort();
+  }, [result, produce, ripeness, suggestions]);
   if (!produce || !ripeness) return null;
   if (result && result.ideas.length === 0) return null;
   const ideas = result?.ideas ?? [];
   const origin = result?.origin;
+  const sentence = remembered ?? written;
   return (
     <Arrive index={3} style={{ gap: 10 }}>
       <View style={{ gap: 8 }}>
@@ -259,6 +280,37 @@ function IdeasSection({
         {origin === "sample" ? <SamplePill /> : null}
         {origin === "server" && result?.suggestion ? (
           <Text style={type(400, 15, 22)}>{result.suggestion}</Text>
+        ) : null}
+        {forDevice ? (
+          // Four lines of height are kept (a sentence wraps to 3-5 lines on a phone), so the list jumps less.
+          <View style={{ minHeight: 88, justifyContent: "flex-start" }}>
+            {sentence ? (
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "flex-start",
+                  gap: 8,
+                }}
+              >
+                {sentence.source === "model" ? (
+                  <View style={{ height: 22, justifyContent: "center" }}>
+                    <Icon name="ai" size={16} color={c.accent} />
+                  </View>
+                ) : null}
+                <Text style={[type(400, 15, 22), { flex: 1 }]}>
+                  {sentence.text}
+                </Text>
+              </View>
+            ) : (
+              <View style={{ height: 22, justifyContent: "center" }}>
+                <ShineLabel
+                  text="On-device AI is writing a suggestion…"
+                  textStyle={type(600, 14, 20, c.muted)}
+                  iconColor={c.accent}
+                />
+              </View>
+            )}
+          </View>
         ) : null}
       </View>
       {!result ? (

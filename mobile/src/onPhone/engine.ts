@@ -17,14 +17,28 @@ export const ADDON_FILES = {
 export const THREADS = 4;
 /** Each pass answers with one short JSON object. */
 export const PASS_MAX_TOKENS = 64;
+/** A plain-text request (the recipe suggestion) is capped at this many tokens. */
+export const TEXT_MAX_TOKENS = 96;
+
+/** A text-only request with no image and no add-on. */
+export type TextRequest = { system: string; user: string };
 
 export type EngineLog = (message: string) => void;
 
 export type Engine = {
   /** One pass. Call it inside `serial` (a whole scan holds the lock). */
   run: PassRunner;
-  /** Runs `job` after every earlier pass or scan has finished. */
+  /**
+   * Runs `job` after every earlier pass or scan has finished. A text request
+   * that is running or waiting is stopped first, so a scan never waits for one.
+   */
   serial<T>(job: () => Promise<T>): Promise<T>;
+  /**
+   * Writes plain text with the loaded model (no image, no add-on, no
+   * thinking). Returns null, and writes nothing, when a scan is running or
+   * waiting, when a scan starts meanwhile, or when `signal` aborts.
+   */
+  text(request: TextRequest, signal?: AbortSignal): Promise<string | null>;
   release(): Promise<void>;
 };
 
@@ -73,7 +87,12 @@ export async function loadEngine(
 
 type Context = Pick<
   LlamaContext,
-  "applyLoraAdapters" | "clearCache" | "completion" | "release"
+  | "applyLoraAdapters"
+  | "removeLoraAdapters"
+  | "clearCache"
+  | "completion"
+  | "stopCompletion"
+  | "release"
 >;
 
 /** Wraps a loaded context. Exported so the add-on switching can be tested. */
@@ -91,10 +110,87 @@ export function createEngine(
   let current: string | null = null;
   // One pass at a time: the add-on and the prompt cache are shared state.
   let queue: Promise<unknown> = Promise.resolve();
+  // Scans that are running or waiting, and text requests that are not done.
+  let scans = 0;
+  const texts = new Set<{ cancelled: boolean; running: boolean }>();
+  const cancelTexts = () => {
+    for (const t of texts) {
+      t.cancelled = true;
+      if (t.running) void context.stopCompletion().catch(() => undefined);
+    }
+  };
   const serial = <T>(job: () => Promise<T>): Promise<T> => {
+    scans += 1;
+    cancelTexts(); // a scan never waits for a text request
     const result = queue.then(job, job);
-    queue = result.catch(() => undefined);
-    return result;
+    queue = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result.finally(() => {
+      scans -= 1;
+    });
+  };
+  const runText = async (
+    request: TextRequest,
+    signal?: AbortSignal,
+  ): Promise<string | null> => {
+    if (scans > 0 || signal?.aborted) return null;
+    const mine = { cancelled: false, running: false };
+    texts.add(mine);
+    const onAbort = () => {
+      mine.cancelled = true;
+      if (mine.running) void context.stopCompletion().catch(() => undefined);
+    };
+    signal?.addEventListener("abort", onAbort);
+    try {
+      // Waits its turn behind other passes, like everything on the context.
+      const job = async (): Promise<string | null> => {
+        if (mine.cancelled) return null;
+        if (current !== null) {
+          // The text call runs on the base model; the next scan applies its
+          // own add-on again because `current` no longer matches.
+          t = Date.now();
+          await context.removeLoraAdapters();
+          await context.clearCache(false);
+          current = null;
+          lap("add-ons cleared for text");
+        }
+        if (mine.cancelled) return null;
+        mine.running = true;
+        const result = await context.completion(
+          {
+            messages: [
+              { role: "system", content: request.system },
+              { role: "user", content: request.user },
+            ],
+            enable_thinking: false,
+            temperature: 0,
+            n_predict: TEXT_MAX_TOKENS,
+          },
+          // A stop that arrived before the native call started is repeated.
+          () => {
+            if (mine.cancelled) void context.stopCompletion().catch(() => {});
+          },
+        );
+        mine.running = false;
+        log(
+          `text: prompt ${result.timings.prompt_n} tok ${Math.round(result.timings.prompt_ms)} ms, ` +
+            `gen ${result.timings.predicted_n} tok ${Math.round(result.timings.predicted_ms)} ms`,
+        );
+        return mine.cancelled ? null : (result.content ?? result.text);
+      };
+      const result = queue.then(job, job);
+      queue = result.then(
+        () => undefined,
+        () => undefined,
+      );
+      return await result;
+    } finally {
+      mine.running = false;
+      texts.delete(mine);
+      signal?.removeEventListener("abort", onAbort);
+    }
   };
   const runPass: PassRunner = async (
     request: PassRequest,
@@ -141,6 +237,7 @@ export function createEngine(
   return {
     run: runPass,
     serial,
+    text: runText,
     release: () => serial(() => context.release()),
   };
 }
