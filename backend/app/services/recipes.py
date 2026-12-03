@@ -342,7 +342,10 @@ def _clean(text: str) -> str:
 # A model reply is shown only when it passes these checks; otherwise the
 # template is used. The prompt asks for the same, but a small model does not
 # always follow it.
-SAFETY_VERDICT = re.compile(r"\b(safe to eat|is safe|unsafe|spoiled|rotten)\b", re.I)
+# Same words as the phone's check (mobile/src/ideas/suggestion.ts).
+SAFETY_VERDICT = re.compile(
+    r"\b(safe to eat|is safe|not safe|unsafe|spoiled|rotten)\b", re.I
+)
 MAX_SUGGESTION_WORDS = 60
 
 # Words a short reference to a recipe can leave out: "tomato sauce" still

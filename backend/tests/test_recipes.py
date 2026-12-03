@@ -157,6 +157,7 @@ def test_model_suggestion_is_cached_per_scan_result(monkeypatch):
     [
         ("<think>Let me think about which recipe", "unfinished thinking"),
         ("Banana bread is safe to eat now.", "food-safety verdict"),
+        ("Brown bananas are not safe, so make Banana bread.", "food-safety verdict"),
         ("Try a mango lassi with it.", "names no retrieved recipe"),
         ("Make banana bread or green banana curry.", "names a recipe not retrieved"),
         ("Banana bread " + "really " * 60, "too long"),
