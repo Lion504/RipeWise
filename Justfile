@@ -32,7 +32,8 @@ share-iphone:
     cleanup() { trap '' INT TERM; for p in "${pids[@]}"; do kill -TERM -- "-$p" 2>/dev/null || true; done; }
     trap cleanup EXIT
     trap 'exit 130' INT TERM
-    just model-server >/dev/null 2>&1 & pids+=($!)
+    # Sample answers (MODEL_MODE=mock) need no model server.
+    if [ "${MODEL_MODE:-mock}" = "model" ]; then just model-server >/dev/null 2>&1 & pids+=($!); fi
     just dev-backend >/dev/null 2>&1 & pids+=($!)
     echo "Waiting for the backend at http://$ip:8000 ..."
     for _ in $(seq 1 90); do curl -sf "http://127.0.0.1:8000/health" >/dev/null && break; sleep 1; done
