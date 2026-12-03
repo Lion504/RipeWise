@@ -23,7 +23,8 @@ export type IconName =
   | "flash"
   | "down"
   | "download"
-  | "sparkle";
+  | "sparkle"
+  | "ai";
 
 const paths: Record<IconName, string> = {
   camera: "M3 7h4l2-3h6l2 3h4v13H3z",
@@ -49,6 +50,8 @@ const paths: Record<IconName, string> = {
   download: "M12 4v11M7 10l5 5 5-5M5 20h14",
   sparkle:
     "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z",
+  // One large and one small four-point spark, filled (the on-device AI mark).
+  ai: "M9.5 6.5Q10.86 13.14 17.5 14.5Q10.86 15.86 9.5 22.5Q8.14 15.86 1.5 14.5Q8.14 13.14 9.5 6.5ZM19 1.9Q19.612 4.888 22.6 5.5Q19.612 6.112 19 9.1Q18.388 6.112 15.4 5.5Q18.388 4.888 19 1.9Z",
 };
 
 export function Icon({
@@ -74,7 +77,11 @@ export function Icon({
       strokeLinejoin="round"
       accessible={false}
     >
-      <Path d={paths[name]} />
+      <Path
+        d={paths[name]}
+        fill={name === "ai" ? stroke : "none"}
+        strokeWidth={name === "ai" ? 1 : 1.7}
+      />
       {name === "camera" && <Circle cx={12} cy={13} r={4} />}
       {["help", "info"].includes(name) && <Circle cx={12} cy={12} r={9} />}
       {["eye", "settings"].includes(name) && <Circle cx={12} cy={12} r={3} />}

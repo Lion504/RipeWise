@@ -18,7 +18,6 @@ import { AppNavigator } from "./src/ui/navigation";
 import { navigationRef } from "./src/ui/routes";
 import { ThemeProvider, useTheme } from "./src/ui/theme";
 import { Backdrop } from "./src/ui/backdrop";
-import { RipeWiseLogo } from "./src/ui/logo";
 import { FirstLaunchScreen, useFirstLaunch } from "./src/ui/firstLaunch";
 import "./src/onPhone/devScan";
 
@@ -30,7 +29,6 @@ function ReadyApp() {
     return (
       <View style={[local.loading, { backgroundColor: c.canvas }]}>
         <Backdrop />
-        <RipeWiseLogo size={72} />
         <Text style={s.secondary}>Opening RipeWise…</Text>
       </View>
     );

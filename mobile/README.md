@@ -1,6 +1,6 @@
 # RipeWise phone UI
 
-Expo / React Native Android interface with a browser preview. Light and dark themes (Settings → Appearance: Light, Dark or System) with fresh green surfaces, glass controls and flexible layouts based on the version 2 design. The app opens in Preview mode. It switches to On this phone by itself only when the download started on the first-launch screen finishes; otherwise the mode is chosen in Settings.
+Expo / React Native Android interface with a browser preview. Light and dark themes (Settings → Appearance: Light, Dark or System) with fresh green surfaces, glass controls and flexible layouts based on the version 2 design. The app opens in Preview mode. It switches to On-device AI by itself only when the download started on the first-launch screen finishes; otherwise the mode is chosen in Settings.
 
 ## Run locally
 
@@ -22,7 +22,7 @@ Just loads the root `.env`, including `EXPO_PUBLIC_API_URL`. Direct commands ins
 
 ## Modes
 
-- **On this phone:** downloads the ripeness model once (813 MB) from Hugging Face, then assesses photos on the phone with no server and no network. The Scan screen shows when the model is missing, downloading, paused, failed or has an update waiting.
+- **On-device AI:** downloads the ripeness model once (813 MB) from Hugging Face, then assesses photos on the phone with no server and no network. The Scan screen shows when the model is missing, downloading, paused, failed or has an update waiting.
 - **Preview mode:** clearly labelled sample assessments, nutrition and draft guide. A photo is never analysed in this mode. Sample history and settings persist locally, with a reset action in Settings. Deleting preview records changes only this device's sample history.
 - **Laptop server:** requests the endpoints in [the API contract](../docs/API.md). It does not fall back to sample results when the server fails. Backend availability does not establish model readiness; a backend can return explicitly labelled mock assessments.
 - **Photos:** capture and review use temporary camera images. History stores assessment fields without image data or photo paths. Laptop server mode sends a photo to the configured server only when the user requests analysis.

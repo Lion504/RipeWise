@@ -13,6 +13,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import type { Appearance } from "../types";
+import { PAGE, RIBBON_COLOURS, type RibbonColours } from "./ribbons";
 
 export type Tint = { color: string; opacity: number };
 export type Shadow = {
@@ -22,22 +23,59 @@ export type Shadow = {
   y: number;
   elevation: number;
 };
-export type Glow = {
-  cx: number;
-  cy: number;
-  rx: number;
-  ry: number;
-  color: string;
-  alpha: number;
-};
 export type GlassTints = {
-  primary: { top: Tint; bottom: Tint };
-  secondary: { top: Tint; bottom: Tint };
+  /** Clear glass fill along 135 degrees: at the start, at 55% and at the end. */
+  clear: { start: Tint; middle: Tint; end: Tint };
+  /** Milky glass of content cards: top to bottom, and its 1 dp border. */
+  milky: { top: Tint; bottom: Tint; border: Tint };
+  /** Green-tinted glass: the Result main card and the soft notice cards. */
+  green: { top: Tint; bottom: Tint };
+  /** Mint glass: the primary button and the selected tab. */
+  mint: { top: Tint; bottom: Tint };
+  /** Text and icons on mint glass. */
+  onPrimary: string;
+  /** Green glass of the RipeWise logo, and the mark drawn on it. */
   danger: { top: Tint; bottom: Tint };
+  /**
+   * The solid green of the old primary button. Glass no longer uses it; the
+   * History pick box (white tick on it) and the chart still read it.
+   */
+  primary: { top: Tint; bottom: Tint };
+  /** Selected fruit chip: top to bottom, and its 1 dp border. */
+  chipOn: { top: Tint; bottom: Tint; border: Tint };
+  /** Switch track while on, top to bottom. */
+  switchOn: { top: Tint; bottom: Tint };
+  /** Switch knob, top to bottom. */
+  knob: { top: Tint; bottom: Tint };
+  /** Selected segment of the segmented control. */
+  thumb: Tint;
+  /**
+   * Bottom sheet surface, and the 1 dp line along its top edge. Nearly solid:
+   * the design has 0.80 and 0.76 over a blur, and with no blur behind it the
+   * screen underneath showed through the sheet's text on the phone.
+   */
+  sheet: { fill: Tint; border: Tint };
+  /** Rim colour; the opacity is the strength of the whole rim gradient. */
   rim: Tint;
   dangerRim: Tint;
+  /** Band just inside the rim. */
+  edge: Tint;
+  /** Bright line along the top inside edge. */
+  highlight: Tint;
+  /** Soft glow along the bottom inside edge. */
+  glow: Tint;
+  /** Faint dark line at the bottom right. */
+  shade: Tint;
+  /** Opacity of the grain image. */
+  grain: number;
   darken: Tint;
   patch: Tint;
+  /** Small pills, chips and boxes: translucent fill and its 1 dp border. */
+  pill: { fill: Tint; border: Tint };
+  /** Icon tiles in list rows. */
+  tile: Tint;
+  /** Unfilled part of bars and scales. */
+  track: Tint;
 };
 
 export type Palette = {
@@ -49,8 +87,8 @@ export type Palette = {
   onprimary: string;
   soft: string;
   hero: string;
+  /** Opaque surface colour, read by the navigation theme. */
   card: string;
-  cardPressed: string;
   line: string;
   border: string;
   track: string;
@@ -58,16 +96,36 @@ export type Palette = {
   danger: string;
   dangerbg: string;
   shine: string;
+  /** The band of light that sweeps across the on-device AI label. */
+  aiShine: string;
+  /** Shine band for the label when its letters are the accent colour. */
+  aiShineOnAccent: string;
   press: string;
+  /** Label and icon of a tab that is not selected. */
+  tabMuted: string;
+  /** Ring of a radio that is not selected. */
+  radioRing: string;
   // Older names still read by screens that have not been restyled yet.
   leaf: string;
   white: string;
   warning: string;
   error: string;
   errorSurface: string;
-  glows: Glow[];
+  /** Background ribbon colours; the values live in ribbons.ts. */
+  ribbons: RibbonColours;
   glass: GlassTints;
-  shadows: { primary: Shadow; glass: Shadow; card: Shadow };
+  shadows: {
+    /** Glass buttons, chips and small panels. */
+    glass: Shadow;
+    /** The tab bar. */
+    bar: Shadow;
+    /** Big clear-glass cards. */
+    hero: Shadow;
+    /** Content cards. */
+    milky: Shadow;
+    /** The bottom sheet. */
+    card: Shadow;
+  };
 };
 
 export const stageColors = {
@@ -98,7 +156,8 @@ export const spacing = {
 
 export const palettes: { light: Palette; dark: Palette } = {
   light: {
-    canvas: "#F5F9F3",
+    // The same colour the page background image is drawn on.
+    canvas: PAGE.light.canvas,
     ink: "#1F3A2B",
     muted: "#58685D",
     accent: "#267447",
@@ -107,7 +166,6 @@ export const palettes: { light: Palette; dark: Palette } = {
     soft: "#E4F3DE",
     hero: "#D2EBC8",
     card: "#FFFFFF",
-    cardPressed: "#EEF5EC",
     line: "#E8EFE5",
     border: "#D3E0D0",
     track: "#CBE0C5",
@@ -115,49 +173,111 @@ export const palettes: { light: Palette; dark: Palette } = {
     danger: "#9A322C",
     dangerbg: "#B3382F",
     shine: "#3FBF7F",
+    // A lighter green than the label; mid rather than pale so it stays
+    // readable on the white chips for the moment it passes.
+    aiShine: "#55BF84",
+    aiShineOnAccent: "#55BF84",
     press: "rgba(31, 58, 43, 0.07)",
+    tabMuted: "#58685D",
+    radioRing: "#A9BDAE",
     leaf: "#88E0A2",
     white: "#FFFFFF",
     warning: "#F4EEDB",
     error: "#9A322C",
     errorSurface: "#FFF1EB",
-    glows: [
-      { cx: 88, cy: 2, rx: 72, ry: 38, color: "#C9EDBE", alpha: 1 },
-      { cx: 6, cy: 98, rx: 66, ry: 36, color: "#E2F3B4", alpha: 1 },
-      { cx: 100, cy: 72, rx: 60, ry: 30, color: "#D4F0E2", alpha: 1 },
-    ],
+    ribbons: RIBBON_COLOURS.light,
     glass: {
-      primary: {
-        top: { color: "#267447", opacity: 0.94 },
-        bottom: { color: "#145A34", opacity: 0.96 },
+      clear: {
+        start: { color: "#FFFFFF", opacity: 0.42 },
+        middle: { color: "#FFFFFF", opacity: 0.18 },
+        end: { color: "#FFFFFF", opacity: 0.28 },
       },
-      secondary: {
-        top: { color: "#FFFFFF", opacity: 0.62 },
-        bottom: { color: "#FFFFFF", opacity: 0.34 },
+      milky: {
+        top: { color: "#FFFFFF", opacity: 0.74 },
+        bottom: { color: "#FFFFFF", opacity: 0.58 },
+        border: { color: "#FFFFFF", opacity: 0.8 },
       },
+      green: {
+        top: { color: "#E2F4DA", opacity: 0.8 },
+        bottom: { color: "#CEECC4", opacity: 0.62 },
+      },
+      mint: {
+        top: { color: "#DEF6D4", opacity: 0.56 },
+        bottom: { color: "#C0EAB6", opacity: 0.36 },
+      },
+      onPrimary: "#14472B",
       danger: {
         top: { color: "#B3382F", opacity: 0.94 },
         bottom: { color: "#9A322C", opacity: 0.96 },
       },
-      rim: { color: "#FFFFFF", opacity: 0.95 },
+      primary: {
+        top: { color: "#267447", opacity: 0.94 },
+        bottom: { color: "#145A34", opacity: 0.96 },
+      },
+      chipOn: {
+        top: { color: "#7EDAA4", opacity: 0.82 },
+        bottom: { color: "#58C68C", opacity: 0.68 },
+        border: { color: "#FFFFFF", opacity: 0.9 },
+      },
+      switchOn: {
+        top: { color: "#45C489", opacity: 1 },
+        bottom: { color: "#2FA56C", opacity: 1 },
+      },
+      knob: {
+        top: { color: "#FFFFFF", opacity: 1 },
+        bottom: { color: "#EEF2EE", opacity: 1 },
+      },
+      thumb: { color: "#FFFFFF", opacity: 1 },
+      sheet: {
+        fill: { color: "#FAFDF9", opacity: 0.97 },
+        border: { color: "#FFFFFF", opacity: 0.9 },
+      },
+      rim: { color: "#FFFFFF", opacity: 1 },
       dangerRim: { color: "#FFFFFF", opacity: 0.45 },
+      edge: { color: "#FFFFFF", opacity: 0.18 },
+      highlight: { color: "#FFFFFF", opacity: 0.75 },
+      glow: { color: "#FFFFFF", opacity: 0.22 },
+      shade: { color: "#1F3A2B", opacity: 0.1 },
+      grain: 0.5,
       darken: { color: "#1F3A2B", opacity: 0.1 },
       patch: { color: "#FFFFFF", opacity: 0.45 },
-    },
-    shadows: {
-      primary: {
-        color: "#1F6B40",
-        opacity: 0.38,
-        radius: 13,
-        y: 12,
-        elevation: 6,
+      pill: {
+        fill: { color: "#FFFFFF", opacity: 0.7 },
+        border: { color: "#FFFFFF", opacity: 1 },
       },
+      tile: { color: "#E4F3DE", opacity: 1 },
+      track: { color: "#1F3A2B", opacity: 0.1 },
+    },
+    // One shadow per surface: the design's second, tight shadow (0 2 4) is
+    // left out. Radius is half the design's blur.
+    shadows: {
       glass: {
         color: "#1F3A2B",
         opacity: 0.14,
         radius: 12,
         y: 10,
         elevation: 4,
+      },
+      bar: {
+        color: "#1F3A2B",
+        opacity: 0.24,
+        radius: 18,
+        y: 18,
+        elevation: 8,
+      },
+      hero: {
+        color: "#1F3A2B",
+        opacity: 0.26,
+        radius: 28,
+        y: 28,
+        elevation: 10,
+      },
+      milky: {
+        color: "#1F3A2B",
+        opacity: 0.14,
+        radius: 16,
+        y: 14,
+        elevation: 3,
       },
       card: {
         color: "#1F3A2B",
@@ -169,7 +289,7 @@ export const palettes: { light: Palette; dark: Palette } = {
     },
   },
   dark: {
-    canvas: "#0A0C0B",
+    canvas: PAGE.dark.canvas,
     ink: "#F2F5F3",
     muted: "#9AA39D",
     accent: "#7BD79A",
@@ -178,7 +298,6 @@ export const palettes: { light: Palette; dark: Palette } = {
     soft: "#1A1F1C",
     hero: "#232A25",
     card: "#151817",
-    cardPressed: "#1E2421",
     line: "#222725",
     border: "#2F3632",
     track: "#2B322E",
@@ -186,48 +305,107 @@ export const palettes: { light: Palette; dark: Palette } = {
     danger: "#F0857C",
     dangerbg: "#C8463C",
     shine: "#9CF0BC",
+    aiShine: "#6FE3A6",
+    aiShineOnAccent: "#FFFFFF",
     press: "rgba(255, 255, 255, 0.07)",
+    tabMuted: "#D9E2DC",
+    radioRing: "#9AA39D",
     leaf: "#2A5A3F",
     white: "#151817",
     warning: "#2A2618",
     error: "#F0857C",
     errorSurface: "#2A1A17",
-    glows: [
-      { cx: 88, cy: 0, rx: 72, ry: 36, color: "#2E8B57", alpha: 0.3 },
-      { cx: 4, cy: 100, rx: 62, ry: 32, color: "#80AA3C", alpha: 0.16 },
-    ],
+    ribbons: RIBBON_COLOURS.dark,
     glass: {
-      primary: {
-        top: { color: "#1F6B40", opacity: 0.94 },
-        bottom: { color: "#125230", opacity: 0.96 },
+      clear: {
+        start: { color: "#FFFFFF", opacity: 0.16 },
+        middle: { color: "#FFFFFF", opacity: 0.06 },
+        end: { color: "#FFFFFF", opacity: 0.1 },
       },
-      secondary: {
-        top: { color: "#FFFFFF", opacity: 0.15 },
-        bottom: { color: "#FFFFFF", opacity: 0.06 },
+      milky: {
+        top: { color: "#FFFFFF", opacity: 0.11 },
+        bottom: { color: "#FFFFFF", opacity: 0.05 },
+        border: { color: "#FFFFFF", opacity: 0.1 },
       },
+      green: {
+        top: { color: "#469668", opacity: 0.34 },
+        bottom: { color: "#2C6848", opacity: 0.24 },
+      },
+      mint: {
+        top: { color: "#60CE94", opacity: 0.44 },
+        bottom: { color: "#2E9660", opacity: 0.3 },
+      },
+      onPrimary: "#EAFBF0",
       danger: {
         top: { color: "#C8463C", opacity: 0.94 },
         bottom: { color: "#A93A32", opacity: 0.96 },
       },
-      rim: { color: "#FFFFFF", opacity: 0.2 },
+      primary: {
+        top: { color: "#1F6B40", opacity: 0.94 },
+        bottom: { color: "#125230", opacity: 0.96 },
+      },
+      chipOn: {
+        top: { color: "#56C48A", opacity: 0.72 },
+        bottom: { color: "#2E9660", opacity: 0.6 },
+        border: { color: "#FFFFFF", opacity: 0.28 },
+      },
+      switchOn: {
+        top: { color: "#3FAE70", opacity: 1 },
+        bottom: { color: "#2B8A55", opacity: 1 },
+      },
+      knob: {
+        top: { color: "#FFFFFF", opacity: 1 },
+        bottom: { color: "#EEF2EE", opacity: 1 },
+      },
+      thumb: { color: "#FFFFFF", opacity: 0.18 },
+      sheet: {
+        fill: { color: "#121614", opacity: 0.99 },
+        border: { color: "#FFFFFF", opacity: 0.22 },
+      },
+      rim: { color: "#FFFFFF", opacity: 0.28 },
       dangerRim: { color: "#FFFFFF", opacity: 0.3 },
+      edge: { color: "#FFFFFF", opacity: 0.07 },
+      highlight: { color: "#FFFFFF", opacity: 0.22 },
+      glow: { color: "#FFFFFF", opacity: 0.07 },
+      shade: { color: "#000000", opacity: 0.25 },
+      grain: 0.2,
       darken: { color: "#000000", opacity: 0.28 },
       patch: { color: "#FFFFFF", opacity: 0.22 },
+      pill: {
+        fill: { color: "#FFFFFF", opacity: 0.11 },
+        border: { color: "#FFFFFF", opacity: 0.14 },
+      },
+      tile: { color: "#FFFFFF", opacity: 0.09 },
+      track: { color: "#FFFFFF", opacity: 0.12 },
     },
     shadows: {
-      primary: {
-        color: "#2EA060",
-        opacity: 0.35,
-        radius: 14,
-        y: 12,
-        elevation: 6,
-      },
       glass: {
         color: "#000000",
         opacity: 0.5,
         radius: 12,
         y: 10,
         elevation: 4,
+      },
+      bar: {
+        color: "#000000",
+        opacity: 0.55,
+        radius: 18,
+        y: 18,
+        elevation: 8,
+      },
+      hero: {
+        color: "#000000",
+        opacity: 0.55,
+        radius: 28,
+        y: 28,
+        elevation: 10,
+      },
+      milky: {
+        color: "#000000",
+        opacity: 0.4,
+        radius: 16,
+        y: 14,
+        elevation: 3,
       },
       card: { color: "#000000", opacity: 0, radius: 0, y: 0, elevation: 0 },
     },

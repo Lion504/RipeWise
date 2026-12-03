@@ -1,4 +1,4 @@
-// The "On this phone" service: scans run on the phone's own model, history is
+// The "On-device AI" service: scans run on the phone's own model, history is
 // kept on the phone, and the reviewed guide and nutrition data are bundled in
 // the app. It implements the same interface as the laptop service.
 import bundled from "../data/bundled.json";

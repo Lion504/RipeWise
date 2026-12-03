@@ -12,13 +12,14 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { radii, shadowStyle, useReducedMotion, useTheme } from "./theme";
+import { rgba } from "./glassFill";
 import { useType } from "./lists";
 
 /**
- * Bottom sheet over a dimmed backdrop. Slides up from the bottom unless reduced
- * motion is on. Closes on backdrop tap and on Android back. Accessibility focus
- * moves to the title when it opens. Content scrolls if it is taller than the
- * space left under the status bar.
+ * Nearly solid bottom sheet over a dimmed backdrop. Slides up from the bottom
+ * unless reduced motion is on. Closes on backdrop tap and on Android back.
+ * Accessibility focus moves to the title when it opens. Content scrolls if it
+ * is taller than the space left under the status bar.
  */
 export function BottomSheet({
   title,
@@ -77,10 +78,10 @@ export function BottomSheet({
             accessibilityViewIsModal
             style={[
               {
-                backgroundColor: c.canvas,
-                borderWidth: 1,
-                borderBottomWidth: 0,
-                borderColor: dark ? "rgba(255,255,255,0.12)" : c.line,
+                // Nearly solid, with a light line along the top edge.
+                backgroundColor: rgba(c.glass.sheet.fill),
+                borderTopWidth: 1,
+                borderColor: rgba(c.glass.sheet.border),
                 borderTopLeftRadius: radii.panel,
                 borderTopRightRadius: radii.panel,
                 paddingHorizontal: 20,
@@ -91,7 +92,8 @@ export function BottomSheet({
                 alignSelf: "center",
                 maxHeight: "86%",
               },
-              shadowStyle(c.shadows.card, true),
+              // Not fully solid, so no Android elevation (see shadowStyle).
+              shadowStyle(c.shadows.card),
               {
                 transform: [
                   {

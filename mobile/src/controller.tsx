@@ -65,7 +65,7 @@ export type PhoneModel = {
   model: ModelState;
   /** "loading" while a scan is waiting for the model to start. */
   loadState: HostState;
-  /** Starts or resumes the download; `thenUse` switches to "On this phone" when done. */
+  /** Starts or resumes the download; `thenUse` switches to "On-device AI" when done. */
   startDownload(thenUse?: boolean): void;
   cancelDownload(): void;
   /** Deletes the downloaded model (and any partial download) and downloads it again. */
@@ -358,7 +358,7 @@ export function AppProvider({ children }: React.PropsWithChildren) {
       usable,
     ],
   );
-  // "On this phone" cannot run on a phone that is not supported: use sample mode.
+  // "On-device AI" cannot run on a phone that is not supported: use sample mode.
   // A missing or outdated model never changes the mode; the Scan screen shows it.
   useEffect(() => {
     if (

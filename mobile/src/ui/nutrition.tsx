@@ -1,19 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, Text, View } from "react-native";
-import Svg, {
-  Circle,
-  Defs,
-  LinearGradient,
-  RadialGradient,
-  Rect,
-  Stop,
-} from "react-native-svg";
+import Svg, { Circle } from "react-native-svg";
 import { useAppController } from "../controller";
 import type { Facts, Produce } from "../types";
 import { Card, openSource, readableDate } from "./components";
+import { GlassCard } from "./glass";
+import { rgba, uprightGradient } from "./glassFill";
 import { Icon } from "./icons";
 import { InfoLine, useType } from "./lists";
-import { MACRO_COLOURS, PANEL_STOPS, type MacroKey } from "./nutritionColours";
+import { MACRO_COLOURS, type MacroKey } from "./nutritionColours";
 import { shadowStyle, useReducedMotion, useTheme } from "./theme";
 
 type Key = "carbs" | "sugars" | "protein" | "fat";
@@ -53,88 +48,10 @@ function useIntro(key: string, reduced: boolean) {
   return seconds;
 }
 
-/** A soft round glow that drifts slowly. */
-function Blob({
-  colour,
-  size,
-  left,
-  top,
-  period,
-  reverse,
-}: {
-  colour: string;
-  size: number;
-  left: number | string;
-  top: number | string;
-  period: number;
-  reverse?: boolean;
-}) {
-  const reduced = useReducedMotion();
-  const drift = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (reduced) {
-      drift.setValue(0);
-      return;
-    }
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(drift, {
-          toValue: 1,
-          duration: period,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(drift, {
-          toValue: 0,
-          duration: period,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [period, reduced, drift]);
-  const sign = reverse ? -1 : 1;
-  const gid = `glow${colour.replace("#", "")}`;
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={{
-        position: "absolute",
-        left: left as number,
-        top: top as number,
-        width: size,
-        height: size,
-        transform: [
-          {
-            translateX: drift.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0, 16 * sign],
-            }),
-          },
-          {
-            translateY: drift.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0, 10 * sign],
-            }),
-          },
-        ],
-      }}
-    >
-      <Svg width={size} height={size} viewBox="0 0 100 100">
-        <Defs>
-          <RadialGradient id={gid} cx="50%" cy="50%" r="50%">
-            <Stop offset="0" stopColor={colour} stopOpacity={1} />
-            <Stop offset="1" stopColor={colour} stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100" height="100" fill={`url(#${gid})`} />
-      </Svg>
-    </Animated.View>
-  );
-}
-
+/**
+ * The top of the nutrition card: name, ring and energy. It has no background
+ * of its own, so the card's milky glass shows; a 1 dp line closes it off.
+ */
 function ProducePanel({ facts, active }: { facts: Facts; active: Key | null }) {
   const { colors: c, dark } = useTheme();
   const type = useType();
@@ -144,7 +61,6 @@ function ProducePanel({ facts, active }: { facts: Facts; active: Key | null }) {
     `${facts.produce}-${facts.fetched_at ?? ""}`,
     reduced,
   );
-  const stops = PANEL_STOPS[dark ? "dark" : "light"];
   const colours = MACRO_COLOURS[dark ? "dark" : "light"];
   const macros = n.carbohydrates_g + n.protein_g + n.fat_g;
   const share = (grams: number) => (macros > 0 ? grams / macros : 0);
@@ -173,38 +89,14 @@ function ProducePanel({ facts, active }: { facts: Facts; active: Key | null }) {
         }[active];
   const name = facts.produce.charAt(0).toUpperCase() + facts.produce.slice(1);
   return (
-    <View style={{ height: 264, overflow: "hidden" }}>
-      <Svg
-        width="100%"
-        height="100%"
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }}
-      >
-        <Defs>
-          <LinearGradient id="panel" x1="0.1" y1="0" x2="0.4" y2="1">
-            <Stop offset="0" stopColor={stops[0]} />
-            <Stop offset="0.55" stopColor={stops[1]} />
-            <Stop offset="1" stopColor={stops[2]} />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100" height="100" fill="url(#panel)" />
-      </Svg>
-      <Blob
-        colour={dark ? "#3FAE70" : "#78D696"}
-        size={200}
-        left={-70}
-        top={-80}
-        period={9000}
-      />
-      <Blob
-        colour={dark ? "#8CBE5A" : "#F4DE6E"}
-        size={200}
-        left="62%"
-        top={170}
-        period={11000}
-        reverse
-      />
+    <View
+      style={{
+        height: 264,
+        overflow: "hidden",
+        borderBottomWidth: 1,
+        borderBottomColor: rgba(c.glass.milky.border),
+      }}
+    >
       <View style={{ position: "absolute", left: 20, top: 18, gap: 2 }}>
         <Text
           accessibilityRole="header"
@@ -440,7 +332,7 @@ function NutrientRows({
               style={{
                 height: 6,
                 borderRadius: 3,
-                backgroundColor: c.line,
+                backgroundColor: rgba(c.glass.track),
                 overflow: "hidden",
               }}
             >
@@ -464,7 +356,10 @@ function NutrientRows({
 
 const PRODUCE: Produce[] = ["banana", "apple", "tomato"];
 
-/** Three glass chips. The selected one is the darker green glass with white text. */
+/**
+ * Three glass chips: milky glass like the cards, and green glass with dark
+ * green text for the selected one.
+ */
 export function ProduceChips({
   value,
   onChange,
@@ -472,7 +367,7 @@ export function ProduceChips({
   value: Produce;
   onChange: (value: Produce) => void;
 }) {
-  const { colors: c, dark } = useTheme();
+  const { colors: c } = useTheme();
   const type = useType();
   return (
     <View
@@ -481,6 +376,7 @@ export function ProduceChips({
     >
       {PRODUCE.map((p) => {
         const selected = value === p;
+        const coat = selected ? c.glass.chipOn : c.glass.milky;
         return (
           <Pressable
             key={p}
@@ -495,22 +391,17 @@ export function ProduceChips({
                 borderWidth: 1,
                 alignItems: "center",
                 justifyContent: "center",
-                borderColor: selected
-                  ? "rgba(255,255,255,0.35)"
-                  : dark
-                    ? "rgba(255,255,255,0.18)"
-                    : c.glass.rim.color,
-                backgroundColor: selected
-                  ? c.glass.primary.top.color
-                  : dark
-                    ? "rgba(255,255,255,0.08)"
-                    : "rgba(255,255,255,0.6)",
+                borderColor: rgba(coat.border),
+                backgroundImage: uprightGradient(coat.top, coat.bottom),
                 opacity: pressed ? 0.8 : 1,
               },
-              !selected && shadowStyle(c.shadows.card),
+              // See-through, so no Android elevation (see shadowStyle).
+              shadowStyle(c.shadows.glass),
             ]}
           >
-            <Text style={type(700, 15, 20, selected ? c.onprimary : c.ink)}>
+            <Text
+              style={type(700, 15, 20, selected ? c.glass.onPrimary : c.ink)}
+            >
               {p.charAt(0).toUpperCase() + p.slice(1)}
             </Text>
           </Pressable>
@@ -523,7 +414,7 @@ export function ProduceChips({
 /** Nutrition card for one fruit: panel with ring, rows, source line. */
 export function NutritionContent({ facts }: { facts: Facts }) {
   const { mode } = useAppController();
-  const { colors: c, dark } = useTheme();
+  const { colors: c } = useTheme();
   const type = useType();
   const [active, setActive] = useState<Key | null>(null);
   useEffect(() => setActive(null), [facts.produce]);
@@ -556,18 +447,7 @@ export function NutritionContent({ facts }: { facts: Facts }) {
         </Card>
       )}
       {hasValues && facts.nutrients ? (
-        <View
-          style={[
-            {
-              backgroundColor: dark ? c.card : "#FFFFFF",
-              borderWidth: 1,
-              borderColor: dark ? "rgba(255,255,255,0.1)" : c.line,
-              borderRadius: 24,
-              overflow: "hidden",
-            },
-            shadowStyle(c.shadows.card, true),
-          ]}
-        >
+        <GlassCard style={{ overflow: "hidden" }}>
           <ProducePanel facts={facts} active={active} />
           <NutrientRows facts={facts} active={active} onSelect={select} />
           <View
@@ -600,7 +480,7 @@ export function NutritionContent({ facts }: { facts: Facts }) {
               <Icon name="link" size={18} color={c.accent} />
             </Pressable>
           </View>
-        </View>
+        </GlassCard>
       ) : (
         <Card soft>
           <Text style={type(400, 16, 24)}>

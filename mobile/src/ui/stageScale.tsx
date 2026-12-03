@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Text, View } from "react-native";
 import { stagesFor } from "../stages";
 import type { Produce, Ripeness } from "../types";
+import { rgba } from "./glassFill";
 import { stageColors, useReducedMotion, useTheme } from "./theme";
 
 const STAGE_NAMES: Record<Ripeness, string> = {
@@ -110,7 +111,7 @@ export function StageScale({
                     ? c.accent
                     : i === activeIndex
                       ? stageColour(produce, name)
-                      : c.track,
+                      : rgba(c.glass.track),
                 opacity: cycling && !reduced && i === blink ? 0.7 : 1,
               }}
             />
@@ -136,7 +137,7 @@ export function StageScale({
                 flex: 1,
                 height: 10,
                 borderRadius: 5,
-                backgroundColor: c.track,
+                backgroundColor: rgba(c.glass.track),
                 overflow: "hidden",
               }}
             >

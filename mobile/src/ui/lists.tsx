@@ -9,25 +9,16 @@ import {
   type TextStyle,
   type ViewStyle,
 } from "react-native";
+import { useIsFocused } from "@react-navigation/native";
 import { useAppController } from "../controller";
 import { Icon, type IconName } from "./icons";
-import { GlassButton } from "./glass";
-import {
-  faceNames,
-  shadowStyle,
-  useReducedMotion,
-  useTheme,
-  type Tint,
-} from "./theme";
+import { GlassButton, GlassCard, pillSurface } from "./glass";
+import { ShineLabel } from "./shineLabel";
+import { rgba, uprightGradient } from "./glassFill";
+import { faceNames, shadowStyle, useReducedMotion, useTheme } from "./theme";
 
 // Shared building blocks for the data and support screens: grouped list cards,
 // list rows, a glass segmented control, a switch, info lines, empty states.
-
-export function rgba(tint: Tint): string {
-  const hex = tint.color.replace("#", "");
-  const n = parseInt(hex, 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${tint.opacity})`;
-}
 
 /** Text style with an exact weight, using the loaded font face when there is one. */
 export function useType() {
@@ -88,48 +79,26 @@ function flattenRows(children: ReactNode): ReactNode[] {
   return out;
 }
 
-/** Translucent list card; children are separated by hairlines. */
+/** Glass list card; children are separated by hairlines. */
 export function GroupedCard({
   children,
   style,
   inset = 16,
-  solid = false,
 }: {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   inset?: number;
-  /** White card instead of the translucent glass one (Help, Guide). */
-  solid?: boolean;
 }) {
-  const { colors: c, dark } = useTheme();
   const rows = flattenRows(children);
   return (
-    <View
-      style={[
-        {
-          borderRadius: 24,
-          borderWidth: 1,
-          borderColor: dark ? "rgba(255,255,255,0.12)" : c.line,
-          backgroundColor: solid
-            ? dark
-              ? c.card
-              : "#FFFFFF"
-            : dark
-              ? "rgba(255,255,255,0.07)"
-              : "rgba(255,255,255,0.78)",
-          overflow: "hidden",
-        },
-        shadowStyle(c.shadows.card, solid),
-        style,
-      ]}
-    >
+    <GlassCard style={[{ overflow: "hidden" }, style]}>
       {rows.map((row, i) => (
         <View key={i}>
           {i > 0 && <Divider inset={inset} />}
           {row}
         </View>
       ))}
-    </View>
+    </GlassCard>
   );
 }
 
@@ -152,7 +121,7 @@ export function IconTile({
         width: size,
         height: size,
         borderRadius: radius,
-        backgroundColor: c.soft,
+        backgroundColor: rgba(c.glass.tile),
         alignItems: "center",
         justifyContent: "center",
       }}
@@ -242,6 +211,7 @@ export function RadioRow({
   checked,
   disabled = false,
   onPress,
+  titleNode,
 }: {
   title: string;
   sub: string;
@@ -249,6 +219,8 @@ export function RadioRow({
   checked: boolean;
   disabled?: boolean;
   onPress: () => void;
+  /** Replaces the visible title (the accessibility label still uses `title`). */
+  titleNode?: ReactNode;
 }) {
   const { colors: c } = useTheme();
   const type = useType();
@@ -274,7 +246,7 @@ export function RadioRow({
     >
       <IconTile icon={icon} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={type(600, 16, 22)}>{title}</Text>
+        {titleNode ?? <Text style={type(600, 16, 22)}>{title}</Text>}
         <Text style={type(400, 14, 20, c.muted)}>{sub}</Text>
       </View>
       <View
@@ -283,7 +255,7 @@ export function RadioRow({
           height: 24,
           borderRadius: 12,
           borderWidth: 2,
-          borderColor: checked ? c.glass.primary.top.color : c.muted,
+          borderColor: checked ? c.primary : c.radioRing,
           alignItems: "center",
           justifyContent: "center",
         }}
@@ -294,7 +266,7 @@ export function RadioRow({
               width: 12,
               height: 12,
               borderRadius: 6,
-              backgroundColor: c.glass.primary.top.color,
+              backgroundColor: c.primary,
             }}
           />
         )}
@@ -303,7 +275,10 @@ export function RadioRow({
   );
 }
 
-/** Glass segmented control. The selected segment is a raised light thumb. */
+/**
+ * Glass segmented control: a milky glass track like the cards, with the
+ * selected segment as a raised white glass thumb.
+ */
 export function GlassSegmented<T extends string>({
   options,
   value,
@@ -317,21 +292,15 @@ export function GlassSegmented<T extends string>({
   label: string;
   disabled?: boolean;
 }) {
-  const { colors: c, dark } = useTheme();
   return (
-    <View
+    <GlassCard
+      radius={20}
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
       style={{
         flexDirection: "row",
         padding: 4,
         gap: 4,
-        borderRadius: 20,
-        borderWidth: 1,
-        borderColor: dark ? "rgba(255,255,255,0.14)" : c.glass.rim.color,
-        backgroundColor: dark
-          ? "rgba(255,255,255,0.08)"
-          : "rgba(255,255,255,0.55)",
         opacity: disabled ? 0.6 : 1,
       }}
     >
@@ -344,7 +313,7 @@ export function GlassSegmented<T extends string>({
           onPress={() => onChange(option.value)}
         />
       ))}
-    </View>
+    </GlassCard>
   );
 }
 
@@ -359,7 +328,7 @@ function SegmentItem({
   disabled: boolean;
   onPress: () => void;
 }) {
-  const { colors: c, dark } = useTheme();
+  const { colors: c } = useTheme();
   const type = useType();
   const reduced = useReducedMotion();
   const fade = useRef(new Animated.Value(selected ? 1 : 0)).current;
@@ -394,17 +363,31 @@ function SegmentItem({
           {
             opacity: fade,
             borderRadius: 16,
-            backgroundColor: dark
-              ? "rgba(255,255,255,0.18)"
-              : "rgba(255,255,255,0.96)",
+            backgroundColor: rgba(c.glass.thumb),
           },
-          shadowStyle({
-            color: c.ink,
-            opacity: dark ? 0.3 : 0.14,
-            radius: 5,
-            y: 2,
-            elevation: 2,
-          }),
+          // Solid white in light, where it needs a shadow to stand out on the
+          // milky track. The shadow is a box shadow, not an Android elevation:
+          // an elevation lifts the thumb over its own label when the theme
+          // changes while the screen is open. See-through in dark, where a
+          // shadow would show through it (see shadowStyle).
+          c.glass.thumb.opacity >= 1
+            ? {
+                boxShadow: [
+                  {
+                    offsetX: 0,
+                    offsetY: 2,
+                    blurRadius: 5,
+                    color: "rgba(31, 58, 43, 0.16)",
+                  },
+                ],
+              }
+            : shadowStyle({
+                color: c.ink,
+                opacity: 0.3,
+                radius: 5,
+                y: 2,
+                elevation: 0,
+              }),
         ]}
       />
       <Text
@@ -420,7 +403,10 @@ function SegmentItem({
   );
 }
 
-/** Switch: 52 x 44 hit area, 32 high track, white knob. */
+/**
+ * Switch: 52 x 44 hit area, 32 high track, white knob. The green of the "on"
+ * track fades in over the grey one while the knob slides.
+ */
 export function GlassSwitch({
   value,
   onChange,
@@ -433,6 +419,7 @@ export function GlassSwitch({
   disabled?: boolean;
 }) {
   const { colors: c } = useTheme();
+  const g = c.glass;
   const reduced = useReducedMotion();
   const move = useRef(new Animated.Value(value ? 1 : 0)).current;
   useEffect(() => {
@@ -464,20 +451,34 @@ export function GlassSwitch({
           width: 52,
           height: 32,
           borderRadius: 16,
-          borderWidth: 1.5,
-          borderColor: value ? c.glass.primary.top.color : c.muted,
-          backgroundColor: value ? c.glass.primary.top.color : c.off,
+          padding: 3,
+          backgroundColor: c.off,
           justifyContent: "center",
         }}
       >
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              borderRadius: 16,
+              opacity: move,
+              backgroundImage: uprightGradient(
+                g.switchOn.top,
+                g.switchOn.bottom,
+              ),
+            },
+          ]}
+        />
         <Animated.View
           style={[
             {
               width: 26,
               height: 26,
               borderRadius: 13,
-              backgroundColor: "#FFFFFF",
-              marginLeft: 1.5,
+              // The flat colour sits under the gradient, so the knob is opaque.
+              backgroundColor: g.knob.top.color,
+              backgroundImage: uprightGradient(g.knob.top, g.knob.bottom),
               transform: [
                 {
                   translateX: move.interpolate({
@@ -487,13 +488,16 @@ export function GlassSwitch({
                 },
               ],
             },
-            shadowStyle({
-              color: "#000000",
-              opacity: 0.25,
-              radius: 3,
-              y: 1,
-              elevation: 2,
-            }),
+            shadowStyle(
+              {
+                color: "#000000",
+                opacity: 0.25,
+                radius: 3,
+                y: 1,
+                elevation: 2,
+              },
+              true,
+            ),
           ]}
         />
       </View>
@@ -523,23 +527,32 @@ export function ModePill() {
   const { mode } = useAppController();
   const { colors: c } = useTheme();
   const type = useType();
+  const focused = useIsFocused();
   return (
     <View
       style={{
         alignSelf: "flex-start",
-        backgroundColor: c.soft,
+        ...pillSurface(c),
         borderRadius: 14,
         paddingHorizontal: 12,
         paddingVertical: 6,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
       }}
     >
-      <Text style={type(600, 13, 18)}>
-        {mode === "preview"
-          ? "Preview mode"
-          : mode === "phone"
-            ? "On this phone"
-            : "Laptop server"}
-      </Text>
+      {mode === "phone" ? (
+        <ShineLabel
+          text="On-device AI"
+          textStyle={type(600, 13, 18)}
+          iconColor={c.accent}
+          active={focused}
+        />
+      ) : (
+        <Text style={type(600, 13, 18)}>
+          {mode === "preview" ? "Preview mode" : "Laptop server"}
+        </Text>
+      )}
     </View>
   );
 }
@@ -560,23 +573,16 @@ export function EmptyCard({
   label?: string;
   compact?: boolean;
 }) {
-  const { colors: c, dark } = useTheme();
+  const { colors: c } = useTheme();
   const type = useType();
   return (
-    <View
-      style={[
-        {
-          alignItems: "center",
-          gap: compact ? 10 : 14,
-          paddingVertical: compact ? 24 : 32,
-          paddingHorizontal: 20,
-          borderRadius: 24,
-          borderWidth: 1,
-          borderColor: dark ? "rgba(255,255,255,0.12)" : c.line,
-          backgroundColor: dark ? c.card : "#FFFFFF",
-        },
-        shadowStyle(c.shadows.card, true),
-      ]}
+    <GlassCard
+      style={{
+        alignItems: "center",
+        gap: compact ? 10 : 14,
+        paddingVertical: compact ? 24 : 32,
+        paddingHorizontal: 20,
+      }}
     >
       <IconTile
         icon={icon}
@@ -599,6 +605,6 @@ export function EmptyCard({
           </GlassButton>
         </View>
       )}
-    </View>
+    </GlassCard>
   );
 }

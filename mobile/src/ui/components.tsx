@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -26,14 +27,19 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useFocusEffect } from "@react-navigation/native";
 import { AppError } from "../services";
-import { radii, shadowStyle, useReducedMotion, useTheme } from "./theme";
+import { useReducedMotion, useTheme } from "./theme";
 import { Icon, type IconName } from "./icons";
-import { GlassButton, GlassIconButton } from "./glass";
+import { GlassButton, GlassCard, GlassIconButton } from "./glass";
 import { RipeWiseLogo } from "./logo";
-import { Backdrop } from "./backdrop";
+import {
+  Backdrop,
+  SCREEN_RISE,
+  SceneContext,
+  ScrollContext,
+  settleGlass,
+} from "./backdrop";
 
 export { useReducedMotion } from "./theme";
 
@@ -108,11 +114,20 @@ export function Screen({
   const { colors: c } = useTheme();
   const reduced = useReducedMotion();
   const enter = useRef(new Animated.Value(reduced ? 1 : 0)).current;
+  const rise = useMemo(
+    () =>
+      enter.interpolate({
+        inputRange: [0, 1],
+        outputRange: [SCREEN_RISE, 0],
+      }),
+    [enter],
+  );
   // The screen fades in and rises 12 px once; the navigator itself does not
   // animate, so two screens are never drawn on top of each other.
   useEffect(() => {
     if (reduced) {
       enter.setValue(1);
+      settleGlass();
       return;
     }
     const animation = Animated.timing(enter, {
@@ -120,12 +135,33 @@ export function Screen({
       duration: 300,
       useNativeDriver: true,
     });
-    animation.start();
+    // Painted glass measures its place again once the screen has come to rest.
+    animation.start(({ finished }) => {
+      if (finished) settleGlass();
+    });
     return () => animation.stop();
   }, [enter, reduced]);
+  // Glass inside the screen finds its place on the background from the view
+  // that holds it, and holds the background still against the entrance rise
+  // and against scrolling.
+  const root = useRef<React.ComponentRef<typeof View>>(null);
+  const [size, setSize] = useState<{ width: number; height: number } | null>(
+    null,
+  );
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const onScroll = useMemo(
+    () =>
+      Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+        useNativeDriver: true,
+      }),
+    [scrollY],
+  );
+  const scene = useMemo(() => ({ root, size, rise }), [size, rise]);
   // Inside the tabs, tabSpace already includes the bottom inset.
   // With a footer, the scroll area ends where the footer begins (a normal
   // column layout, no measuring), and the footer sits 12 px above the tab bar.
+  // The footer is see-through over the page background, so nothing is drawn
+  // over the seam: content is cut off 12 px above the footer's button.
   const footerBottom = (tabSpace > 0 ? tabSpace : insets.bottom) + 12;
   const bottomSpace = footer
     ? 12
@@ -138,22 +174,18 @@ export function Screen({
         local.safe,
         {
           opacity: enter,
-          transform: [
-            {
-              translateY: enter.interpolate({
-                inputRange: [0, 1],
-                outputRange: [12, 0],
-              }),
-            },
-          ],
+          transform: [{ translateY: rise }],
         },
       ]}
     >
       <SafeAreaView edges={["top", "left", "right"]} style={local.safe}>
         <View style={local.headerWidth}>{header}</View>
         {scroll ? (
-          <ScrollView
+          <Animated.ScrollView
             keyboardShouldPersistTaps="handled"
+            // Painted glass inside the scroll area follows the scroll.
+            onScroll={onScroll}
+            scrollEventThrottle={1}
             contentContainerStyle={[
               local.scroll,
               {
@@ -161,12 +193,14 @@ export function Screen({
               },
             ]}
           >
-            <View
-              style={[local.content, fill && { flexGrow: 1 }, contentStyle]}
-            >
-              {children}
-            </View>
-          </ScrollView>
+            <ScrollContext.Provider value={scrollY}>
+              <View
+                style={[local.content, fill && { flexGrow: 1 }, contentStyle]}
+              >
+                {children}
+              </View>
+            </ScrollContext.Provider>
+          </Animated.ScrollView>
         ) : (
           <View
             style={[
@@ -189,26 +223,6 @@ export function Screen({
               paddingBottom: footerBottom,
             }}
           >
-            <View
-              pointerEvents="none"
-              style={{
-                position: "absolute",
-                left: 0,
-                right: 0,
-                top: -16,
-                height: 16,
-              }}
-            >
-              <Svg width="100%" height="100%" preserveAspectRatio="none">
-                <Defs>
-                  <LinearGradient id="footfade" x1="0" y1="0" x2="0" y2="1">
-                    <Stop offset="0" stopColor={c.canvas} stopOpacity={0} />
-                    <Stop offset="1" stopColor={c.canvas} stopOpacity={0.9} />
-                  </LinearGradient>
-                </Defs>
-                <Rect width="100%" height="100%" fill="url(#footfade)" />
-              </Svg>
-            </View>
             {footer}
           </View>
         )}
@@ -218,22 +232,37 @@ export function Screen({
   // Each screen carries its own opaque backdrop, so the previous screen and the
   // tab bar never show through during a push, pop or tab change.
   return (
-    <View style={[local.safe, { backgroundColor: c.canvas }]}>
+    <View
+      ref={root}
+      collapsable={false}
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout;
+        setSize((old) =>
+          old && old.width === width && old.height === height
+            ? old
+            : { width, height },
+        );
+      }}
+      style={[local.safe, { backgroundColor: c.canvas }]}
+    >
       <Backdrop />
-      {avoidKeyboard && Platform.OS === "android" ? (
-        <KeyboardAvoidingView behavior="height" style={local.safe}>
-          {content}
-        </KeyboardAvoidingView>
-      ) : (
-        content
-      )}
+      <SceneContext.Provider value={scene}>
+        {avoidKeyboard && Platform.OS === "android" ? (
+          <KeyboardAvoidingView behavior="height" style={local.safe}>
+            {content}
+          </KeyboardAvoidingView>
+        ) : (
+          content
+        )}
+      </SceneContext.Provider>
     </View>
   );
 }
 
 /**
  * Screen header. The top-level header shows the RipeWise logo; screens with a
- * back action show the arrow. There is no help button in headers.
+ * back action show the arrow. There is no help button in headers. The header
+ * does not scroll, so its buttons are painted glass.
  */
 export function Header({
   title,
@@ -256,6 +285,7 @@ export function Header({
           onPress={back}
           size={40}
           iconSize={21}
+          painted
         />
       ) : (
         <View style={local.brand}>
@@ -275,6 +305,7 @@ export function Header({
           onPress={settings}
           size={40}
           iconSize={20}
+          painted
         />
       )}
       {more && (
@@ -284,6 +315,7 @@ export function Header({
           onPress={more}
           size={40}
           iconSize={22}
+          painted
         />
       )}
     </View>
@@ -297,6 +329,7 @@ export function IconButton({
   disabled = false,
   size,
   iconSize,
+  painted = false,
 }: {
   icon: IconName;
   label: string;
@@ -306,6 +339,8 @@ export function IconButton({
   disabled?: boolean;
   size?: number;
   iconSize?: number;
+  /** Painted glass; only for buttons that do not scroll with the content. */
+  painted?: boolean;
 }) {
   return (
     <GlassIconButton
@@ -315,6 +350,7 @@ export function IconButton({
       disabled={disabled}
       size={size}
       iconSize={iconSize}
+      painted={painted}
     />
   );
 }
@@ -327,6 +363,7 @@ export function Button({
   disabled = false,
   destructive = false,
   icon,
+  painted = false,
 }: {
   children: string;
   onPress: () => void;
@@ -335,7 +372,14 @@ export function Button({
   disabled?: boolean;
   destructive?: boolean;
   icon?: IconName;
+  /**
+   * Painted glass: draws a blurred copy of the page background behind the
+   * button. Only for buttons that sit still over the background.
+   */
+  painted?: boolean;
 }) {
+  // The primary button is mint glass; GlassButton picks the dark green text
+  // and icon colour that goes with it (white stays on the red danger button).
   return (
     <GlassButton
       variant={destructive ? "danger" : secondary ? "secondary" : "primary"}
@@ -343,6 +387,7 @@ export function Button({
       busy={busy}
       disabled={disabled}
       icon={icon}
+      painted={painted}
     >
       {children}
     </GlassButton>
@@ -366,33 +411,29 @@ export function Badge({
   );
 }
 
+/**
+ * A padded glass card. `soft` is the green-tinted glass, for notices; `fill`
+ * replaces the glass with a flat colour.
+ */
 export function Card({
   children,
   soft = false,
+  fill,
   style,
 }: {
   children: ReactNode;
   soft?: boolean;
+  fill?: string;
   style?: StyleProp<ViewStyle>;
 }) {
-  const { colors: c } = useTheme();
   return (
-    <View
-      style={[
-        {
-          backgroundColor: soft ? c.soft : c.card,
-          borderWidth: 1,
-          borderColor: c.line,
-          borderRadius: radii.card,
-          padding: 20,
-          gap: 12,
-        },
-        shadowStyle(c.shadows.card, true),
-        style,
-      ]}
+    <GlassCard
+      tone={soft ? "green" : "milky"}
+      fill={fill}
+      style={[local.card, style]}
     >
       {children}
-    </View>
+    </GlassCard>
   );
 }
 
@@ -409,18 +450,10 @@ export function RowAction({
 }) {
   const { colors: c, styles: s } = useTheme();
   return (
-    <Pressable
-      accessibilityRole="button"
+    <GlassCard
       accessibilityLabel={subtitle ? `${title}. ${subtitle}` : title}
       onPress={onPress}
-      style={({ pressed }) => [
-        local.row,
-        {
-          backgroundColor: pressed ? c.cardPressed : c.card,
-          borderColor: c.line,
-        },
-        shadowStyle(c.shadows.card, true),
-      ]}
+      style={local.row}
     >
       <View style={[local.iconBadge, { backgroundColor: c.soft }]}>
         <Icon name={icon} color={c.accent} />
@@ -430,7 +463,7 @@ export function RowAction({
         {subtitle && <Text style={s.secondary}>{subtitle}</Text>}
       </View>
       <Icon name="chevron" size={20} color={c.muted} />
-    </Pressable>
+    </GlassCard>
   );
 }
 
@@ -445,7 +478,7 @@ export function ErrorPanel({
 }) {
   const { colors: c, styles: s } = useTheme();
   return (
-    <Card style={{ backgroundColor: c.errorSurface, gap: 12 }}>
+    <Card fill={c.errorSurface}>
       <Text accessibilityRole="alert" style={[s.body, { color: c.error }]}>
         {error.message}
       </Text>
@@ -564,14 +597,13 @@ const local = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 12,
   },
+  card: { padding: 20, gap: 12 },
   row: {
     minHeight: 64,
     flexDirection: "row",
     alignItems: "center",
     gap: 16,
     padding: 16,
-    borderWidth: 1,
-    borderRadius: radii.card,
   },
   iconBadge: {
     width: 40,
