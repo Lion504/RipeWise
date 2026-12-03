@@ -108,6 +108,8 @@ The root `Justfile` coordinates commands; each project retains its own dependenc
 
 Setup commands use `uv sync --locked` and `bun install --frozen-lockfile`. Each project has a generated lockfile; commit it alongside its manifest. Lockfiles reproduce resolved package versions but do not guarantee application behavior or GPU compatibility. The mobile entry point is `mobile/index.ts`; see [phone UI setup and modes](mobile/README.md). The backend HTTP entry point is `app.main:app`; `just dev-backend` serves the API. The model assistant is available through `uv run python -m app.model` from `backend/`. See [verified integration results and limitations](docs/TEST_RESULTS.md).
 
+To try the app on an iPhone, run `just share-iphone` on the laptop (LAN only; needs `.env`, the model and `just setup-mobile`). The tester installs Expo Go, joins the same Wi-Fi and scans the QR code with the Camera app; scans run on the laptop. The on-device model does not run in Expo Go.
+
 For the phone UI, `just mobile-web` starts the browser preview, `just mobile-android` builds the local development app and `just test-mobile` checks TypeScript and API/preview contracts. Just loads the root public environment settings before these commands. Native Android builds require the listed JDK/SDK toolchain and the standard Node-based Expo CLI; see [Android setup](mobile/README.md#run-locally).
 
 Check GPU/PyTorch compatibility in Colab before installing the experiment environment. After mobile dependency changes, run `bun --bun node_modules/expo/bin/cli install --check` inside `mobile/` to verify Expo compatibility. See the [uv project guide](https://docs.astral.sh/uv/guides/projects/) and [Expo CLI dependency checks](https://docs.expo.dev/more/expo-cli/).

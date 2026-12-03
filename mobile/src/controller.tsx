@@ -100,7 +100,10 @@ type Controller = {
   recordScan(scanId: string, photoUri: string | null): Promise<void>;
 };
 const Context = createContext<Controller | null>(null);
-const initial = defaultSettings(process.env.EXPO_PUBLIC_API_URL);
+const initial = defaultSettings(
+  process.env.EXPO_PUBLIC_API_URL,
+  process.env.EXPO_PUBLIC_DEFAULT_MODE,
+);
 export function AppProvider({ children }: React.PropsWithChildren) {
   const [settings, setSettings] = useState<Settings>(initial);
   const current = useRef(settings);
