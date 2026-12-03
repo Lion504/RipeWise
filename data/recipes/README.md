@@ -16,8 +16,8 @@ One Markdown file per fruit: `banana.md`, `tomato.md`, `apple.md`.
 - Apple: the model reports `unripe`, `turning`, `ripe` (no `overripe`).
 - Tomato: the model reports `unripe`, `ripe` only.
 
-The extra stages are still covered so the assistant can answer when a user describes the fruit in words.
+The extra stages are still covered, because `GET /api/v1/recipes` accepts every stage, not only the ones a scan returns.
 
 ## Food safety
 
-Each file says the recipes are about taste and texture, not food safety. This matches the rule in `backend/app/model.py` that the assistant never gives a food-safety verdict.
+Each file says the recipes are about taste and texture, not food safety. `backend/app/services/recipes.py` rejects a written suggestion that gives a food-safety verdict and uses a template sentence instead.

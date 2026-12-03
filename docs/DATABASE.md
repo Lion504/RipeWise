@@ -1,6 +1,6 @@
 # Database design
 
-Version 3 schema for SQLite at `backend/data/ripewise.db`, configured by the root `.env.example`. The schema, query functions, nutrition cache storage and seed loading are implemented in `backend/app/db/`. Banana guide v2 supersedes draft v1 with corrected appearance guidance and storage wording; both versions remain available so existing scan references are preserved. Guide content awaits teammate review. The root `data/` folder is for datasets, not application storage.
+Version 3 schema for SQLite at `backend/data/ripewise.db`, configured by the root `.env.example`. The schema, query functions, nutrition cache storage and seed loading are implemented in `backend/app/db/`. Each fruit has a selection guide (banana, apple, tomato). Banana guide v2 supersedes v1; both stay stored so existing scan references still resolve. The root `data/` folder is for datasets, not application storage.
 
 ## Relationships
 

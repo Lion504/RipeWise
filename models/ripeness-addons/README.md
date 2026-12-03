@@ -31,16 +31,20 @@ fit the banana-only retrained model (`Qwen3.5-0.8B-ripeness-Q4_K_M.gguf`).
 
 ## Serving
 
-Load all four add-ons once and switch them off by default:
+`just model-server` loads all four add-ons once, in this order, and switches them off:
 
 ```bash
 llama-server -m Qwen3.5-0.8B-Q4_K_M.gguf --mmproj mmproj-BF16.gguf \
-  --lora models/ripeness-addons/pass1_ep4.gguf,models/ripeness-addons/banana_ep6.gguf,models/ripeness-addons/apple_ep6.gguf,models/ripeness-addons/tomato_ep5.gguf \
+  --lora models/ripeness-addons/pass1_ep4.gguf \
+  --lora models/ripeness-addons/banana_ep6.gguf \
+  --lora models/ripeness-addons/apple_ep6.gguf \
+  --lora models/ripeness-addons/tomato_ep5.gguf \
   --lora-init-without-apply --jinja -c 8192
 ```
 
-Then send one POST to `/lora-adapters` with every scale set to 0. Without it, a
-request that has no `lora` field runs with all add-ons on.
+It then sends one POST to `/lora-adapters` with every scale set to 0
+(`just model-addons-off`). Without it, a request that has no `lora` field runs
+with all add-ons on.
 
 Each request picks one add-on with `"lora": [{"id": N, "scale": 1}]`, where `N`
 is the add-on's position in the `--lora` list (0 = fruit naming, 1 = banana,

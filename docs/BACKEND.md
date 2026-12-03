@@ -27,7 +27,7 @@ flowchart LR
    - In **Mock Mode** (`MODEL_MODE=mock`): The backend returns sample visible-appearance data marked `inference.mode=mock`, without model analysis.
 4. **History & Result**: The assessment is saved into SQLite history and returned as structured JSON to the phone.
 
-5. **Nutrition Facts** (`GET /api/v1/facts/banana`): Queries Fruityvice for nutrition facts and caches results in SQLite so repeated lookups are instant and offline-friendly.
+5. **Nutrition Facts** (`GET /api/v1/facts/{produce}`): Queries Fruityvice for nutrition facts and caches results in SQLite so repeated lookups are instant and offline-friendly.
 6. **MCP Tools** (`just mcp-client`): `scripts/mcp_guide_server.py` shares every read-only LangChain tool from `backend/app/tools.py` (see [DATABASE.md](DATABASE.md#model-tools)) as **Model Context Protocol** tools, so other MCP clients can query them directly. Names, arguments and results come from `backend/app/tools.py`, so the app and MCP cannot drift apart. The text assistant (`backend/app/model.py --mcp`) uses `langchain-mcp-adapters` to load these MCP tools into LangChain; its trace records `"tools_via": "mcp"`. The photo scan uses only `get_produce_guide`, called directly rather than through MCP, after its two image questions.
 
 ### Multi-agent scan flow (`MODEL_SCAN_FLOW=graph`)
@@ -77,7 +77,7 @@ All endpoints conform to the contract defined in [API.md](API.md) and use the sh
 | `GET`    | `/api/v1/scans`            | Paginated scan history (`limit`, `offset`). Ordered newest first.                             | `200 OK`                           |
 | `GET`    | `/api/v1/scans/{id}`       | Retrieve a specific scan record by ID.                                                        | `200 OK` / `404 Not Found`         |
 | `DELETE` | `/api/v1/scans/{id}`       | Delete a scan record by ID.                                                                   | `204 No Content` / `404 Not Found` |
-| `GET`    | `/api/v1/guides/{produce}` | Retrieve reviewed selection guidance (supports `banana`).                                     | `200 OK` / `404 Not Found`         |
+| `GET`    | `/api/v1/guides/{produce}` | Retrieve reviewed selection guidance (`banana`, `apple`, `tomato`).                           | `200 OK` / `404 Not Found`         |
 | `GET`    | `/api/v1/facts/{produce}`  | Retrieve nutrition data with source provenance (`cached`, `live`, `stale`, or `unavailable`). | `200 OK`                           |
 | `GET`    | `/api/v1/recipes`          | Recipe suggestions for a scan result (RAG): matching recipes plus a short suggestion.        | `200 OK` / `422`                   |
 
@@ -99,13 +99,13 @@ Check the suggestions for all 12 item and stage pairs (a scan returns 9 of them:
 Implemented in `backend/app/db/` using Python's standard `sqlite3` module:
 
 - `migrations/`: Numbered schema migrations with foreign keys enabled.
-- `produce_guides`: Stores reviewed guide metadata and versioning (`banana-selection`, version 2).
+- `produce_guides`: Stores guide metadata and versions: one guide each for banana (version 2), apple and tomato.
 - `guide_points`: Stores individual guidance points mapped to ripeness stages (`unripe`, `turning`, `ripe`, `overripe`, `any`) and topics (`appearance`, `storage`, `uses`, `defects`).
 - `guide_sources`: Authoritative source citations (e.g., USDA Visual Aid, USDA Shipping Point & Market Inspection Instructions).
 - `scans`: Stores scan metadata, observations, limitations, and inference timing. Uploaded photos are not retained in history or application storage; multipart handling may use temporary spooled files.
 - `facts_cache`: Stores validated 100 g nutrition, source attribution and fetch/expiry timestamps.
 
-API and MCP access resolve `DATABASE_PATH` from shared settings, relative to the repository root. Initialize/migrate and seed the database explicitly before use; the read-only MCP server opens the configured existing file only when a tool is called, without import-time database creation or migration. Stored guide v2 remains pending teammate review as described in [DATABASE.md](DATABASE.md).
+API and MCP access resolve `DATABASE_PATH` from shared settings, relative to the repository root. Initialize/migrate and seed the database explicitly before use; the read-only MCP server opens the configured existing file only when a tool is called, without import-time database creation or migration.
 
 ---
 
@@ -113,7 +113,7 @@ API and MCP access resolve `DATABASE_PATH` from shared settings, relative to the
 
 Routine commands are defined in the root `Justfile`.
 
-Automated tests use isolated storage and controlled model/provider responses. Physical phone/API/SQLite and nutrition-provider checks passed, while the laptop model output and recognition were not ready when last checked on 3 November (on-phone scanning in release 1.0.2 is described separately); see [verified results and limitations](TEST_RESULTS.md).
+Automated tests use isolated storage and controlled model/provider responses. Physical phone checks are in [verified results and limitations](TEST_RESULTS.md).
 
 ```bash
 # Start backend server with auto-reload on http://127.0.0.1:8000
@@ -162,9 +162,7 @@ MODEL_TIMEOUT_SECONDS=85
 MODEL_MAX_TOKENS=2048
 # Thinking tokens per answer: a whole number below MODEL_MAX_TOKENS (a blank value is rejected).
 MODEL_THINKING_BUDGET=512
-# Thinking on or off. Set false for the retrained ripeness model
-# (qwen3.5-0.8b-ripeness-b1), which is tuned and tested with thinking off;
-# the budget above is then not sent.
+# Thinking on or off for that older path; when false the budget above is not sent.
 MODEL_THINKING=true
 # Let the plain model fetch the guide with a tool call (falls back to a database lookup). Set false to skip.
 MODEL_SCAN_GUIDE_TOOL=true
@@ -180,8 +178,8 @@ DATABASE_PATH=backend/data/ripewise.db
 # Mobile API URL for Expo dev client
 EXPO_PUBLIC_API_URL=http://192.168.1.100:8000
 
-# Backend/browser CORS origins, expressed as a JSON list
-CORS_ORIGINS=["*"]
+# Backend/browser CORS origins, expressed as a JSON list. Keep the single quotes.
+CORS_ORIGINS='["*"]'
 ```
 
 The model URL is laptop loopback for llama.cpp; the model name must match its served alias.

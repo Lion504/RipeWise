@@ -7,7 +7,7 @@ Repository layout and development conventions. See [README](README.md) for proje
 ```text
 RipeWise/
 ├── .github/workflows/
-│   └── checks.yml        Formatting, dependencies and mobile type/contract checks
+│   └── checks.yml        GitHub check: formatting, dependencies, mobile type/contract tests
 ├── backend/
 │   ├── app/              HTTP API, SQLite layer and model-facing database tools
 │   ├── tests/            backend tests
@@ -117,7 +117,7 @@ Check GPU/PyTorch compatibility in Colab before installing the experiment enviro
 2. Follow the [API contract](docs/API.md), [database design](docs/DATABASE.md) and [assessment labels](docs/ASSESSMENT_LABELS.md). Update the relevant document in the same change if a shared interface changes.
 3. Run local checks below and any tests relevant to the change. Record actual evaluation evidence in [TEST_RESULTS](docs/TEST_RESULTS.md).
 4. Open a pull request explaining the change, validation and remaining limitations. Review the diff for secrets, datasets, model weights and generated outputs.
-5. Merge after team review and a passing **Formatting and dependencies** check. GitHub enforces this only when configured as a required branch check.
+5. Merge after team review and passing checks: the GitHub **Formatting and dependencies** check and the local Jenkins job, which runs the same checks on a full clone.
 
 ### Local checks
 
