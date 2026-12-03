@@ -10,6 +10,10 @@ import React, {
 import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { deletePhoto, savePhoto } from "./photoStore";
+import {
+  createSuggestionWriter,
+  type SuggestionWriter,
+} from "./ideas/deviceSuggestion";
 import { createOnPhoneScanner } from "./onPhone";
 import { DownloadError } from "./onPhone/download";
 import { createScannerHost, type HostState } from "./onPhone/host";
@@ -85,6 +89,11 @@ type Controller = {
   setAppearance(appearance: Appearance): Promise<void>;
   setBackendUrl(url: string): Promise<void>;
   service: RipeWiseService;
+  /**
+   * The recipe suggestion sentence written by the on-device model (with a
+   * memory of finished ones). Uses the model only if it is already loaded.
+   */
+  suggestions: SuggestionWriter;
   resetPreview(): Promise<void>;
   deleteAllScans(): Promise<number>;
   savePhotos: boolean;
@@ -218,6 +227,16 @@ export function AppProvider({ children }: React.PropsWithChildren) {
         keepLimit: () => historyLimit(current.current.keepHistory),
         removePhoto: deletePhoto,
         modelLabel: () => scanModelLabel(modelRef.current),
+      }),
+    [host],
+  );
+  // Text for the recipe suggestion shares the loaded scan model; it never
+  // loads the model itself (a second context would cost another 1 GB).
+  const suggestions = useMemo(
+    () =>
+      createSuggestionWriter(async (request, signal) => {
+        const scanner = host.loaded;
+        return scanner ? scanner.writeText(request, signal) : null;
       }),
     [host],
   );
@@ -426,6 +445,7 @@ export function AppProvider({ children }: React.PropsWithChildren) {
         setAppearance,
         setBackendUrl,
         service,
+        suggestions,
         resetPreview,
         deleteAllScans: deleteAll,
         savePhotos: settings.savePhotos,

@@ -81,15 +81,16 @@ All endpoints conform to the contract defined in [API.md](API.md) and use the sh
 | `GET`    | `/api/v1/facts/{produce}`  | Retrieve nutrition data with source provenance (`cached`, `live`, `stale`, or `unavailable`). | `200 OK`                           |
 | `GET`    | `/api/v1/recipes`          | Recipe suggestions for a scan result (RAG): matching recipes plus a short suggestion.        | `200 OK` / `422`                   |
 
-
 ### Recipe suggestions after a scan (RAG)
 
 After a scan, the app calls `GET /api/v1/recipes?produce=…&stage=…` and shows the result under the scan. There is no chat. `backend/app/services/recipes.py`:
 
 1. **Retrieve:** each `## Recipe:` section in `data/recipes/` is one chunk, tagged with its item and stage. The scan's item and stage filter the chunks, so a scan never gets recipes for another stage. Optional `notes` (scan observations) rank what is left: by meaning with an embedding model when `RAG_EMBEDDING_BASE_URL` is set, otherwise by word match. With 25 recipes the filter does most of the work; ranking is there for a larger corpus.
-2. **Generate:** Qwen writes a one- or two-sentence suggestion from the retrieved recipes only, without food-safety verdicts. It is cached per scan result. In `MODEL_MODE=mock`, or if the model fails or times out, a template sentence is used, so the recipes always show.
+2. **Generate:** Qwen writes a one- or two-sentence suggestion from the retrieved recipes only, without food-safety verdicts. The reply is checked before it is shown: it must name a retrieved recipe and not name another recipe from the corpus, give no safety verdict, contain no unfinished thinking text and stay under 60 words. A reply that passes is cached per item, stage, notes and recipe list. In `MODEL_MODE=mock`, or if the model fails, times out or its reply fails a check, a template sentence is used, so the recipes always show.
 
-Check the suggestions for all 12 scan results with `uv run python -m app.eval_recipes` (grounded in the retrieved recipes, no recipes from other stages, no safety verdict, short).
+Loading the corpus and the optional embedding call run in a worker thread, so a slow embedding server never holds up other requests. After an embedding failure, keyword ranking is used for 60 seconds before the server is tried again.
+
+Check the suggestions for all 12 item and stage pairs (a scan returns 9 of them: banana 4 stages, apple 3, tomato 2) with `uv run python -m app.eval_recipes` (grounded in the retrieved recipes, no recipes from other stages, no safety verdict, short).
 
 ---
 

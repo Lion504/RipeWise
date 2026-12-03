@@ -6,6 +6,8 @@ export type HostState = "idle" | "loading" | "ready" | "error";
 
 export type ScannerHost = {
   readonly state: HostState;
+  /** The scanner if the model is loaded right now; never starts a load. */
+  readonly loaded: OnPhoneScanner | null;
   subscribe(listener: (state: HostState) => void): () => void;
   /** Loads the model if needed and returns the scanner. */
   get(): Promise<OnPhoneScanner>;
@@ -17,6 +19,7 @@ export function createScannerHost(
 ): ScannerHost {
   let state: HostState = "idle";
   let pending: Promise<OnPhoneScanner> | null = null;
+  let loaded: OnPhoneScanner | null = null;
   // Every load and release runs after the one before it, so two model
   // contexts (about 1 GB each) never exist at once.
   let tail: Promise<unknown> = Promise.resolve();
@@ -29,6 +32,9 @@ export function createScannerHost(
   return {
     get state() {
       return state;
+    },
+    get loaded() {
+      return loaded;
     },
     subscribe(listener) {
       listeners.add(listener);
@@ -45,6 +51,7 @@ export function createScannerHost(
               await scanner.release().catch(() => undefined);
               throw new Error("The model was released while it loaded.");
             }
+            loaded = scanner;
             set("ready");
             return scanner;
           },
@@ -65,6 +72,7 @@ export function createScannerHost(
       generation += 1;
       const current = pending;
       pending = null;
+      loaded = null;
       set("idle");
       const done = tail.then(() =>
         current?.then(
