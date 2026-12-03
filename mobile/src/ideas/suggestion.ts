@@ -139,7 +139,11 @@ export function distinctiveWords(name: string): string[] {
 export function mentions(name: string, text: string): boolean {
   const words = new Set(wordList(text));
   const need = distinctiveWords(name);
-  return need.length > 0 && need.every((w) => words.has(w));
+  if (need.length === 0 || !need.every((w) => words.has(w))) return false;
+  // A cooking word alone ("pickle") does not name a recipe: the name must be
+  // written out.
+  if (need.every((w) => METHOD_STEMS.has(w))) return namesAsPhrase(name, text);
+  return true;
 }
 
 /** The key words of the name appear together and in order. */

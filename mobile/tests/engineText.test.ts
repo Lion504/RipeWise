@@ -12,7 +12,7 @@ const req = (addon: PassRequest["addon"]): PassRequest => ({
 const text = { system: "sys", user: "usr" };
 
 /** A fake context. A text completion lasts until `stopCompletion` or `textMs`. */
-function fake(textMs = 30) {
+function fake(textMs = 30, clearFails = false) {
   const order: string[] = [];
   let stopped: (() => void) | null = null;
   let running = 0;
@@ -26,6 +26,7 @@ function fake(textMs = 30) {
       order.push("remove-lora");
     },
     clearCache: async () => {
+      if (clearFails && order.includes("remove-lora")) throw new Error("boom");
       order.push("clear");
     },
     stopCompletion: async () => {
@@ -97,6 +98,14 @@ describe("engine text", () => {
       "pass-start",
       "pass-end",
     ]);
+  });
+  test("a failing clearCache still forgets the add-on, so the next scan applies it", async () => {
+    const { engine, order } = fake(5, true);
+    await engine.serial(() => engine.run(req("banana"), "x"));
+    await engine.text(text).catch(() => undefined);
+    order.length = 0;
+    await engine.serial(() => engine.run(req("banana"), "x"));
+    expect(order[0]).toBe("lora banana_stage.gguf");
   });
   test("text calls on the base model leave the add-ons alone", async () => {
     const { engine, order } = fake(5);

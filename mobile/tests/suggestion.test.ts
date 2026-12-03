@@ -134,6 +134,19 @@ describe("checkSuggestion", () => {
       "names no retrieved recipe",
     );
   });
+  test("a cooking word alone does not name a recipe", () => {
+    const tomato = recipesFor("tomato", "unripe");
+    expect(tomato.map((i) => i.name)).toContain("Quick pickled green tomatoes");
+    const text =
+      "Since the tomatoes are unripe, you can make them crunchy by frying them in oil to crisp the skin, or pickle them for a long time to keep them firm.";
+    expect(checkSuggestion(text, tomato)).toBe("names no retrieved recipe");
+    expect(
+      checkSuggestion(
+        "Try quick pickled green tomatoes for a crunchy bite.",
+        tomato,
+      ),
+    ).toBeNull();
+  });
   test("rejects a recipe from another fruit or stage", () => {
     const ripe = recipesFor("banana", "ripe");
     expect(

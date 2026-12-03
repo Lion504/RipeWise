@@ -152,8 +152,9 @@ export function createEngine(
           // own add-on again because `current` no longer matches.
           t = Date.now();
           await context.removeLoraAdapters();
-          await context.clearCache(false);
+          // No add-on is applied from here on, even if clearCache throws.
           current = null;
+          await context.clearCache(false);
           lap("add-ons cleared for text");
         }
         if (mine.cancelled) return null;

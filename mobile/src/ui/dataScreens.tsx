@@ -5,7 +5,14 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { Animated, Image, Pressable, Text, View } from "react-native";
+import {
+  AccessibilityInfo,
+  Animated,
+  Image,
+  Pressable,
+  Text,
+  View,
+} from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAppController } from "../controller";
@@ -55,6 +62,7 @@ import { GlassCard, GlassChip, GlassSurface } from "./glass";
 import { rgba } from "./glassFill";
 import {
   createIdeaSource,
+  localIdeas,
   ideaMeta,
   ideasTitle,
   firstSentence,
@@ -233,39 +241,58 @@ function IdeasSection({
   const backend = useRef({ mode, url: backendUrl });
   backend.current = { mode, url: backendUrl };
   const source = useMemo(() => createIdeaSource(() => backend.current), []);
-  const [result, setResult] = useState<IdeaResult | null>(null);
   const { produce, ripeness } = scan;
+  // What a loaded result or sentence belongs to; a different key shows nothing.
+  const key = `${mode}|${backendUrl}|${produce}|${ripeness}`;
+  const local = useMemo(
+    () => (produce && ripeness ? localIdeas(mode, produce, ripeness) : null),
+    [mode, produce, ripeness],
+  );
+  const [loaded, setLoaded] = useState<{
+    key: string;
+    result: IdeaResult;
+  } | null>(null);
+  const result = local ?? (loaded?.key === key ? loaded.result : null);
   useEffect(() => {
+    if (local || !produce || !ripeness) return;
     const controller = new AbortController();
-    setResult(null);
-    if (produce && ripeness)
-      void source
-        .ideasFor(produce, ripeness, controller.signal)
-        .then((found) => {
-          if (!controller.signal.aborted) setResult(found);
-        })
-        .catch(() => undefined);
+    void source
+      .ideasFor(produce, ripeness, controller.signal)
+      .then((found) => {
+        if (!controller.signal.aborted) setLoaded({ key, result: found });
+      })
+      .catch(() => undefined);
     return () => controller.abort();
-  }, [produce, ripeness, source]);
+  }, [key, local, produce, ripeness, source]);
   // On the phone the cards show at once; the sentence is written afterwards.
   const forDevice = result?.origin === "device";
   const remembered =
     forDevice && produce && ripeness
       ? suggestions.cached(produce, ripeness, result.ideas)
       : undefined;
-  const [written, setWritten] = useState<Suggestion | null>(null);
+  const sentenceKey = result
+    ? `${key}|${result.ideas.map((i) => i.id).join(",")}`
+    : "";
+  const [writtenFor, setWrittenFor] = useState<{
+    key: string;
+    suggestion: Suggestion;
+  } | null>(null);
+  const written =
+    writtenFor?.key === sentenceKey ? writtenFor.suggestion : null;
   useEffect(() => {
-    setWritten(null);
     if (!result || result.origin !== "device" || !produce || !ripeness) return;
     if (suggestions.cached(produce, ripeness, result.ideas)) return;
     const controller = new AbortController();
     void suggestions
       .suggest(produce, ripeness, result.ideas, controller.signal)
       .then((found) => {
-        if (!controller.signal.aborted) setWritten(found);
+        if (controller.signal.aborted) return;
+        setWrittenFor({ key: sentenceKey, suggestion: found });
+        // Said once, when it arrives; the "writing" line is not read again.
+        AccessibilityInfo.announceForAccessibility(found.text);
       });
     return () => controller.abort();
-  }, [result, produce, ripeness, suggestions]);
+  }, [result, sentenceKey, produce, ripeness, suggestions]);
   if (!produce || !ripeness) return null;
   if (result && result.ideas.length === 0) return null;
   const ideas = result?.ideas ?? [];

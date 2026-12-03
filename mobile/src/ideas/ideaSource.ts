@@ -1,5 +1,10 @@
 import type { AppMode, Produce, Ripeness } from "../types";
-import { createRagIdeaSource, type IdeaOrigin } from "./ragIdeas";
+import {
+  RAG_LIMIT,
+  createRagIdeaSource,
+  type IdeaOrigin,
+  type IdeaResult,
+} from "./ragIdeas";
 import { sampleIdeas } from "./sampleIdeas";
 import type { Idea } from "./types";
 
@@ -25,6 +30,26 @@ export function createIdeaSource(
   getBackend: () => { mode: AppMode; url: string },
 ) {
   return createRagIdeaSource({ getBackend, fallback: sampleIdeaSource });
+}
+
+/**
+ * The ideas that need no network: the phone's own recipes in "On this phone"
+ * mode, the sample recipes in every mode except laptop server mode (which
+ * returns null). The bundled lookup is synchronous, so a screen can show the
+ * final state at once.
+ */
+export function localIdeas(
+  mode: AppMode,
+  produce: Produce,
+  stage: Ripeness,
+): IdeaResult | null {
+  if (mode === "api") return null;
+  const found = sampleIdeas.filter(
+    (idea) => idea.produce === produce && idea.stage === stage,
+  );
+  return mode === "phone"
+    ? { ideas: found.slice(0, RAG_LIMIT), origin: "device" }
+    : { ideas: found, origin: "sample" };
 }
 
 // Lower-case stage words, matching the app's display names (Turning ripe).
