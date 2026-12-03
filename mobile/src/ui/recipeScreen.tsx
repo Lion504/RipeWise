@@ -1,6 +1,11 @@
 import React from "react";
 import { Text, View } from "react-native";
-import { capitalFirst, fruitAtStage, servesText } from "../ideas/ideaSource";
+import {
+  capitalFirst,
+  foodSafetyNote,
+  fruitAtStage,
+  servesText,
+} from "../ideas/ideaSource";
 import type { Idea } from "../ideas/types";
 import { Header, Screen } from "./components";
 import { GlassCard, pillSurface } from "./glass";
@@ -124,13 +129,8 @@ export function RecipeScreen({
         ))}
       </GlassCard>
       <Text style={[type(400, 13, 18, c.muted), { paddingHorizontal: 4 }]}>
-        {FOOD_NOTE}
+        {foodSafetyNote(live, note, FOOD_NOTE)}
       </Text>
-      {live && note ? (
-        <Text style={[type(400, 13, 18, c.muted), { paddingHorizontal: 4 }]}>
-          {note}
-        </Text>
-      ) : null}
     </Screen>
   );
 }

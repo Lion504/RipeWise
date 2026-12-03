@@ -53,6 +53,15 @@ export function ideaMeta(idea: Pick<Idea, "time" | "serves">): string {
 }
 
 /** Text with a capital first letter. */
+/** The one food-safety line: the server's note when live, else the app's. */
+export function foodSafetyNote(
+  live: boolean | undefined,
+  serverNote: string | undefined,
+  appNote: string,
+): string {
+  return live && serverNote ? serverNote : appNote;
+}
+
 export function capitalFirst(text: string): string {
   const trimmed = text.trim();
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
