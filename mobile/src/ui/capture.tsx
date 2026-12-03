@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -12,15 +18,16 @@ import {
   Text,
   View,
   useWindowDimensions,
+  type LayoutChangeEvent,
+  type StyleProp,
+  type ViewStyle,
 } from "react-native";
 import Svg, {
   Circle,
   Defs,
-  Path,
+  Ellipse,
   RadialGradient,
-  Rect,
   Stop,
-  LinearGradient,
 } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CameraView, useCameraPermissions } from "expo-camera";
@@ -46,6 +53,7 @@ import {
   displayError,
   type DisplayError,
 } from "./components";
+import { ShineLabel } from "./shineLabel";
 import { GlassButton, GlassPanel, GlassSurface } from "./glass";
 import { Icon } from "./icons";
 import {
@@ -56,6 +64,7 @@ import {
   ANALYSING_PANEL_HEIGHT,
   type AnalysingResult,
 } from "./analysing";
+import { reviewPhotoSize, stepsLayout } from "./reviewLayout";
 import { stageName } from "./stageScale";
 import { GroupedCard, InfoLine, ListRow } from "./lists";
 import { DownloadProgress, updateMb } from "./modelDownload";
@@ -66,6 +75,15 @@ import {
   showCameraRefusedHint,
 } from "../onPhone/modelState";
 import { squareCropRect } from "./squareCrop";
+import {
+  CAMERA_GAP,
+  FRAME_INSET,
+  TITLE_HEIGHT,
+  WINDOW_RADIUS,
+  bananaBox,
+  liveWindow,
+  scanCardLayout,
+} from "./scanFrame";
 import { handoffDelay } from "./typing";
 import { showHelp, showSettings, type ScanRoutes } from "./routes";
 import { radii, useReducedMotion, useTheme } from "./theme";
@@ -77,6 +95,8 @@ const SAMPLE_PHOTO: Photo = {
   height: 1024,
   mimeType: "image/png",
 };
+/** The tab bar's capsule (68) and the 16 under it, without the bottom inset. */
+const TAB_BAR_HEIGHT = 84;
 const CAMERA_PERMISSION_DENIED =
   "Camera access is off. Enable access to photograph an item.";
 
@@ -126,7 +146,7 @@ export function BananaIllustration({
     <View
       style={[
         {
-          borderRadius: 32,
+          borderRadius: fill ? 0 : 32,
           overflow: "hidden",
           backgroundColor: c.soft,
           alignItems: "center",
@@ -157,8 +177,6 @@ export function BananaIllustration({
     </View>
   );
 }
-
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 /** Two steps inline: Capture (done) then Assess (a spinner while busy). */
 function StepIndicator({ busy }: { busy: boolean }) {
@@ -218,139 +236,119 @@ function StepIndicator({ busy }: { busy: boolean }) {
   );
 }
 
-/** Rounded corner brackets for a w x h box. */
-function bracketPath(
-  w: number,
-  h: number,
-  inset: number,
-  arm: number,
-  r: number,
-) {
-  const x0 = inset;
-  const y0 = inset;
-  const x1 = w - inset;
-  const y1 = h - inset;
-  return [
-    `M${x0} ${y0 + arm + r}V${y0 + r}a${r} ${r} 0 0 1 ${r} -${r}h${arm}`,
-    `M${x1 - arm - r} ${y0}h${arm}a${r} ${r} 0 0 1 ${r} ${r}v${arm}`,
-    `M${x0} ${y1 - arm - r}v${arm}a${r} ${r} 0 0 0 ${r} ${r}h${arm}`,
-    `M${x1} ${y1 - arm - r}v${arm}a${r} ${r} 0 0 1 -${r} ${r}h-${arm}`,
-  ].join("");
+/** The white lines inside the card: Home's inner line and the window's outline. */
+function frameLines(dark: boolean) {
+  return dark
+    ? { inner: "rgba(255,255,255,0.11)", outline: "rgba(255,255,255,0.2)" }
+    : { inner: "rgba(255,255,255,0.4)", outline: "rgba(255,255,255,0.7)" };
 }
 
-/** Corner brackets like a camera frame. They breathe when `breathe` is on. */
-function CameraCorners({
-  breathe,
-  color,
-  inset = 32,
-  arm = 24,
-  radius = 12,
-  strokeWidth = 3.5,
-  duration = 2400,
+/**
+ * The one glass card of the scan flow: clear frosted glass with the big-card
+ * shadow. Home, Camera and Review all show this card. Children are placed in
+ * the card's own coordinates, from its outer edge.
+ */
+function GlassFrame({
+  width,
+  height,
+  painted = false,
+  style,
+  children,
 }: {
-  breathe: boolean;
-  color: string;
-  inset?: number;
-  arm?: number;
-  radius?: number;
-  strokeWidth?: number;
-  duration?: number;
+  width: number;
+  height: number;
+  /** Only where the card does not scroll (see GlassPanel). */
+  painted?: boolean;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
 }) {
-  const [box, setBox] = useState({ w: 0, h: 0 });
-  const beat = useLoop(duration, breathe);
-  const scale = beat.interpolate({
-    inputRange: [0, 0.5, 1],
-    outputRange: [1, 1.03, 1],
-  });
   return (
-    <Animated.View
-      pointerEvents="none"
-      onLayout={(event) =>
-        setBox({
-          w: event.nativeEvent.layout.width,
-          h: event.nativeEvent.layout.height,
-        })
-      }
-      style={[
-        StyleSheet.absoluteFill,
-        { transform: [{ scale: breathe ? scale : 1 }] },
-      ]}
+    <GlassPanel
+      tone="secondary"
+      radius={radii.hero}
+      painted={painted}
+      shadow="hero"
+      style={[{ width, height, alignSelf: "center" }, style]}
     >
-      {box.w > 0 && (
-        <Svg width={box.w} height={box.h}>
-          <Path
-            d={bracketPath(box.w, box.h, inset, arm, radius)}
-            fill="none"
-            stroke={color}
-            strokeWidth={strokeWidth}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </Svg>
-      )}
-    </Animated.View>
+      <View style={styles.frameBody}>{children}</View>
+    </GlassPanel>
   );
 }
 
-/** Home panel: drifting glows, thick turning dial, corner brackets and the floating banana. */
-function HomeHero({ mode, active }: { mode: AppMode; active: boolean }) {
+/** The square window in the glass card: the live view or the photo. */
+function FrameWindow({
+  side,
+  left,
+  top,
+  color,
+  children,
+}: {
+  side: number;
+  left: number;
+  top: number;
+  /** Shown until the camera or the photo has drawn. */
+  color: string;
+  children: ReactNode;
+}) {
+  const { dark } = useTheme();
+  // The 1 dp outline is drawn around the window, not over it.
+  return (
+    <View
+      style={[
+        styles.windowOutline,
+        {
+          left: left - 1,
+          top: top - 1,
+          width: side + 2,
+          height: side + 2,
+          borderColor: frameLines(dark).outline,
+        },
+      ]}
+    >
+      <View style={[styles.window, { backgroundColor: color }]}>
+        {children}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Inside Home's card: the thin inner line, the banana floating over its ground
+ * shadow, and the mode chip.
+ */
+function HomeArt({
+  mode,
+  active,
+  width,
+  height,
+}: {
+  mode: AppMode;
+  active: boolean;
+  /** The card's size. */
+  width: number;
+  height: number;
+}) {
   const { dark, colors: c, styles: s } = useTheme();
   const reduced = useReducedMotion();
-  const [box, setBox] = useState({ w: 0, h: 0 });
-  const id = useRef(`hero${Math.random().toString(36).slice(2, 8)}`).current;
-  const drift = useLoop(9000, !reduced && active);
-  const spin = useLoop(7000, !reduced && active);
+  const id = useRef(`art${Math.random().toString(36).slice(2, 8)}`).current;
+  // Both loops rest at 0 when they are off, which is the still picture.
   const float = useLoop(6000, !reduced && active);
-  const zoom = useRef(new Animated.Value(reduced ? 1 : 0)).current;
-  const draw = useRef(new Animated.Value(reduced ? 1 : 0)).current;
   const twinkle = useLoop(1800, !reduced && active);
+  const enter = useRef(new Animated.Value(reduced ? 1 : 0)).current;
   useEffect(() => {
     if (reduced) {
-      zoom.setValue(1);
-      draw.setValue(1);
+      enter.setValue(1);
       return;
     }
-    const animation = Animated.parallel([
-      Animated.timing(zoom, {
-        toValue: 1,
-        duration: 600,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(draw, {
-        toValue: 1,
-        duration: 1300,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: false,
-      }),
-    ]);
+    const animation = Animated.timing(enter, {
+      toValue: 1,
+      duration: 600,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
     animation.start();
     return () => animation.stop();
-  }, [reduced, zoom, draw]);
-  const stops = dark
-    ? ["#15221A", "#1A1E14", "#11211A"]
-    : ["#DCF3D0", "#EEF6CB", "#D2F0E0"];
-  const ringTrack = dark ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.55)";
-  const ringArc = dark ? "rgba(160,235,185,0.5)" : "rgba(255,255,255,0.95)";
-  const bracket = dark ? "rgba(255,255,255,0.6)" : "rgba(31,58,43,0.55)";
-  const glowA = dark ? "#3FAE70" : "#8FE0B0";
-  const glowB = dark ? "#8CBE5A" : "#F4DE6E";
-  const driftX = drift.interpolate({
-    inputRange: [0, 0.5, 1],
-    outputRange: [-14, 14, -14],
-  });
-  const driftY = drift.interpolate({
-    inputRange: [0, 0.5, 1],
-    outputRange: [10, -10, 10],
-  });
-  const turn = spin.interpolate({
-    inputRange: [0, 1],
-    outputRange: ["0deg", "360deg"],
-  });
-  const turnBack = spin.interpolate({
-    inputRange: [0, 1],
-    outputRange: ["0deg", "-360deg"],
-  });
+  }, [reduced, enter]);
   const bob = float.interpolate({
     inputRange: [0, 0.5, 1],
     outputRange: [0, -7, 0],
@@ -359,242 +357,160 @@ function HomeHero({ mode, active }: { mode: AppMode; active: boolean }) {
     inputRange: [0, 0.5, 1],
     outputRange: ["-3deg", "-1deg", "-3deg"],
   });
-  const dashOffset = draw.interpolate({
-    inputRange: [0, 1],
-    outputRange: [300, 0],
-  });
-  const dial = Math.min(box.w, box.h) * 0.88;
-  const sparkle = twinkle.interpolate({
+  // The ground shadow gets a little smaller and lighter as the banana rises.
+  const shadowScale = float.interpolate({
     inputRange: [0, 0.5, 1],
-    outputRange: [0.55, 1, 0.55],
+    outputRange: [1, 0.93, 1],
   });
+  const shadowFade = float.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [1, 0.8, 1],
+  });
+  // Full strength while it does not twinkle (reduced motion, or another tab
+  // in front); the loop itself rests at its dim end.
+  const twinkling = !reduced && active;
+  const sparkle = twinkling
+    ? twinkle.interpolate({
+        inputRange: [0, 0.5, 1],
+        outputRange: [0.55, 1, 0.55],
+      })
+    : 1;
+  const box = bananaBox(width, height);
+  // A soft ellipse under the banana's lower edge, sized with the banana.
+  const shadowWidth = box.size * 0.92;
+  const shadowHeight = box.size * 0.28;
+  const shadowTint = dark ? "#000000" : "#1F3A2B";
+  const shadowStrength = dark ? 0.42 : 0.2;
   return (
-    <Animated.View
-      onLayout={(event) =>
-        setBox({
-          w: event.nativeEvent.layout.width,
-          h: event.nativeEvent.layout.height,
-        })
-      }
-      style={{
-        flex: 1,
-        borderRadius: radii.hero,
-        overflow: "hidden",
-        opacity: zoom,
-        transform: [
-          {
-            scale: zoom.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0.94, 1],
-            }),
-          },
-        ],
-      }}
-    >
-      <Svg
-        width="100%"
-        height="100%"
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        style={StyleSheet.absoluteFill}
-      >
-        <Defs>
-          <LinearGradient id={`${id}bg`} x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={stops[0]} />
-            <Stop offset="0.55" stopColor={stops[1]} />
-            <Stop offset="1" stopColor={stops[2]} />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100" height="100" fill={`url(#${id}bg)`} />
-      </Svg>
-      <Animated.View
+    <>
+      <View
         pointerEvents="none"
-        style={[
-          styles.glow,
-          {
-            left: "-18%",
-            top: "-10%",
-            transform: [
-              { translateX: reduced ? 0 : driftX },
-              { translateY: reduced ? 0 : driftY },
-            ],
-          },
-        ]}
-      >
-        <Svg width="100%" height="100%" viewBox="0 0 100 100">
-          <Defs>
-            <RadialGradient
-              id={`${id}ga`}
-              cx="50"
-              cy="50"
-              r="50"
-              gradientUnits="userSpaceOnUse"
-            >
-              <Stop
-                offset="0"
-                stopColor={glowA}
-                stopOpacity={dark ? 0.45 : 0.6}
-              />
-              <Stop offset="1" stopColor={glowA} stopOpacity={0} />
-            </RadialGradient>
-          </Defs>
-          <Circle cx="50" cy="50" r="50" fill={`url(#${id}ga)`} />
-        </Svg>
-      </Animated.View>
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.glow,
-          {
-            right: "-20%",
-            bottom: "-12%",
-            transform: [
-              { translateX: reduced ? 0 : driftY },
-              { translateY: reduced ? 0 : driftX },
-            ],
-          },
-        ]}
-      >
-        <Svg width="100%" height="100%" viewBox="0 0 100 100">
-          <Defs>
-            <RadialGradient
-              id={`${id}gb`}
-              cx="50"
-              cy="50"
-              r="50"
-              gradientUnits="userSpaceOnUse"
-            >
-              <Stop
-                offset="0"
-                stopColor={glowB}
-                stopOpacity={dark ? 0.2 : 0.7}
-              />
-              <Stop offset="1" stopColor={glowB} stopOpacity={0} />
-            </RadialGradient>
-          </Defs>
-          <Circle cx="50" cy="50" r="50" fill={`url(#${id}gb)`} />
-        </Svg>
-      </Animated.View>
-      {dial > 0 && (
-        <>
-          <Animated.View
-            pointerEvents="none"
-            style={{
-              position: "absolute",
-              width: dial,
-              height: dial,
-              left: (box.w - dial) / 2,
-              top: (box.h - dial) / 2,
-              transform: [{ rotate: reduced ? "0deg" : turn }],
-            }}
-          >
-            <Svg width={dial} height={dial} viewBox="0 0 300 300">
-              <Circle
-                cx="150"
-                cy="150"
-                r="118"
-                fill="none"
-                stroke={ringTrack}
-                strokeWidth={24}
-              />
-              <AnimatedCircle
-                cx="150"
-                cy="150"
-                r="118"
-                fill="none"
-                stroke={ringArc}
-                strokeWidth={24}
-                strokeLinecap="round"
-                strokeDasharray={[300, 742]}
-                strokeDashoffset={dashOffset}
-                transform="rotate(-90 150 150)"
-              />
-            </Svg>
-          </Animated.View>
-          <Animated.View
-            pointerEvents="none"
-            style={{
-              position: "absolute",
-              width: dial,
-              height: dial,
-              left: (box.w - dial) / 2,
-              top: (box.h - dial) / 2,
-              transform: [{ rotate: reduced ? "0deg" : turnBack }],
-            }}
-          >
-            <Svg width={dial} height={dial} viewBox="0 0 300 300">
-              <Circle
-                cx="150"
-                cy="150"
-                r="88"
-                fill="none"
-                stroke={ringArc}
-                strokeWidth={5}
-                strokeLinecap="round"
-                strokeDasharray={[120, 433]}
-                opacity={0.8}
-              />
-            </Svg>
-          </Animated.View>
-        </>
-      )}
-      <CameraCorners
-        breathe={!reduced && active}
-        color={bracket}
-        inset={26}
-        arm={20}
-        radius={16}
-        strokeWidth={3}
-        duration={2600}
+        style={[styles.innerLine, { borderColor: frameLines(dark).inner }]}
       />
       <Animated.View
         pointerEvents="none"
-        style={[
-          StyleSheet.absoluteFill,
-          {
-            alignItems: "center",
-            justifyContent: "center",
-            transform: [
-              { translateY: reduced ? 0 : bob },
-              { rotate: reduced ? "-3deg" : tilt },
-            ],
-          },
-        ]}
+        style={{
+          position: "absolute",
+          left: (width - shadowWidth) / 2,
+          top: box.top + box.size * 0.822 - shadowHeight / 2,
+          width: shadowWidth,
+          height: shadowHeight,
+          opacity: Animated.multiply(enter, shadowFade),
+          transform: [{ scaleX: shadowScale }],
+        }}
+      >
+        <Svg width={shadowWidth} height={shadowHeight} accessible={false}>
+          <Defs>
+            <RadialGradient id={id} cx="0.5" cy="0.5" r="0.5">
+              <Stop
+                offset="0"
+                stopColor={shadowTint}
+                stopOpacity={shadowStrength}
+              />
+              <Stop
+                offset="0.45"
+                stopColor={shadowTint}
+                stopOpacity={shadowStrength * 0.55}
+              />
+              <Stop offset="1" stopColor={shadowTint} stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          <Ellipse
+            cx={shadowWidth / 2}
+            cy={shadowHeight / 2}
+            rx={shadowWidth / 2}
+            ry={shadowHeight / 2}
+            fill={`url(#${id})`}
+          />
+        </Svg>
+      </Animated.View>
+      <Animated.View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          left: box.left,
+          top: box.top,
+          width: box.size,
+          height: box.size,
+          opacity: enter,
+          transform: [
+            { translateY: bob },
+            { rotate: tilt },
+            {
+              scale: enter.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0.94, 1],
+              }),
+            },
+          ],
+        }}
       >
         <Image
           source={banana}
           resizeMode="contain"
           accessible={false}
-          style={{ width: "88%", height: "88%" }}
+          style={{ width: "100%", height: "100%" }}
         />
       </Animated.View>
       <View style={styles.modeWrap} pointerEvents="none">
         <GlassPanel tone="secondary" radius={17} style={styles.modeChip}>
           <View style={styles.modeText}>
-            <Animated.View style={{ opacity: reduced ? 1 : sparkle }}>
-              <Icon name="sparkle" size={16} color={c.accent} />
-            </Animated.View>
-            <Text style={[s.chip, { color: c.ink }]}>
-              {mode === "api"
-                ? "Laptop server"
-                : mode === "phone"
-                  ? "On this phone"
-                  : "Sample mode"}
-            </Text>
+            {mode === "phone" ? (
+              <ShineLabel
+                text="On-device AI"
+                textStyle={[s.chip, { color: c.ink }]}
+                iconColor={c.accent}
+                active={active}
+              />
+            ) : (
+              <>
+                <Animated.View style={{ opacity: sparkle }}>
+                  <Icon name="sparkle" size={16} color={c.accent} />
+                </Animated.View>
+                <Text style={[s.chip, { color: c.ink }]}>
+                  {mode === "api" ? "Laptop server" : "Sample mode"}
+                </Text>
+              </>
+            )}
           </View>
         </GlassPanel>
       </View>
-    </Animated.View>
+    </>
   );
 }
 
-function TipChip({ icon, label }: { icon: "sun" | "eye"; label: string }) {
+/**
+ * Both chips at full size need about 308 dp side by side. In a narrower card
+ * they tighten up and may set their label a little smaller, to stay on one row.
+ */
+const TIP_ROW_WIDTH = 312;
+
+function TipChip({
+  icon,
+  label,
+  compact,
+}: {
+  icon: "sun" | "eye";
+  label: string;
+  compact: boolean;
+}) {
   const { colors: c, styles: s } = useTheme();
   return (
     <GlassPanel tone="secondary" radius={18} style={styles.tip}>
-      <View style={styles.tipBody}>
+      <View style={[styles.tipBody, compact && styles.tipBodyCompact]}>
         <Icon name={icon} size={18} color={c.accent} />
-        <Text style={[s.chip, { color: c.ink }]}>{label}</Text>
+        {compact ? (
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+            style={[s.chip, { color: c.ink, flexShrink: 1 }]}
+          >
+            {label}
+          </Text>
+        ) : (
+          <Text style={[s.chip, { color: c.ink }]}>{label}</Text>
+        )}
       </View>
     </GlassPanel>
   );
@@ -636,9 +552,24 @@ export function CaptureScreen({
   navigation,
 }: NativeStackScreenProps<ScanRoutes, "Capture">) {
   const { mode, phone } = useAppController();
-  const { colors: c, styles: s, dark } = useTheme();
+  const { colors: c, styles: s } = useTheme();
   const reduced = useReducedMotion();
   const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const tabSpace = useTabBarSpace();
+  // Height of Home's block under the card. It starts as the usual buttons and
+  // is then measured; the camera keeps the last value, so its card starts
+  // where Home's did and is never smaller.
+  const [lower, setLower] = useState(mode === "preview" ? 124 : 56);
+  // The title blocks are at least TITLE_HEIGHT; with large system fonts they
+  // are taller, and the card gives up that much. Home's and the camera's are
+  // measured apart, so neither is laid out with the other's height.
+  const [homeTitle, setHomeTitle] = useState(TITLE_HEIGHT);
+  const [liveTitle, setLiveTitle] = useState(TITLE_HEIGHT);
+  const measureHomeTitle = (event: LayoutChangeEvent) =>
+    setHomeTitle(Math.round(event.nativeEvent.layout.height));
+  const measureLiveTitle = (event: LayoutChangeEvent) =>
+    setLiveTitle(Math.round(event.nativeEvent.layout.height));
   const [permission, requestPermission, getPermission] = useCameraPermissions();
   const [enabled, setEnabled] = useState(false);
   const [ready, setReady] = useState(false);
@@ -747,9 +678,23 @@ export function CaptureScreen({
   };
 
   const denied = !!permission && !permission.granted && !permission.canAskAgain;
-  const live = enabled && permission?.granted && focused;
-  const frame = Math.min(width - 48, 342);
-  const header = <Header title="RipeWise" settings={showSettings} />;
+  const live = !!(enabled && permission?.granted && focused);
+  // One card for Home and Camera, in the same place; the camera's is the
+  // same size unless Home had more under its card than the shutter row.
+  const card = scanCardLayout({
+    width,
+    height,
+    top: insets.top,
+    // Until the tab bar has been measured, take its usual height.
+    bar: tabSpace > 0 ? tabSpace : TAB_BAR_HEIGHT + insets.bottom,
+    lower,
+    title: live ? liveTitle : homeTitle,
+    // A message above the shutter row needs the room back, so the card does
+    // not grow while one is shown.
+    live: live && !message,
+  });
+  const view = liveWindow(card.width, card.height);
+  const compactTips = card.width - 2 * FRAME_INSET < TIP_ROW_WIDTH;
   const modelCard = scanCardState({
     mode,
     supported: phone.support.supported,
@@ -767,30 +712,195 @@ export function CaptureScreen({
       mainButton,
     });
 
-  if (!live) {
-    return (
-      <Screen header={header} fill>
-        <View style={styles.page}>
-          <View style={{ gap: 8 }}>
-            <Text style={s.title}>How ripe is it?</Text>
+  // Home and Camera are one screen with one card, so the card stays where it
+  // is while the camera opens and closes. What is inside it changes, and its
+  // lower edge moves down where Home had more under it than the shutter row.
+  return (
+    <Screen
+      header={<Header title="RipeWise" settings={showSettings} />}
+      fill
+      contentStyle={styles.screen}
+    >
+      <View style={styles.page}>
+        {live ? (
+          <View
+            key="live"
+            onLayout={measureLiveTitle}
+            style={[styles.titleBlock, { gap: 4, justifyContent: "center" }]}
+          >
+            <Text style={s.titleSm}>Fit one item inside the square</Text>
+            <Text style={[s.secondary, { fontSize: 14 }]}>
+              What you see here is what gets assessed.
+            </Text>
+          </View>
+        ) : (
+          <View
+            key="home"
+            onLayout={measureHomeTitle}
+            style={[styles.titleBlock, { gap: 8 }]}
+          >
+            <Text style={[s.title, { lineHeight: 38 }]}>How ripe is it?</Text>
             <Text style={[s.secondary, { fontSize: 16, lineHeight: 24 }]}>
               Photograph one fruit or vegetable and see its ripeness stage.
             </Text>
           </View>
-          {denied ? (
-            <Card soft>
-              <Icon name="camera" size={36} />
-              <Text style={s.heading}>Camera access is off</Text>
-              <Text style={s.body}>
-                Enable camera access in your phone settings to take a photo.
+        )}
+        {denied && !live ? (
+          <Card soft style={{ marginTop: card.gap }}>
+            <Icon name="camera" size={36} />
+            <Text style={s.heading}>Camera access is off</Text>
+            <Text style={s.body}>
+              Enable camera access in your phone settings to take a photo.
+            </Text>
+          </Card>
+        ) : (
+          <GlassFrame
+            width={card.width}
+            height={card.height}
+            painted
+            style={{ marginTop: card.gap }}
+          >
+            {live ? (
+              <>
+                <FrameWindow
+                  side={view.side}
+                  left={view.left}
+                  top={view.top}
+                  color="#D9D6CF"
+                >
+                  <CameraView
+                    ref={camera}
+                    style={StyleSheet.absoluteFill}
+                    facing="back"
+                    enableTorch={torch}
+                    pictureSize={pictureSize}
+                    onMountError={() => {
+                      setMessage(
+                        "Camera preview is unavailable. Check camera access or try again.",
+                      );
+                      setTorch(false);
+                      setEnabled(false);
+                    }}
+                    onCameraReady={() => {
+                      setReady(true);
+                      void camera.current
+                        ?.getAvailablePictureSizesAsync()
+                        .then((sizes) => {
+                          if (!active.current) return;
+                          const suitable = sizes
+                            .map((value) => ({
+                              value,
+                              pixels: value
+                                .split("x")
+                                .reduce((total, v) => total * Number(v), 1),
+                            }))
+                            .filter(
+                              (v) => v.pixels > 0 && v.pixels <= 3_000_000,
+                            )
+                            .sort((a, b) => b.pixels - a.pixels);
+                          if (suitable[0]) setPictureSize(suitable[0].value);
+                        })
+                        .catch(() => {});
+                    }}
+                  />
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[
+                      StyleSheet.absoluteFill,
+                      { backgroundColor: "#FFFFFF", opacity: shutter },
+                    ]}
+                  />
+                  {!ready && (
+                    // A dark panel in both themes, so the white text reads.
+                    <View style={[StyleSheet.absoluteFill, styles.waiting]}>
+                      <ActivityIndicator color="#FFFFFF" />
+                      <Text style={[s.body, { color: "#FFFFFF" }]}>
+                        Opening camera…
+                      </Text>
+                    </View>
+                  )}
+                </FrameWindow>
+                {view.tips && (
+                  <View
+                    style={[
+                      styles.tips,
+                      { top: view.top + view.side },
+                      compactTips && { gap: 6 },
+                    ]}
+                  >
+                    <TipChip
+                      icon="sun"
+                      label="Even light"
+                      compact={compactTips}
+                    />
+                    <TipChip
+                      icon="eye"
+                      label="Surface clearly visible"
+                      compact={compactTips}
+                    />
+                  </View>
+                )}
+              </>
+            ) : (
+              <HomeArt
+                mode={mode}
+                active={focused}
+                width={card.width}
+                height={card.height}
+              />
+            )}
+          </GlassFrame>
+        )}
+        {live ? (
+          <>
+            {message && (
+              <Text
+                accessibilityRole="alert"
+                style={[
+                  s.body,
+                  { color: c.error, textAlign: "center", marginTop: 12 },
+                ]}
+              >
+                {message}
               </Text>
-            </Card>
-          ) : (
-            <View style={styles.heroBox}>
-              <HomeHero mode={mode} active={focused} />
+            )}
+            <View style={[styles.controls, { marginTop: CAMERA_GAP }]}>
+              <FlashPill on={torch} onPress={() => setTorch(!torch)} />
+              <GlassSurface
+                tone="clear"
+                onPress={() => void takePhoto()}
+                disabled={!ready}
+                busy={taking}
+                label="Take photo"
+                minHeight={88}
+                radius={44}
+                style={{ width: 88 }}
+                contentStyle={{ padding: 5 }}
+              >
+                <GlassPanel
+                  tone="primary"
+                  radius={38}
+                  style={{ width: 76, height: 76 }}
+                >
+                  <View style={styles.shutterInner}>
+                    {taking ? (
+                      <ActivityIndicator color={c.glass.onPrimary} />
+                    ) : (
+                      <Icon name="camera" size={26} color={c.glass.onPrimary} />
+                    )}
+                  </View>
+                </GlassPanel>
+              </GlassSurface>
+              <View style={{ width: 92 }} />
             </View>
-          )}
-          <View style={{ gap: 12 }}>
+          </>
+        ) : (
+          <View
+            onLayout={(event) =>
+              setLower(Math.ceil(event.nativeEvent.layout.height))
+            }
+            style={{ gap: 12, marginTop: card.lowerGap }}
+          >
             {message && (
               <Text
                 accessibilityRole="alert"
@@ -802,6 +912,7 @@ export function CaptureScreen({
             {mode === "preview" && !denied && (
               <Button
                 secondary
+                painted
                 onPress={() =>
                   navigation.navigate("Review", {
                     photo: SAMPLE_PHOTO,
@@ -849,6 +960,7 @@ export function CaptureScreen({
             )}
             {mainButton === "permission" ? (
               <Button
+                painted
                 onPress={() => {
                   if (Platform.OS === "web") showHelp();
                   else void Linking.openSettings();
@@ -859,11 +971,11 @@ export function CaptureScreen({
                   : "Open phone settings"}
               </Button>
             ) : mainButton === "camera" ? (
-              <Button icon="camera" onPress={() => void openCamera()}>
+              <Button painted icon="camera" onPress={() => void openCamera()}>
                 Open camera
               </Button>
             ) : mainButton !== "none" ? (
-              <Button onPress={() => phone.startDownload(true)}>
+              <Button painted onPress={() => phone.startDownload(true)}>
                 {mainButton === "download"
                   ? "Download model"
                   : mainButton === "resume"
@@ -872,140 +984,7 @@ export function CaptureScreen({
               </Button>
             ) : null}
           </View>
-        </View>
-      </Screen>
-    );
-  }
-
-  return (
-    <Screen header={header} fill>
-      <View style={styles.page}>
-        <View style={{ gap: 6 }}>
-          <Text style={s.titleSm}>Fit one item inside the square</Text>
-          <Text style={[s.secondary, { fontSize: 14 }]}>
-            What you see here is what gets assessed.
-          </Text>
-        </View>
-        <View style={{ alignItems: "center" }}>
-          <View
-            style={{
-              width: frame,
-              height: frame,
-              borderRadius: 36,
-              backgroundColor: "#D9D6CF",
-              overflow: "hidden",
-            }}
-          >
-            <CameraView
-              ref={camera}
-              style={StyleSheet.absoluteFill}
-              facing="back"
-              enableTorch={torch}
-              pictureSize={pictureSize}
-              onMountError={() => {
-                setMessage(
-                  "Camera preview is unavailable. Check camera access or try again.",
-                );
-                setTorch(false);
-                setEnabled(false);
-              }}
-              onCameraReady={() => {
-                setReady(true);
-                void camera.current
-                  ?.getAvailablePictureSizesAsync()
-                  .then((sizes) => {
-                    if (!active.current) return;
-                    const suitable = sizes
-                      .map((value) => ({
-                        value,
-                        pixels: value
-                          .split("x")
-                          .reduce((total, v) => total * Number(v), 1),
-                      }))
-                      .filter((v) => v.pixels > 0 && v.pixels <= 3_000_000)
-                      .sort((a, b) => b.pixels - a.pixels);
-                    if (suitable[0]) setPictureSize(suitable[0].value);
-                  })
-                  .catch(() => {});
-              }}
-            />
-            <CameraCorners
-              breathe={!reduced && ready && focused}
-              color="#FFFFFF"
-            />
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                StyleSheet.absoluteFill,
-                { backgroundColor: "#FFFFFF", opacity: shutter },
-              ]}
-            />
-            {!ready && (
-              <View
-                style={[
-                  StyleSheet.absoluteFill,
-                  styles.waiting,
-                  { backgroundColor: c.ink },
-                ]}
-              >
-                <ActivityIndicator color="#FFFFFF" />
-                <Text style={[s.body, { color: "#FFFFFF" }]}>
-                  Opening camera…
-                </Text>
-              </View>
-            )}
-          </View>
-        </View>
-        <View style={{ gap: 12 }}>
-          <View
-            style={{
-              flexDirection: "row",
-              flexWrap: "wrap",
-              gap: 10,
-              justifyContent: "center",
-            }}
-          >
-            <TipChip icon="sun" label="Even light" />
-            <TipChip icon="eye" label="Surface clearly visible" />
-          </View>
-          {message && (
-            <Text
-              accessibilityRole="alert"
-              style={[s.body, { color: c.error, textAlign: "center" }]}
-            >
-              {message}
-            </Text>
-          )}
-        </View>
-        <View style={styles.controls}>
-          <FlashPill on={torch} onPress={() => setTorch(!torch)} />
-          <GlassSurface
-            tone="clear"
-            onPress={() => void takePhoto()}
-            disabled={!ready}
-            busy={taking}
-            label="Take photo"
-            minHeight={88}
-            radius={44}
-            style={{ width: 88 }}
-            contentStyle={{ padding: 5 }}
-          >
-            <GlassPanel
-              tone="primary"
-              radius={38}
-              style={{ width: 76, height: 76 }}
-            >
-              <View style={styles.shutterInner}>
-                {taking ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <Icon name="camera" size={26} color="#FFFFFF" />
-                )}
-              </View>
-            </GlassPanel>
-          </GlassSurface>
-          <View style={{ width: 92 }} />
-        </View>
+        )}
       </View>
     </Screen>
   );
@@ -1024,23 +1003,17 @@ export function ReviewScreen({
   // between idle and analysing: header 64, steps 24 + gap 16, gap 20, the
   // status panel, the Cancel footer (48 + 12 + 12) and the tab bar, plus the
   // screen's content padding (24 top and bottom).
-  const photoSize = Math.max(
-    180,
-    Math.min(
-      width - 48,
-      342,
-      height -
-        insets.top -
-        64 -
-        48 -
-        40 -
-        20 -
-        ANALYSING_PANEL_HEIGHT -
-        72 -
-        (tabSpace > 0 ? tabSpace : insets.bottom + 16) -
-        12,
-    ),
-  );
+  const space = {
+    width,
+    height,
+    topInset: insets.top,
+    bottomSpace: tabSpace > 0 ? tabSpace : insets.bottom + 16,
+    // The compact panel: a bigger steps card takes its extra from the room
+    // above Cancel, not from the photo.
+    panelHeight: ANALYSING_PANEL_HEIGHT,
+  };
+  const photoSize = reviewPhotoSize(space);
+  const stepsSize = stepsLayout(space).size;
   const reduced = useReducedMotion();
   const [busy, setBusy] = useState(false);
   const [resultLinesState, setResultLines] = useState<AnalysingResult | null>(
@@ -1176,7 +1149,7 @@ export function ReviewScreen({
     mode === "preview"
       ? "Sample mode"
       : mode === "phone"
-        ? "On this phone"
+        ? "On-device AI"
         : "Laptop server";
   return (
     <Screen
@@ -1218,32 +1191,41 @@ export function ReviewScreen({
           <View style={{ alignSelf: "flex-start" }}>
             <StepIndicator busy={busy} />
           </View>
-          <View
-            style={{
-              width: photoSize,
-              height: photoSize,
-              borderRadius: 36,
-              overflow: "hidden",
-              backgroundColor: c.soft,
-            }}
-          >
-            {sample ? (
-              <BananaIllustration fill />
-            ) : (
-              <Image
-                source={{ uri: route.params.photo.uri }}
-                style={StyleSheet.absoluteFill}
-                resizeMode="cover"
-                accessibilityLabel="Current photo for review"
-              />
-            )}
-            {busy && <AnalysingOverlay />}
-          </View>
+          {/* Not painted glass: this screen scrolls when its content is
+              taller than the space above the footer. */}
+          <GlassFrame width={photoSize} height={photoSize}>
+            <FrameWindow
+              side={photoSize - 2 * FRAME_INSET}
+              left={FRAME_INSET}
+              top={FRAME_INSET}
+              color={c.soft}
+            >
+              {sample ? (
+                <BananaIllustration fill />
+              ) : (
+                <Image
+                  source={{ uri: route.params.photo.uri }}
+                  style={StyleSheet.absoluteFill}
+                  resizeMode="cover"
+                  accessibilityLabel="Current photo for review"
+                />
+              )}
+              {busy && (
+                <AnalysingOverlay
+                  radius={WINDOW_RADIUS}
+                  // Under the sample's "Illustration" badge.
+                  chipTop={sample ? 52 : undefined}
+                />
+              )}
+            </FrameWindow>
+          </GlassFrame>
         </View>
         <View style={styles.reviewLower}>
           {busy ? (
             <AnalysingPanel
+              size={stepsSize}
               modeLabel={modeName}
+              mode={mode}
               loadingModel={mode === "phone" && phone.loadState === "loading"}
               progress={locked ? "Assessment ready." : busyCopy}
               produce={locked?.produce ?? null}
@@ -1336,14 +1318,44 @@ function resultLines(
 }
 
 const styles = StyleSheet.create({
-  glow: { position: "absolute", width: "70%", aspectRatio: 1 },
-  page: { flex: 1, gap: 16, justifyContent: "space-between" },
-  heroBox: { flex: 1, minHeight: 240, maxHeight: 438 },
+  // The title block starts right under the header, and the page ends 24
+  // above the tab bar (20 of it from the screen itself).
+  screen: { paddingTop: 0, paddingBottom: 4 },
+  page: { flex: 1 },
+  titleBlock: { minHeight: TITLE_HEIGHT, paddingTop: 8 },
+  // Reaches over the glass panel's 1 px border to the card's outer edge.
+  frameBody: { position: "absolute", left: -1, top: -1, right: -1, bottom: -1 },
+  innerLine: {
+    position: "absolute",
+    left: FRAME_INSET,
+    top: FRAME_INSET,
+    right: FRAME_INSET,
+    bottom: FRAME_INSET,
+    borderRadius: WINDOW_RADIUS,
+    borderWidth: 1,
+  },
+  windowOutline: {
+    position: "absolute",
+    borderRadius: WINDOW_RADIUS + 1,
+    borderWidth: 1,
+  },
+  window: { flex: 1, borderRadius: WINDOW_RADIUS, overflow: "hidden" },
+  // The strip under the live view; the chips sit in its middle.
+  tips: {
+    position: "absolute",
+    left: FRAME_INSET,
+    right: FRAME_INSET,
+    bottom: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
   modeWrap: {
     position: "absolute",
     left: 0,
     right: 0,
-    bottom: 20,
+    bottom: 22,
     alignItems: "center",
   },
   modeChip: { height: 34, alignSelf: "center" },
@@ -1393,15 +1405,23 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  tip: { alignSelf: "flex-start" },
+  // The height is spelled out (36 plus the 1 px edge on each side): a glass
+  // panel otherwise grows to fill the strip it sits in.
+  tip: { flexShrink: 1, height: 38 },
   tipBody: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     height: 36,
   },
-  waiting: { justifyContent: "center", alignItems: "center", gap: 12 },
+  tipBodyCompact: { gap: 6, paddingHorizontal: 10 },
+  waiting: {
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: "#141B17",
+  },
   shutterInner: { flex: 1, alignItems: "center", justifyContent: "center" },
 });
 

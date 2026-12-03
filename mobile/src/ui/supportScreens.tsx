@@ -9,7 +9,8 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { useFocusEffect } from "@react-navigation/native";
+import { useAutoDismiss } from "./autoDismiss";
+import { useFocusEffect, useIsFocused } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAppController } from "../controller";
 import { MODEL_TOTAL_MB } from "../onPhone/manifest";
@@ -19,7 +20,9 @@ import {
   updateRowText,
   type UpdateRowState,
 } from "../appUpdate";
-import { GlassButton } from "./glass";
+import { GlassButton, GlassCard, pillSurface } from "./glass";
+import { ShineLabel } from "./shineLabel";
+import { rgba } from "./glassFill";
 import { DownloadProgress, downloadLine } from "./modelDownload";
 import { createApiService, normalizeBackendUrl } from "../services";
 import { stagesFor as stagesForProduce } from "../stages";
@@ -147,8 +150,9 @@ export function SettingsScreen({
   navigation,
 }: NativeStackScreenProps<RootRoutes, "Settings">) {
   const app = useAppController();
-  const { colors: c, dark } = useTheme();
+  const { colors: c } = useTheme();
   const type = useType();
+  const isFocused = useIsFocused();
   const [address, setAddress] = useState(app.backendUrl);
   const [pending, setPending] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -157,6 +161,12 @@ export function SettingsScreen({
   const [notice, setNotice] = useState<string>();
   // A notice about one mode is hidden once another mode is active.
   const [noticeMode, setNoticeMode] = useState<AppMode | null>(null);
+  const shownNotice = Boolean(
+    notice && (noticeMode === null || noticeMode === app.mode),
+  );
+  const noticeOpacity = useAutoDismiss(shownNotice, notice, () =>
+    setNotice(undefined),
+  );
   const [reset, setReset] = useState(false);
   const [deleteAsk, setDeleteAsk] = useState(false);
   const [modelAsk, setModelAsk] = useState(false);
@@ -214,7 +224,7 @@ export function SettingsScreen({
           mode === "preview"
             ? "Preview mode selected. Sample data stays separate from other history."
             : mode === "phone"
-              ? "On this phone selected. Photos are assessed on the phone, with no network."
+              ? "On-device AI selected. Photos are assessed on the phone, with no network."
               : "Laptop server selected. Assessments use your configured backend.",
         );
       }
@@ -396,8 +406,17 @@ export function SettingsScreen({
           <SectionLabel>Where the model runs</SectionLabel>
           <GroupedCard inset={70}>
             <RadioRow
-              icon="flash"
-              title="On this phone"
+              icon="ai"
+              title="On-device AI"
+              titleNode={
+                <ShineLabel
+                  text="On-device AI"
+                  textStyle={type(600, 16, 22)}
+                  iconColor={c.accent}
+                  showIcon={false}
+                  active={isFocused}
+                />
+              }
               sub={
                 !app.phone.support.supported
                   ? `Not supported. ${app.phone.support.reason}`
@@ -475,18 +494,7 @@ export function SettingsScreen({
             </GlassButton>
           )}
         {app.mode === "api" && (
-          <View
-            style={{
-              backgroundColor: dark
-                ? "rgba(255,255,255,0.07)"
-                : "rgba(255,255,255,0.78)",
-              borderWidth: 1,
-              borderColor: dark ? "rgba(255,255,255,0.12)" : c.line,
-              borderRadius: 24,
-              padding: 16,
-              gap: 10,
-            }}
-          >
+          <GlassCard style={{ padding: 16, gap: 10 }}>
             <Text style={type(700, 12, 16, c.muted)}>Backend address</Text>
             <TextInput
               accessibilityLabel="Backend address"
@@ -542,7 +550,7 @@ export function SettingsScreen({
                 </Button>
               </View>
             </View>
-          </View>
+          </GlassCard>
         )}
         {checking && <Loading label="Checking the backend…" />}
         {health && (
@@ -562,9 +570,12 @@ export function SettingsScreen({
         )}
         {error && <ErrorPanel error={error} retry={() => void check()} />}
         {notice && (noticeMode === null || noticeMode === app.mode) && (
-          <Text accessibilityLiveRegion="polite" style={type(400, 16, 24)}>
+          <Animated.Text
+            accessibilityLiveRegion="polite"
+            style={[type(400, 16, 24), { opacity: noticeOpacity }]}
+          >
             {notice}
-          </Text>
+          </Animated.Text>
         )}
         <View style={{ gap: 10 }}>
           <SectionLabel>Photos and history</SectionLabel>
@@ -830,7 +841,7 @@ const FAQS: Faq[] = [
     key: "where",
     title: "Where your photo goes",
     lines: [
-      "On this phone: the photo is assessed by the model on the phone and goes nowhere.",
+      "On-device AI: the photo is assessed by the model on the phone and goes nowhere.",
       "Laptop server mode: the phone sends the photo to your laptop, which does not keep it.",
       "Preview mode: sample results, and the photo is not analysed.",
       "Your history keeps its own copy until you delete the scan.",
@@ -886,7 +897,7 @@ export function HelpScreen({
         </Text>
         <Text style={type(400, 16, 24, c.muted)}>Make each photo useful.</Text>
       </View>
-      <GroupedCard solid>
+      <GroupedCard>
         {faqs.map((faq) => (
           <FaqRow
             key={faq.key}
@@ -902,7 +913,7 @@ export function HelpScreen({
           </FaqRow>
         ))}
       </GroupedCard>
-      <GroupedCard solid inset={70}>
+      <GroupedCard inset={70}>
         <ListRow
           icon="laptop"
           title="Connection help"
@@ -962,7 +973,7 @@ export function GuideScreen({
           <View
             style={{
               alignSelf: "flex-start",
-              backgroundColor: c.soft,
+              ...pillSurface(c),
               borderRadius: 14,
               paddingHorizontal: 12,
               paddingVertical: 6,
@@ -972,16 +983,7 @@ export function GuideScreen({
               {`Current guide · v${guide.version}`}
             </Text>
           </View>
-          <View
-            style={{
-              backgroundColor: c.card,
-              borderWidth: 1,
-              borderColor: c.line,
-              borderRadius: 24,
-              padding: 20,
-              gap: 14,
-            }}
-          >
+          <GlassCard style={{ padding: 20, gap: 14 }}>
             <Text style={[type(700, 18, 24), { letterSpacing: -0.2 }]}>
               {guide.title}
             </Text>
@@ -1001,7 +1003,7 @@ export function GuideScreen({
                       width: 26,
                       height: 26,
                       borderRadius: 13,
-                      backgroundColor: c.soft,
+                      backgroundColor: rgba(c.glass.tile),
                       alignItems: "center",
                       justifyContent: "center",
                     }}
@@ -1038,7 +1040,7 @@ export function GuideScreen({
                 </View>
               );
             })}
-          </View>
+          </GlassCard>
           <View
             style={{
               backgroundColor: c.soft,
@@ -1058,7 +1060,7 @@ export function GuideScreen({
           {guide.sources.length > 0 && (
             <View style={{ gap: 10 }}>
               <SectionLabel>Sources</SectionLabel>
-              <GroupedCard solid>
+              <GroupedCard>
                 {guide.sources.map((source, i) => (
                   <Pressable
                     key={`${source.url}-${i}`}
@@ -1102,18 +1104,11 @@ export function GuideScreen({
 export function AboutScreen({
   navigation,
 }: NativeStackScreenProps<RootRoutes, "About">) {
-  const { colors: c, dark } = useTheme();
+  const { colors: c } = useTheme();
   const type = useType();
   const { mode } = useAppController();
   const [fullTexts, setFullTexts] = useState(false);
-  const card = {
-    backgroundColor: dark ? c.card : "#FFFFFF",
-    borderWidth: 1,
-    borderColor: dark ? "rgba(255,255,255,0.1)" : c.line,
-    borderRadius: 24,
-    padding: 20,
-    gap: 6,
-  } as const;
+  const card = { padding: 20, gap: 6 } as const;
   return (
     <Screen
       header={
@@ -1132,15 +1127,15 @@ export function AboutScreen({
           Understand visible ripeness, and make your own choices.
         </Text>
       </View>
-      <View style={card}>
+      <GlassCard style={card}>
         <Text style={type(700, 13, 18, c.accent)}>Recognised today</Text>
         <Text style={type(600, 16, 24)}>Banana · Apple · Tomato</Text>
         <Text style={type(400, 14, 20, c.muted)}>
           Photos of other things may be wrongly read as one of these fruits.
           More can be added as the model learns them.
         </Text>
-      </View>
-      <View style={card}>
+      </GlassCard>
+      <GlassCard style={card}>
         <Text style={type(700, 13, 18, c.accent)}>How it works</Text>
         <Text style={type(400, 16, 24)}>
           {mode === "preview"
@@ -1149,15 +1144,15 @@ export function AboutScreen({
               ? "A vision model on this phone reads the photo and names the ripeness stage, with no network needed. In preview mode the app shows sample results instead. No account is needed."
               : "A vision model on your laptop server reads the photo and names the ripeness stage. In preview mode the app shows sample results instead. No account is needed."}
         </Text>
-      </View>
-      <View style={card}>
+      </GlassCard>
+      <GlassCard style={card}>
         <Text style={type(700, 13, 18, c.accent)}>Credits</Text>
         <Text style={type(400, 14, 20, c.muted)}>
           Model: Qwen3.5-0.8B with RipeWise ripeness add-ons, on this phone or
           on the laptop server.
         </Text>
-      </View>
-      <View style={card}>
+      </GlassCard>
+      <GlassCard style={card}>
         <Text style={type(700, 13, 18, c.accent)}>Licences and credits</Text>
         {LICENCE_CREDITS.map((item) => (
           <View key={item.name} style={{ gap: 2, paddingTop: 6 }}>
@@ -1194,7 +1189,7 @@ export function AboutScreen({
             {THIRD_PARTY_NOTICES}
           </Text>
         ) : null}
-      </View>
+      </GlassCard>
       <Text style={[type(400, 12, 16, c.muted), { textAlign: "center" }]}>
         A university project
       </Text>

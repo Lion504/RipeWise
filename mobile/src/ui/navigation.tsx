@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   PanResponder,
@@ -38,7 +38,8 @@ import {
   type TabRoutes,
 } from "./routes";
 import { useReducedMotion, useTheme } from "./theme";
-import { GlassPanel } from "./glass";
+import { GlassPanel, type GlassCounter } from "./glass";
+import { RecipeScreen } from "./recipeScreen";
 import { TabSpaceContext } from "./components";
 
 const Root = createNativeStackNavigator<RootRoutes>();
@@ -63,6 +64,7 @@ function ScanStack() {
       <Scan.Screen name="Capture" component={CaptureScreen} />
       <Scan.Screen name="Review" component={ReviewScreen} />
       <Scan.Screen name="Result" component={ResultScreen} />
+      <Scan.Screen name="Recipe" component={RecipeScreen} />
     </Scan.Navigator>
   );
 }
@@ -80,6 +82,7 @@ function HistoryStack() {
       <History.Screen name="HistoryHome" component={HistoryScreen} />
       <History.Screen name="SavedResult" component={SavedResultScreen} />
       <History.Screen name="Compare" component={CompareScreen} />
+      <History.Screen name="Recipe" component={RecipeScreen} />
     </History.Navigator>
   );
 }
@@ -115,6 +118,15 @@ function TabBar({
   const lens = useRef(new Animated.Value(0)).current;
   const scales = useRef(state.routes.map(() => new Animated.Value(1))).current;
   const lensScale = useRef(new Animated.Value(1)).current;
+  // The lens's own transform (slide, then scale), undone in reverse order, so
+  // that what is seen through the lens stays still while the lens moves.
+  const lensCounter = useMemo<GlassCounter>(
+    () => [
+      { scale: Animated.divide(1, lensScale) },
+      { translateX: Animated.multiply(lens, -1) },
+    ],
+    [lens, lensScale],
+  );
   const live = useRef({ state, navigation, tabWidth, count, reduced });
   live.current = { state, navigation, tabWidth, count, reduced };
   const drag = useRef<{ start: number; hover: number } | null>(null);
@@ -254,9 +266,14 @@ function TabBar({
       onLayout={(event) => onHeight(event.nativeEvent.layout.height)}
       style={[local.wrap, { paddingBottom: 16 + insets.bottom }]}
     >
+      {/* The bar and its lens do not scroll, so both paint a blurred copy of
+          the page background; which ribbons that is comes from the focused
+          screen. */}
       <GlassPanel
         tone="secondary"
         solid
+        painted
+        shadow="bar"
         radius={34}
         style={local.capsule}
         {...pan.panHandlers}
@@ -275,6 +292,13 @@ function TabBar({
           >
             <GlassPanel
               tone="primary"
+              painted
+              slide={{
+                // The lens sits inside the capsule's 1 px edge.
+                x: LENS_PAD + 1,
+                y: LENS_PAD + 1,
+                counter: lensCounter,
+              }}
               radius={BAR_ROW / 2}
               style={StyleSheet.absoluteFill}
             />
@@ -289,7 +313,7 @@ function TabBar({
           {state.routes.map((route, i) => {
             const isSelected = selected === i;
             const label = TAB_LABELS[route.name] ?? route.name;
-            const tint = isSelected ? c.onprimary : c.muted;
+            const tint = isSelected ? c.glass.onPrimary : c.tabMuted;
             return (
               <Pressable
                 key={route.key}

@@ -92,7 +92,7 @@ export type ScanButton = "camera" | "download" | "resume" | "retry" | "none";
 
 /**
  * What the Scan screen shows about the model: an optional card above the main
- * button, and what the main button does. Only "On this phone" on a supported
+ * button, and what the main button does. Only "On-device AI" on a supported
  * phone shows anything.
  */
 export function scanCardState(args: {
@@ -150,7 +150,7 @@ export function showCameraRefusedHint(args: {
   );
 }
 
-/** What a tap on the Settings "On this phone" row does on a supported phone. */
+/** What a tap on the Settings "On-device AI" row does on a supported phone. */
 export function phoneRowAction(args: {
   mode: AppMode;
   model: ModelStateLike;
@@ -162,7 +162,7 @@ export function phoneRowAction(args: {
 }
 
 /**
- * The sub-line of the Settings "On this phone" row on a supported phone. It
+ * The sub-line of the Settings "On-device AI" row on a supported phone. It
  * names what a tap does. Null while downloading: the caller shows the progress.
  */
 export function phoneRowText(args: {

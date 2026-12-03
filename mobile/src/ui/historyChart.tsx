@@ -1,9 +1,9 @@
 import React, { useEffect, useRef } from "react";
 import { Animated, Easing, Pressable, Text, View } from "react-native";
 import { type WeekSummary } from "../historyDays";
-import { GlassChip } from "./glass";
+import { GlassCard, GlassChip, pillSurface } from "./glass";
 import { useType } from "./lists";
-import { shadowStyle, useReducedMotion, useTheme } from "./theme";
+import { useReducedMotion, useTheme } from "./theme";
 
 const BAR_AREA = 92;
 const BAR_MAX = 64;
@@ -80,19 +80,7 @@ export function HistoryChart({
   const lastIndex = week.days.length - 1;
   const chosen = week.days.find((day) => day.key === selectedKey);
   return (
-    <View
-      style={[
-        {
-          backgroundColor: dark ? c.card : "#FFFFFF",
-          borderWidth: 1,
-          borderColor: dark ? "rgba(255,255,255,0.1)" : c.line,
-          borderRadius: 24,
-          padding: 20,
-          gap: 14,
-        },
-        shadowStyle(c.shadows.card, true),
-      ]}
-    >
+    <GlassCard style={{ padding: 20, gap: 14 }}>
       <View
         style={{
           flexDirection: "row",
@@ -125,7 +113,7 @@ export function HistoryChart({
         ) : (
           <View
             style={{
-              backgroundColor: c.soft,
+              ...pillSurface(c),
               borderRadius: 12,
               paddingHorizontal: 10,
               paddingVertical: 6,
@@ -208,6 +196,6 @@ export function HistoryChart({
           );
         })}
       </View>
-    </View>
+    </GlassCard>
   );
 }

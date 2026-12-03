@@ -26,6 +26,7 @@ import {
   type DisplayError,
 } from "./components";
 import { Icon } from "./icons";
+import { ShineLabel } from "./shineLabel";
 import {
   EmptyCard,
   GroupedCard,
@@ -42,12 +43,23 @@ import {
   type ScanRoutes,
 } from "./routes";
 import { useTheme } from "./theme";
+import { useAutoDismiss } from "./autoDismiss";
 import { Arrive, PopIn } from "./analysing";
 import { StageScale, stageColour } from "./stageScale";
 import { BottomSheet } from "./sheet";
 import { HistoryChart } from "./historyChart";
 import { scansOnDay, weekSummary } from "../historyDays";
-import { GlassChip, GlassSurface } from "./glass";
+import { GlassCard, GlassChip, GlassSurface } from "./glass";
+import { rgba } from "./glassFill";
+import {
+  ideaSource,
+  ideaMeta,
+  ideasTitle,
+  firstSentence,
+  capitalFirst,
+} from "../ideas/ideaSource";
+import type { Idea } from "../ideas/types";
+import { FOOD_NOTE, SamplePill } from "./recipeScreen";
 import { NutritionContent, ProduceChips } from "./nutrition";
 
 export const ripenessLabels: Record<Ripeness, string> = {
@@ -140,15 +152,96 @@ function ModeChip({ sample }: { sample: boolean }) {
           : "rgba(255,255,255,0.7)",
       }}
     >
-      <Icon
-        name={sample ? "leaf" : onPhone ? "flash" : "laptop"}
-        size={16}
-        color={c.accent}
-      />
-      <Text style={type(600, 12, 16)}>
-        {sample ? "Sample mode" : onPhone ? "On this phone" : "Laptop server"}
-      </Text>
+      {onPhone ? (
+        <ShineLabel
+          text="On-device AI"
+          textStyle={type(600, 12, 16)}
+          iconColor={c.accent}
+        />
+      ) : (
+        <>
+          <Icon name={sample ? "leaf" : "laptop"} size={16} color={c.accent} />
+          <Text style={type(600, 12, 16)}>
+            {sample ? "Sample mode" : "Laptop server"}
+          </Text>
+        </>
+      )}
     </View>
+  );
+}
+
+/** What to make with the scanned fruit at its stage; nothing until there are ideas. */
+function IdeasSection({
+  scan,
+  onOpen,
+}: {
+  scan: Scan;
+  onOpen: (idea: Idea) => void;
+}) {
+  const { colors: c } = useTheme();
+  const type = useType();
+  const [ideas, setIdeas] = useState<Idea[]>([]);
+  const { produce, ripeness } = scan;
+  useEffect(() => {
+    let cancelled = false;
+    setIdeas([]);
+    if (produce && ripeness)
+      void ideaSource
+        .ideasFor(produce, ripeness)
+        .then((found) => {
+          if (!cancelled) setIdeas(found);
+        })
+        .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [produce, ripeness]);
+  if (!produce || !ripeness || ideas.length === 0) return null;
+  return (
+    <Arrive index={3} style={{ gap: 10 }}>
+      <View style={{ gap: 8 }}>
+        <Text accessibilityRole="header" style={type(700, 18, 24)}>
+          {ideasTitle(produce, ripeness)}
+        </Text>
+        <SamplePill />
+      </View>
+      <GroupedCard>
+        {ideas.map((idea) => {
+          const meta = ideaMeta(idea);
+          return (
+            <Pressable
+              key={idea.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${idea.name}. ${meta}`}
+              onPress={() => onOpen(idea)}
+              style={({ pressed }) => [
+                {
+                  minHeight: 56,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 12,
+                  paddingHorizontal: 16,
+                  paddingVertical: 12,
+                },
+                pressed && { backgroundColor: c.press },
+              ]}
+            >
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={type(700, 16, 22)}>{idea.name}</Text>
+                <Text style={type(600, 13, 18, c.accent)}>{meta}</Text>
+                <Text numberOfLines={2} style={type(400, 14, 20, c.muted)}>
+                  {capitalFirst(firstSentence(idea.why))}
+                </Text>
+              </View>
+              <Icon name="chevron" size={20} color={c.muted} />
+            </Pressable>
+          );
+        })}
+      </GroupedCard>
+      <Text style={[type(400, 13, 18, c.muted), { paddingHorizontal: 4 }]}>
+        {FOOD_NOTE}
+      </Text>
+    </Arrive>
   );
 }
 
@@ -157,11 +250,13 @@ function ResultContent({
   photo,
   sample,
   topRight,
+  onOpenIdea,
 }: {
   scan: Scan;
   photo?: Photo;
   sample?: boolean;
   topRight: React.ReactNode;
+  onOpenIdea: (idea: Idea) => void;
 }) {
   const { colors: c } = useTheme();
   const type = useType();
@@ -186,13 +281,15 @@ function ResultContent({
   const savedUri = photo ? null : photoUri(scan.id);
   const warning =
     scan.status === "assessed" ? WARNING : (scan.limitations[0] ?? WARNING);
+  // Small pieces inside the green card: flat milky white, no card of their own.
+  const milky = rgba(c.glass.milky.top);
   const tile = (
     <View
       style={{
         width: 108,
         height: 108,
         borderRadius: 24,
-        backgroundColor: c.card,
+        backgroundColor: milky,
         alignItems: "center",
         justifyContent: "center",
       }}
@@ -220,32 +317,18 @@ function ResultContent({
       </Arrive>
       {!supported ? (
         <Arrive index={1}>
-          <View
-            style={{
-              backgroundColor: c.soft,
-              borderRadius: 28,
-              padding: 24,
-              gap: 12,
-            }}
-          >
+          <GlassCard tone="green" radius={28} style={{ padding: 24, gap: 12 }}>
             <Icon name="info" size={32} color={c.ink} />
             <Text style={type(700, 20, 28)}>No supported fruit found</Text>
             <Text style={type(400, 16, 24)}>
               RipeWise can assess bananas, apples and tomatoes. Try a photo with
               one of them clearly in view.
             </Text>
-          </View>
+          </GlassCard>
         </Arrive>
       ) : (
         <Arrive index={1}>
-          <View
-            style={{
-              backgroundColor: c.soft,
-              borderRadius: 28,
-              padding: 24,
-              gap: 20,
-            }}
-          >
+          <GlassCard tone="green" radius={28} style={{ padding: 24, gap: 20 }}>
             <View
               style={{ flexDirection: "row", alignItems: "center", gap: 16 }}
             >
@@ -279,7 +362,7 @@ function ResultContent({
                     width: 108,
                     height: 108,
                     borderRadius: 24,
-                    backgroundColor: c.card,
+                    backgroundColor: milky,
                   }}
                   accessibilityLabel={
                     sample
@@ -317,7 +400,7 @@ function ResultContent({
                         width: 24,
                         height: 24,
                         borderRadius: 12,
-                        backgroundColor: c.card,
+                        backgroundColor: milky,
                         alignItems: "center",
                         justifyContent: "center",
                       }}
@@ -331,9 +414,10 @@ function ResultContent({
                 ))}
               </View>
             )}
-          </View>
+          </GlassCard>
         </Arrive>
       )}
+      <IdeasSection scan={scan} onOpen={onOpenIdea} />
       <Arrive index={4}>
         <GroupedCard>
           {scan.guide && scan.produce ? (
@@ -422,6 +506,7 @@ export function ResultScreen({
         photo={route.params.photo}
         sample={route.params.sample}
         topRight={<ModeChip sample={scan.inference.mode === "mock"} />}
+        onOpenIdea={(idea) => navigation.navigate("Recipe", { idea })}
       />
     </Screen>
   );
@@ -518,6 +603,7 @@ export function SavedResultScreen({
         {resource.data && (
           <ResultContent
             scan={resource.data}
+            onOpenIdea={(idea) => navigation.navigate("Recipe", { idea })}
             topRight={
               <GlassChip icon="history" onPress={compare}>
                 Compare
@@ -649,7 +735,7 @@ function HistoryRow({
               width: 64,
               height: 64,
               borderRadius: 16,
-              backgroundColor: c.soft,
+              backgroundColor: rgba(c.glass.tile),
               alignItems: "center",
               justifyContent: "center",
             }}
@@ -767,6 +853,11 @@ export function HistoryScreen({
     setPicking(false);
     setPicked([]);
   };
+  const noticeOpacity = useAutoDismiss(
+    Boolean(route.params?.deleted),
+    route.params?.deleted,
+    () => navigation.setParams({ deleted: false }),
+  );
   const togglePick = (id: string) =>
     setPicked((previous) =>
       previous.includes(id)
@@ -845,15 +936,11 @@ export function HistoryScreen({
     : undefined;
   const canLoadMore = hasMoreLocal || (hasMoreRemote && !moreError);
   const pickBar = (
-    <View
+    <GlassCard
       style={{
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
-        backgroundColor: c.card,
-        borderWidth: 1,
-        borderColor: c.line,
-        borderRadius: 24,
         paddingVertical: 10,
         paddingLeft: 20,
         paddingRight: 12,
@@ -900,9 +987,9 @@ export function HistoryScreen({
           navigation.navigate("Compare", { first, second });
         }}
       >
-        <Text style={type(700, 15, 20, c.onprimary)}>Compare</Text>
+        <Text style={type(700, 15, 20, c.glass.onPrimary)}>Compare</Text>
       </GlassSurface>
-    </View>
+    </GlassCard>
   );
   return (
     <Screen
@@ -911,30 +998,34 @@ export function HistoryScreen({
       header={<Header title="History" settings={showSettings} />}
     >
       {route.params?.deleted && (
-        <Card soft style={{ padding: 12, paddingLeft: 16 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <Icon name="check" color={c.ink} />
-            <Text
-              accessibilityLiveRegion="polite"
-              style={[type(700, 16, 24), { flex: 1 }]}
+        <Animated.View style={{ opacity: noticeOpacity }}>
+          <Card soft style={{ padding: 12, paddingLeft: 16 }}>
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
             >
-              Scan deleted
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Dismiss deletion message"
-              onPress={() => navigation.setParams({ deleted: false })}
-              style={{
-                minWidth: 48,
-                minHeight: 48,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Icon name="close" color={c.ink} />
-            </Pressable>
-          </View>
-        </Card>
+              <Icon name="check" color={c.ink} />
+              <Text
+                accessibilityLiveRegion="polite"
+                style={[type(700, 16, 24), { flex: 1 }]}
+              >
+                Scan deleted
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Dismiss deletion message"
+                onPress={() => navigation.setParams({ deleted: false })}
+                style={{
+                  minWidth: 48,
+                  minHeight: 48,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Icon name="close" color={c.ink} />
+              </Pressable>
+            </View>
+          </Card>
+        </Animated.View>
       )}
       <ModePill />
       {picking && (
