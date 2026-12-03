@@ -15,11 +15,37 @@ Persistence and guide-version mappings are defined in [DATABASE](DATABASE.md); b
 | `DELETE /api/v1/scans/{id}`    | Scan ID                                                            | `204`: empty body; unknown ID returns `404`                                                   |
 | `GET /api/v1/guides/{produce}` | `produce`: `banana`, `apple` or `tomato`                           | `200`: reviewed guide object                                                                  |
 | `GET /api/v1/facts/{produce}`  | Supports `banana`, `apple`, `tomato`                               | `200`: nutrition reference and availability state                                             |
-| `GET /api/v1/recipes`          | `produce`, `stage` (required), optional `notes`, `limit` (1–10, default 3) | `200`: matching recipes and a short `suggestion` written from them; called after a scan |
+| `GET /api/v1/recipes`          | `produce`, `stage`, optional `notes` and `limit`; see below         | `200`: recipes for that item and stage, with a short `suggestion`                             |
 
 History items use the same scan shape as the create response. The first version stores assessment records without retaining uploaded photos. Technical failures do not create scan records; `unclear` and `unsupported` assessments do.
 
 Model inference has one aggregate deadline across its model calls (two passes, the guide call, plus one retry of a pass if its answer is invalid), defaulting to 85 seconds (`MODEL_TIMEOUT_SECONDS`, finite and greater than zero but below 90). Automatic model-client retries are disabled. This budget is below the phone's 90-second scan deadline; it does not include upload time or guarantee the complete HTTP request finishes within 90 seconds.
+
+## Recipe suggestions
+
+`GET /api/v1/recipes` returns recipes for one scan result. Call it only for an `assessed` scan: pass the scan's `produce` as `produce` and its `ripeness` as `stage`. Skip it for `unclear` and `unsupported` scans, whose `ripeness` is `null`.
+
+| Query     | Rule                                                                                       |
+| --------- | ------------------------------------------------------------------------------------------ |
+| `produce` | Required: `banana`, `apple` or `tomato`                                                    |
+| `stage`   | Required: `unripe`, `turning`, `ripe` or `overripe` (the scan's `ripeness`)                |
+| `notes`   | Optional, at most 500 characters; ranks the matching recipes, never adds other stages      |
+| `limit`   | Optional, 1–10, default 3                                                                  |
+
+A missing or invalid value returns `422` with the `INVALID_REQUEST` error shape.
+
+| Response field | Meaning                                                                                                   |
+| -------------- | --------------------------------------------------------------------------------------------------------- |
+| `produce`      | Echo of the request                                                                                       |
+| `stage`        | Echo of the request                                                                                       |
+| `suggestion`   | One or two sentences naming some of the returned recipes                                                  |
+| `generated_by` | `model` when the model wrote `suggestion`; `template` in mock mode, on a model failure, or when the reply failed its checks |
+| `retrieval`    | `filter` without notes; with notes `keyword`, or `embedding` when an embedding server is configured      |
+| `count`        | Number of recipes returned                                                                                |
+| `recipes`      | Recipes for exactly this `produce` and `stage`: `id`, `produce`, `name`, `stage`, `time`, `serves`, `why_this_stage`, `ingredients`, `steps`, and `score` when notes ranked them |
+| `note`         | Fixed text: the recipes are about taste and texture, not food safety                                      |
+
+A model suggestion is shown only if it names at least one returned recipe, does not name another recipe from the corpus (its name's key words together and in order), gives no food-safety verdict, has no unfinished thinking text and stays under 60 words. Otherwise `suggestion` is the template sentence. The recipes are returned either way.
 
 ## Photo request
 

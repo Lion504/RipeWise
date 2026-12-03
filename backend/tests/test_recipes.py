@@ -1,5 +1,7 @@
 """Tests for the recipe RAG shown after a scan: corpus, retrieval, suggestion, API."""
 
+import time
+
 import anyio
 import pytest
 from fastapi.testclient import TestClient
@@ -148,6 +150,119 @@ def test_model_suggestion_is_cached_per_scan_result(monkeypatch):
     second = anyio.run(lambda: suggest_recipes(MODEL, "apple", "turning"))
     assert first["suggestion"] == second["suggestion"] == "Try the apple pie."
     assert llm.calls == 1
+
+
+@pytest.mark.parametrize(
+    ("reply", "why"),
+    [
+        ("<think>Let me think about which recipe", "unfinished thinking"),
+        ("Banana bread is safe to eat now.", "food-safety verdict"),
+        ("Brown bananas are not safe, so make Banana bread.", "food-safety verdict"),
+        ("Try a mango lassi with it.", "names no retrieved recipe"),
+        ("Make banana bread or green banana curry.", "names a recipe not retrieved"),
+        ("Banana bread " + "really " * 60, "too long"),
+    ],
+)
+def test_a_reply_that_fails_a_check_is_replaced_by_the_template(
+    monkeypatch, reply, why
+):
+    llm = FakeModel(reply)
+    monkeypatch.setattr(recipes_service, "_build_chat_model", lambda settings: llm)
+    result = anyio.run(lambda: suggest_recipes(MODEL, "banana", "overripe"))
+    assert llm.calls == 1, why
+    assert result["generated_by"] == "template", why
+    assert result["suggestion"].startswith("Your banana is overripe."), why
+    assert result["count"] == 3
+    assert recipes_service._suggestions == {}  # a rejected reply is not cached
+
+
+def test_mock_mode_never_calls_the_model(monkeypatch):
+    llm = FakeModel("Fresh tomato salad suits a ripe tomato.")
+    monkeypatch.setattr(recipes_service, "_build_chat_model", lambda settings: llm)
+    result = anyio.run(lambda: suggest_recipes(MOCK, "tomato", "ripe"))
+    assert llm.calls == 0
+    assert result["generated_by"] == "template"
+
+
+def test_a_slow_search_does_not_block_other_requests(monkeypatch, recipes):
+    def slow_embed(texts):
+        time.sleep(0.3)  # a blocking call, like a slow embedding server
+        return [[1.0, 0.0] for _ in texts]
+
+    index = RecipeIndex(recipes, slow_embed, lambda q: [1.0, 0.0])
+    monkeypatch.setattr(recipes_service, "get_recipe_index", lambda settings: index)
+    ticks = []
+
+    async def main():
+        async def ticker():
+            for _ in range(5):
+                ticks.append(anyio.current_time())
+                await anyio.sleep(0.05)
+
+        async with anyio.create_task_group() as tg:
+            tg.start_soon(ticker)
+            await suggest_recipes(MOCK, "banana", "overripe", notes="a drink")
+
+    anyio.run(main)
+    gaps = [b - a for a, b in zip(ticks, ticks[1:])]
+    assert len(ticks) == 5
+    assert max(gaps) < 0.2  # the loop kept running during the 0.3 s call
+
+
+def test_a_failed_embedding_server_is_not_retried_on_every_request(recipes):
+    calls = []
+
+    def broken(_):
+        calls.append(True)
+        raise ConnectionError("embedding server is down")
+
+    index = RecipeIndex(recipes, broken, broken)
+    for _ in range(3):
+        _, how = index.search("banana", "ripe", "oats")
+        assert how == "keyword"
+    assert len(calls) == 1
+
+    index._embedding_down_until = time.monotonic() - 1  # the wait is over
+    index.search("banana", "ripe", "oats")
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize(
+    ("produce", "stage", "reply", "ok"),
+    [
+        ("banana", "overripe", "Banana bread or banana pancakes.", True),
+        ("banana", "ripe", "Frozen banana bite or a breakfast bowl.", True),
+        ("banana", "ripe", "Frozen banana bites or banana smoothies.", False),
+        ("apple", "turning", "Bake a baked apple tonight.", True),
+        ("apple", "overripe", "Homemade applesauce or baked apples.", False),
+        ("tomato", "ripe", "Tomato bruschetta or a simple tomato sauce.", False),
+        ("tomato", "unripe", "Fried green tomatoes, or pickled ones.", True),
+    ],
+)
+def test_plural_and_past_forms_match_recipe_names(produce, stage, reply, ok):
+    hits, _ = RecipeIndex(load_recipes()).search(produce, stage, limit=10)
+    retrieved = [r.as_dict() for r, _ in hits]
+    names = {r.name for r in load_recipes()}
+    problem = recipes_service.suggestion_problem(reply, retrieved, names)
+    assert (problem is None) == ok, problem
+
+
+def test_a_shared_word_is_not_taken_for_another_recipe():
+    retrieved = [
+        {"name": "Banana and oat breakfast bowl"},
+        {"name": "Frozen banana bites"},
+    ]
+    names = {r.name for r in load_recipes()}
+    reply = (
+        "Frozen banana bites blend nicely into a smoothie too, "
+        "or try the Banana and oat breakfast bowl."
+    )
+    assert recipes_service.suggestion_problem(reply, retrieved, names) is None
+    leak = "Frozen banana bites, or a banana smoothie."
+    assert (
+        recipes_service.suggestion_problem(leak, retrieved, names)
+        == "names a recipe that was not retrieved"
+    )
 
 
 # --- API ----------------------------------------------------------------------

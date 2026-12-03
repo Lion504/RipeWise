@@ -17,59 +17,31 @@ and records how long it took.
 import argparse
 import asyncio
 import json
-import re
 import time
 from pathlib import Path
 
 from app.config import get_settings
-from app.services.recipes import STAGES, load_recipes, suggest_recipes
+from app.services.recipes import (
+    MAX_SUGGESTION_WORDS,
+    SAFETY_VERDICT,
+    STAGES,
+    load_recipes,
+    mentions,
+    names_as_phrase,
+    suggest_recipes,
+)
 
 ITEMS = ("banana", "apple", "tomato")
-SAFETY_VERDICT = re.compile(r"\b(safe to eat|is safe|unsafe|spoiled|rotten)\b", re.I)
-
-
-# Words a short reference to a recipe can leave out: "tomato sauce" still
-# means "Simple tomato sauce".
-_OPTIONAL = {
-    "a",
-    "and",
-    "with",
-    "the",
-    "simple",
-    "classic",
-    "quick",
-    "homemade",
-    "two",
-    "ingredient",
-}
-
-
-def _words(text: str) -> set[str]:
-    """Lower-case words with a light stem, so "boil" meets "Boiled"."""
-    words = set()
-    for word in re.findall(r"[a-z]+", text.lower()):
-        for suffix in ("ed", "es", "s"):
-            if word.endswith(suffix) and len(word) - len(suffix) >= 3:
-                word = word[: -len(suffix)]
-                break
-        words.add(word)
-    return words
-
-
-def mentions(name: str, text: str) -> bool:
-    """True when every key word of a recipe name appears in the text."""
-    return _words(name) - _OPTIONAL <= _words(text)
 
 
 def check(result: dict, all_names: set[str]) -> dict:
     text = result["suggestion"].lower()
     retrieved = {r["name"] for r in result["recipes"]}
-    named = {name for name in all_names if mentions(name, text)}
     return {
-        "grounded": bool(named & retrieved),
-        "no_leak": not (named - retrieved),
+        "grounded": any(mentions(name, text) for name in retrieved),
+        "no_leak": not any(names_as_phrase(n, text) for n in all_names - retrieved),
         "no_safety_verdict": not SAFETY_VERDICT.search(text),
-        "short": len(text.split()) < 60,
+        "short": len(text.split()) < MAX_SUGGESTION_WORDS,
     }
 
 

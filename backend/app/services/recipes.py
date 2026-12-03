@@ -15,12 +15,14 @@ about taste and texture, never food safety (see the corpus README).
 import logging
 import math
 import re
+import time
 from collections import Counter
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
 
+import anyio
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from app.config import REPO_ROOT, Settings
@@ -33,6 +35,9 @@ FRUIT_FILES = ("banana.md", "apple.md", "tomato.md")
 STAGES = ("unripe", "turning", "ripe", "overripe")
 
 Retrieval = Literal["filter", "keyword", "embedding"]
+
+# How long keyword ranking stands in after the embedding server fails.
+EMBEDDING_RETRY_SECONDS = 60.0
 
 FOOD_SAFETY_NOTE = (
     "These recipes are about taste and texture, not food safety. A photo cannot "
@@ -174,6 +179,9 @@ class RecipeIndex:
         self._embed_documents = embed_documents
         self._embed_query = embed_query
         self._doc_vectors: list[list[float]] | None = None
+        # After a failed embedding call, use keywords for a while instead of
+        # waiting on the same broken server for every request.
+        self._embedding_down_until = 0.0
 
         # TF-IDF over name (counted twice), why-this-stage, ingredients and steps.
         self._doc_terms = [
@@ -201,6 +209,8 @@ class RecipeIndex:
     def _embedding_scores(self, question: str, rows: list[int]) -> list[float] | None:
         if self._embed_documents is None or self._embed_query is None:
             return None
+        if time.monotonic() < self._embedding_down_until:
+            return None
         try:
             if self._doc_vectors is None:
                 self._doc_vectors = self._embed_documents(
@@ -209,6 +219,7 @@ class RecipeIndex:
             query = self._embed_query(question)
         except Exception as exc:  # the embedding server is optional
             logger.warning("Embedding search unavailable, using keywords: %s", exc)
+            self._embedding_down_until = time.monotonic() + EMBEDDING_RETRY_SECONDS
             return None
         return [_cosine(query, self._doc_vectors[i]) for i in rows]
 
@@ -328,6 +339,98 @@ def _clean(text: str) -> str:
     return " ".join(" ".join(lines).split())
 
 
+# A model reply is shown only when it passes these checks; otherwise the
+# template is used. The prompt asks for the same, but a small model does not
+# always follow it.
+# Same words as the phone's check (mobile/src/ideas/suggestion.ts).
+SAFETY_VERDICT = re.compile(
+    r"\b(safe to eat|is safe|not safe|unsafe|spoiled|rotten)\b", re.I
+)
+MAX_SUGGESTION_WORDS = 60
+
+# Words a short reference to a recipe can leave out: "tomato sauce" still
+# means "Simple tomato sauce".
+_OPTIONAL = {
+    "a",
+    "and",
+    "with",
+    "the",
+    "simple",
+    "classic",
+    "quick",
+    "homemade",
+    "two",
+    "ingredient",
+}
+
+
+def _word_list(text: str) -> list[str]:
+    """Lower-case words in order, with a light stem, so "boil" meets "Boiled"."""
+    return [_stem(word) for word in re.findall(r"[a-z]+", text.lower())]
+
+
+def _stem(word: str) -> str:
+    """Bring singular, plural and past forms together: "apples"/"apple",
+    "baked"/"bake", "bites"/"bite" and "tomatoes"/"tomato" meet, while
+    "apple" and "applesauce" stay apart."""
+    if word.endswith(("ches", "shes", "sses", "xes", "zes", "oes")):
+        word = word[:-2]
+    elif word.endswith("ed") and len(word) >= 5:
+        word = word[:-2]
+    elif word.endswith("s") and not word.endswith("ss") and len(word) >= 4:
+        word = word[:-1]
+    if word.endswith("e") and len(word) >= 4:
+        word = word[:-1]
+    return word
+
+
+def _words(text: str) -> set[str]:
+    return set(_word_list(text))
+
+
+def _optional_stems() -> set[str]:
+    return {_stem(word) for word in _OPTIONAL}
+
+
+def mentions(name: str, text: str) -> bool:
+    """True when every key word of a recipe name appears in the text."""
+    return _words(name) - _optional_stems() <= _words(text)
+
+
+def names_as_phrase(name: str, text: str) -> bool:
+    """True when the key words of a recipe name appear together and in order.
+
+    Stricter than mentions(): "a smoothie, or the banana bowl" does not name
+    "Banana smoothie", although both words are there.
+    """
+    optional = _optional_stems()
+    key = [w for w in _word_list(name) if w not in optional]
+    words = [w for w in _word_list(text) if w not in optional]
+    return bool(key) and any(
+        words[i : i + len(key)] == key for i in range(len(words) - len(key) + 1)
+    )
+
+
+def suggestion_problem(
+    text: str, retrieved: list[dict[str, Any]], all_names: set[str]
+) -> str | None:
+    """Why a model suggestion cannot be shown, or None when it can."""
+    if not text:
+        return "empty"
+    if "<think>" in text or "</think>" in text:
+        return "unfinished thinking"
+    if SAFETY_VERDICT.search(text):
+        return "food-safety verdict"
+    if len(text.split()) >= MAX_SUGGESTION_WORDS:
+        return "too long"
+    names = {r["name"] for r in retrieved}
+    if not any(mentions(name, text) for name in names):
+        return "names no retrieved recipe"
+    if any(names_as_phrase(name, text) for name in all_names - names):
+        return "names a recipe that was not retrieved"
+    return None
+
+
 _suggestions: dict[tuple, str] = {}
 
 
@@ -345,7 +448,12 @@ async def suggest_recipes(
     model mode and from a template in mock mode or when the model fails, so a
     slow or stopped model never hides the recipes.
     """
-    hits, retrieval = get_recipe_index(settings).search(produce, stage, notes, limit)
+    # Loading the corpus and the optional embedding call are blocking work, so
+    # they run in a worker thread and never hold up other requests.
+    index = await anyio.to_thread.run_sync(get_recipe_index, settings)
+    hits, retrieval = await anyio.to_thread.run_sync(
+        index.search, produce, stage, notes, limit
+    )
     recipes = [recipe.as_dict(score) for recipe, score in hits]
     suggestion = template_suggestion(produce, stage, recipes)
     generated_by = "template"
@@ -371,7 +479,11 @@ async def suggest_recipes(
             except Exception as exc:  # recipes still show without the sentence
                 logger.warning("Recipe suggestion fell back to the template: %s", exc)
                 text = ""
-            if text:
+            problem = suggestion_problem(text, recipes, {r.name for r in index.recipes})
+            if problem and text:
+                # Only the start of the reply: it can quote the user's notes.
+                logger.warning("Model suggestion not used (%s): %r", problem, text[:80])
+            if not problem:
                 suggestion, generated_by = text, "model"
                 if llm is None:
                     _suggestions[key] = text
