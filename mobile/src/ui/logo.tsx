@@ -9,7 +9,7 @@ import { useTheme } from "./theme";
  */
 export function RipeWiseLogo({ size = 34 }: { size?: number }) {
   const { dark } = useTheme();
-  const mark = Math.round(size * 0.72);
+  const mark = Math.round(size * 0.84);
   return (
     <View
       accessible={false}

@@ -37,15 +37,16 @@ const centred = (px, share, background = "transparent", radius = 0) => {
 };
 
 const pictures = [
-  // About 60% of the width.
-  { name: "icon", px: 1024, body: centred(1024, 0.6, "#FFFFFF") },
+  // About 76% of the width.
+  { name: "icon", px: 1024, body: centred(1024, 0.76, "#FFFFFF") },
   // Android shows the middle 63 to 67% of the layer, cut to a circle at worst:
-  // the mark's box is 38% wide, so its far corners stay inside that circle.
-  { name: "adaptive-foreground", px: 1024, body: centred(1024, 0.38) },
+  // the mark's box is 53% wide; the drawn ring and leaf are about 39% wide and
+  // 51% tall, and stay inside a circle 58% of the width across.
+  { name: "adaptive-foreground", px: 1024, body: centred(1024, 0.53) },
   {
     name: "favicon",
     px: 96,
-    body: centred(96, 0.78, "#FFFFFF", 22),
+    body: centred(96, 0.98, "#FFFFFF", 22),
   },
   { name: "logo-mark", px: 512, body: centred(512, 1) },
 ];
