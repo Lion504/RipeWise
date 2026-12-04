@@ -72,6 +72,7 @@ import {
 } from "../ideas/ideaSource";
 import type { Idea } from "../ideas/types";
 import { FOOD_NOTE, SamplePill } from "./recipeScreen";
+import { recipePhoto } from "../ideas/recipePhotos";
 import { NutritionContent, ProduceChips } from "./nutrition";
 
 export const ripenessLabels: Record<Ripeness, string> = {
@@ -430,6 +431,7 @@ function IdeasSection({
         <GroupedCard>
           {ideas.map((idea) => {
             const meta = ideaMeta(idea);
+            const photo = recipePhoto(idea.id);
             return (
               <Pressable
                 key={idea.id}
@@ -448,6 +450,15 @@ function IdeasSection({
                   pressed && { backgroundColor: c.press },
                 ]}
               >
+                {photo ? (
+                  <Image
+                    source={photo.image}
+                    accessible={false}
+                    importantForAccessibility="no"
+                    resizeMode="cover"
+                    style={{ width: 56, height: 56, borderRadius: 12 }}
+                  />
+                ) : null}
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={type(700, 16, 22)}>{idea.name}</Text>
                   <Text style={type(600, 13, 18, c.accent)}>{meta}</Text>

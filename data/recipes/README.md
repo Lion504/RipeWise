@@ -21,3 +21,5 @@ The extra stages are still covered, because `GET /api/v1/recipes` accepts every 
 ## Food safety
 
 Each file says the recipes are about taste and texture, not food safety. `backend/app/services/recipes.py` rejects a written suggestion that gives a food-safety verdict and uses a template sentence instead.
+
+Each recipe's photo lives in `mobile/assets/recipes/<recipe id>.jpg`, with its credit in `mobile/src/ideas/recipePhotoCredits.ts` and THIRD_PARTY_NOTICES.md.
