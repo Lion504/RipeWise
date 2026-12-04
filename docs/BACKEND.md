@@ -84,6 +84,10 @@ just test-backend         # backend tests (isolated storage, controlled model re
 just mcp-client           # MCP client demo
 just model-server         # local model server on port 8090 (see Configuration)
 just format-check         # formatting and lint for Python and mobile
+
+cd backend
+uv run python -m app.model "How should I store a ripe banana?"        # text assistant (needs the model server)
+uv run python -m app.model "How should I store a ripe banana?" --mcp  # same, tools loaded through MCP
 ```
 
 Physical phone checks are in [TEST_RESULTS.md](TEST_RESULTS.md).

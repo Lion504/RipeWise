@@ -62,7 +62,7 @@ All keys are required. IDs are opaque strings. Timestamps are UTC RFC 3339 strin
 | `status` | `assessed`, `unclear`, `unsupported` |
 | `produce` | `banana`, `apple`, `tomato` or `null`. Never set from `expected_produce` alone. |
 | `ripeness` | One of the [ripeness values](ASSESSMENT_LABELS.md#ripeness), or `null` |
-| `visible_condition` | Always `null` |
+| `visible_condition` | `null` for model scans; mock scans return a sample value |
 | `guide` | Guide `id` and `version`, or `null` |
 | `inference.mode` | `model` or `mock`. Mock results are marked in the UI and history. |
 | `inference.model` | Served model ID, or `null` in mock mode |
@@ -104,8 +104,6 @@ A guide has `id`, `version`, `produce`, `title`, `points` (array of strings) and
 Query: `produce` and `stage` are required (`stage` is the scan's `ripeness`). `notes` (optional, 500 characters at most) ranks matching recipes and never adds other stages. `limit` is 1–10, default 3. A missing or invalid value returns `422`.
 
 | Response field | Meaning |
-| --- | --- |
-| Field | Meaning |
 | --- | --- |
 | `produce`, `stage` | Echo of the request |
 | `suggestion` | One or two sentences naming returned recipes |

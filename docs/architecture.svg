@@ -18,7 +18,7 @@
 
   <rect x="0" y="0" width="1000" height="720" fill="#ffffff"/>
   <text x="20" y="34" font-size="20" font-weight="700" fill="#1f2a1f">RipeWise architecture</text>
-  <text x="252" y="34" class="s">main branch · one photo of a banana, apple or tomato → ripeness stage</text>
+  <text x="252" y="34" class="s">One photo of a banana, apple or tomato → its ripeness stage</text>
 
   <!-- Phone -->
   <rect x="20" y="56" width="290" height="514" rx="18" fill="#f1f7ef" stroke="#7aa874" stroke-width="1.5"/>
@@ -89,8 +89,8 @@
   <rect x="572" y="440" width="180" height="112" rx="10" fill="#ffffff" stroke="#6b8fb3" stroke-width="1.5"/>
   <text x="586" y="464" class="t">Recipe RAG</text>
   <text x="586" y="483" class="m">data/recipes/</text>
-  <text x="586" y="501" class="s">Filter by fruit + stage,</text>
-  <text x="586" y="518" class="s">rank by words (or embeddings);</text>
+  <text x="586" y="501" class="s">Filter by fruit and stage,</text>
+  <text x="586" y="518" class="s">then rank the matches;</text>
   <text x="586" y="535" class="s">Qwen writes the suggestion</text>
 
   <!-- External -->
@@ -117,7 +117,7 @@
 
   <path class="line" d="M458,250 L458,288" marker-end="url(#arrow)"/>
   <path class="line" d="M662,250 L662,288" marker-end="url(#arrow)"/>
-  <text x="668" y="274" class="lbl">2 passes + guide tool</text>
+  <text x="656" y="274" class="lbl" text-anchor="end">scan passes</text>
   <path class="line" d="M560,250 L560,424 L612,424 L612,438" marker-end="url(#arrow)"/>
   <path class="line" d="M662,438 L662,412" marker-end="url(#arrow)"/>
   <path class="line dash" d="M458,438 L458,412" marker-end="url(#arrow)"/>

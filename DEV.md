@@ -60,7 +60,7 @@ just mobile-android     # build and install the development app
 just test-mobile        # TypeScript and API/preview contract checks
 ```
 
-- Entry point: `app.main:app`. The text model assistant is described in [BACKEND](docs/BACKEND.md).
+- Entry point: `app.main:app`. `uv run python -m app.model "question"` (from `backend/`) asks the text assistant; see [BACKEND](docs/BACKEND.md#mcp-tools).
 - Laptop server mode: set `MODEL_DIR` in `.env` to the folder with `Qwen3.5-0.8B-Q4_K_M.gguf` and `mmproj-BF16.gguf`. Run `just model-server` (listens on 127.0.0.1:8090), then set `MODEL_MODE=model`. The default `MODEL_MODE=mock` needs no model.
 - `python3 scripts/export_mobile_data.py` rebuilds `mobile/src/data/bundled.json` (latest guides and nutrition facts) from `backend/data/ripewise.db`.
 - `just` loads `.env` for its commands; commands run directly in `mobile/` do not.

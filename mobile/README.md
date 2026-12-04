@@ -24,7 +24,7 @@ Commands inside `mobile/` do not load the root `.env`, so enter `EXPO_PUBLIC_API
 
 The first-launch mode comes from `EXPO_PUBLIC_DEFAULT_MODE` (`preview`, `api` or `phone`; default `preview`). Saved settings win. The app switches to On-device AI by itself only when the first-launch download finishes.
 
-- **Recipe ideas:** see [recipe suggestions](../docs/API.md#recipe-suggestions).
+- **Recipe ideas:** Laptop server mode asks [`/api/v1/recipes`](../docs/API.md#recipe-suggestions) and shows the bundled sample ideas, marked "Sample suggestions", if the server gives no good answer within 8 seconds. On-device AI searches a bundled copy of `data/recipes/` and has the phone's model write the suggestion; after 20 seconds, or if the text fails the same checks as the backend's, a template sentence is shown. Preview shows the sample ideas.
 - **Photos:** camera images are temporary. History keeps assessment fields only. Laptop server mode sends a photo only when the user asks for analysis.
 - **Updates:** Settings → Check for updates asks GitHub for the latest release on tap. It sends no account or device details and installs nothing.
 - **Network:** the Android build allows cleartext HTTP to reach the laptop on the local network. Use HTTPS outside a trusted network.

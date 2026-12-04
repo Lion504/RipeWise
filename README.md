@@ -13,7 +13,7 @@ An Android school project that reads the visible ripeness stage of a banana, app
 
 ## Status
 
-Version 1.0.2 is released as a signed Android APK (see [Install on Android](#install-on-android)). The app has three modes: **On-device AI** downloads the ripeness model once (813 MB) and then scans on the phone with no network; **Laptop server** sends the photo to the FastAPI backend in `backend/`, which runs the model on the laptop; **Preview** shows sample results. Mode details are in the [phone app guide](mobile/README.md).
+Version 1.0.2 is released as a signed Android APK (see [Install on Android](#install-on-android)). The app has three modes (1.0.2 calls On-device AI "On this phone"): **On-device AI** downloads the ripeness model once (813 MB) and then scans on the phone with no network; **Laptop server** sends the photo to the FastAPI backend in `backend/`, which runs the model on the laptop; **Preview** shows sample results. Mode details are in the [phone app guide](mobile/README.md).
 
 ## See it on a phone
 
