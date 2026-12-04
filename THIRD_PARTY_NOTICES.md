@@ -56,11 +56,45 @@ CC BY 4.0 text: https://creativecommons.org/licenses/by/4.0/legalcode
 - Ripeness guides cite United States Department of Agriculture publications (AMS grade standards and visual aids, FNS and ARS pages). The sources are listed in each guide inside the app. Works of the US federal government are in the public domain (17 U.S.C. 105). This could not be re-checked on usda.gov (the site refused the request), so it rests on the statute.
 - Nutrition values (per 100 g) are cached from the Fruityvice web service, https://www.fruityvice.com. The site calls it free to use but states no licence or attribution terms.
 
+## Recipe photos
+
+The photos are bundled in the app, resized and cropped to 3:2. "similar dish" marks a stand-in for the exact recipe.
+
+| Recipe | Photo by | Licence | Source |
+|---|---|---|---|
+| Green banana curry | Duhita Ragini Kalita | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Source](https://commons.wikimedia.org/wiki/File:Raw_Banana_and_Potato_Curry.jpg) |
+| Boiled green bananas | Cynthia Doresi | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Source](https://commons.wikimedia.org/wiki/File:Boiled_bananas_garnished_with_spring_onions_served_for_breakfast.jpg) |
+| Banana stir-fry with peanuts (similar dish) | Shobha Elizabeth John | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Source](https://commons.wikimedia.org/wiki/File:Banana_fry.JPG) |
+| Banana and oat breakfast bowl | Ella Olsson | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [Source](https://commons.wikimedia.org/wiki/File:Banana_Oatmeal_Breakfast_Bowl_(44302857265).jpg) |
+| Frozen banana bites | Vegan Feast Catering | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [Source](https://commons.wikimedia.org/wiki/File:Frozen_Banana_(4851833785).jpg) |
+| Classic banana bread | Shisma | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) | [Source](https://commons.wikimedia.org/wiki/File:Banana_bread_slices.jpg) |
+| Two-ingredient banana pancakes | Heliodex | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | [Source](https://commons.wikimedia.org/wiki/File:Pancakes_(Vegan)_-_Banana_(Cropped).jpg) |
+| Banana smoothie | Maryjeanne.li | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Source](https://commons.wikimedia.org/wiki/File:Banana_smoothie_with_weetbix.jpeg) |
+| Green apple jelly (similar dish) | Nutrition, Food Safety & Health | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | [Source](https://commons.wikimedia.org/wiki/File:Stacked_crab_apple_jelly_on_deck.jpg) |
+| Sour apple chutney | GoDakshin | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0) | [Source](https://commons.wikimedia.org/wiki/File:Apple_Pachadi_Gojju_Chutney_(3117296225).jpg) |
+| Apple pie | Shisma | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) | [Source](https://commons.wikimedia.org/wiki/File:Apple_pie_24.jpg) |
+| Baked apples | Brücke-Osteuropa | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Source](https://commons.wikimedia.org/wiki/File:Brat%C3%A4pfel_1.JPG) |
+| Apple, celery and walnut salad | KaMan | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Source](https://commons.wikimedia.org/wiki/File:Waldorf_Salad_(Aunt_Caroline%27s_recipe).jpg) |
+| Homemade applesauce | Taken | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | [Source](https://commons.wikimedia.org/wiki/File:Apple-sauce-544676.jpg) |
+| Apple crumble (similar dish) | Acabashi | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Source](https://commons.wikimedia.org/wiki/File:Blackberry_and_apple_crumble_at_Black_Horse_Inn,_Nuthurst_West_Sussex_England_1.jpg) |
+| Apple muffins | Katrin Gilger | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0) | [Source](https://commons.wikimedia.org/wiki/File:Apple_Streusel_Muffins_(4671683666).jpg) |
+| Fried green tomatoes | ninjapoodles | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [Source](https://commons.wikimedia.org/wiki/File:Fried_green_tomatoes.jpg) |
+| Quick pickled green tomatoes | Georgian Recipes at Georgia About | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0) | [Source](https://commons.wikimedia.org/wiki/File:Marinated_green_tomatoes.jpg) |
+| Roasted tomato and pepper salad (similar dish) | Ryan Snyder | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [Source](https://commons.wikimedia.org/wiki/File:Roasted_Bell_Peppers_(3138711870).jpg) |
+| Tomato and basil salad | Kolforn | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Source](https://commons.wikimedia.org/wiki/File:-2017-03-08_Tomato,_basil_and_onion_salad,_Trimingham.JPG) |
+| Tomato bruschetta | Missvain | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) | [Source](https://commons.wikimedia.org/wiki/File:Bruschetta_at_The_Bar_at_MacArthur_Place_-_Sarah_Stierch.jpg) |
+| Simple tomato sauce | Dennis Klein klein2 | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | [Source](https://commons.wikimedia.org/wiki/File:Fresh_Tomato_Sauce_(Unsplash).jpg) |
+| Tomato soup | E4024 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Source](https://commons.wikimedia.org/wiki/File:Tomato_soup,_Turkish_style.jpg) |
+| Apple slices with peanut butter dip | Aasiya Khan | [Unsplash License](https://unsplash.com/license) | [Source](https://unsplash.com/photos/F-ReDCrjQbo) |
+| Green tomato chutney (similar dish) | Bonnie Hawkins | [Unsplash License](https://unsplash.com/license) | [Source](https://unsplash.com/photos/TqWQIOCQ5No) |
+
 ## Illustration
 
 - `mobile/assets/banana-editorial.png` is an illustration made for this project. It is not copied from a third-party work.
 
 ## Licence texts
+
+Recipe photo licences: CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/legalcode, CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/legalcode, CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/legalcode, CC BY 2.0 https://creativecommons.org/licenses/by/2.0/legalcode, CC BY 3.0 https://creativecommons.org/licenses/by/3.0/legalcode, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/legalcode, CC0 https://creativecommons.org/publicdomain/zero/1.0/legalcode, Unsplash License https://unsplash.com/license
 
 ### MIT (llama.cpp)
 
