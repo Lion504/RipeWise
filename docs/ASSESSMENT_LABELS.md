@@ -62,6 +62,6 @@ The ripeness mapping is an initial mapping for evaluation, subject to label revi
 ## Annotation and output rules
 
 - Use existing datasets; record the original source label alongside our reviewed labels and notes.
-- Review conflicting labels before including an image in scored evaluation. Follow [DATASETS](DATASETS.md#evaluation-method) for splits and metrics.
+- Review conflicting labels before including an image in scored evaluation. See [MODEL_TRAINING.md](MODEL_TRAINING.md) for the training and test method.
 - Blur, poor lighting, obstruction or multiple ambiguous targets can prevent assessment. Use the [API status rules](API.md#scan-response) to distinguish `unclear` from `unsupported`.
 - Explain visible evidence and uncertainty. We provide no freshness percentage, food-safety verdict, consumption-time recommendation or automatic buying decision.

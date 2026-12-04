@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 720" width="1000" height="720" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">RipeWise architecture</title>
+  <desc id="desc">The phone app has three modes. Preview shows built-in samples. Laptop server sends the photo to a FastAPI backend on a laptop, which uses SQLite, a llama-server model server with four ripeness add-ons, a recipe corpus and the Fruityvice nutrition API. On-device AI runs the same model on the phone after a one-time download from Hugging Face.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4a4a4a"/>
+    </marker>
+    <style>
+      .t { font-size: 15px; font-weight: 700; fill: #1f2a1f; }
+      .s { font-size: 12.5px; fill: #3d463d; }
+      .m { font-size: 12px; fill: #3d463d; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .g { font-size: 13px; font-weight: 700; fill: #5a5a52; letter-spacing: 0.04em; }
+      .lbl { font-size: 11.5px; fill: #4a4a4a; }
+      .line { stroke: #4a4a4a; stroke-width: 1.5; fill: none; }
+      .dash { stroke-dasharray: 5 4; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1000" height="720" fill="#ffffff"/>
+  <text x="20" y="34" font-size="20" font-weight="700" fill="#1f2a1f">RipeWise architecture</text>
+  <text x="252" y="34" class="s">One photo of a banana, apple or tomato → its ripeness stage</text>
+
+  <!-- Phone -->
+  <rect x="20" y="56" width="290" height="514" rx="18" fill="#f1f7ef" stroke="#7aa874" stroke-width="1.5"/>
+  <text x="40" y="84" class="g">PHONE APP</text>
+  <text x="40" y="102" class="s">Expo · React Native · TypeScript</text>
+
+  <rect x="38" y="118" width="254" height="76" rx="10" fill="#ffffff" stroke="#9bbf95"/>
+  <text x="52" y="142" class="t">Preview</text>
+  <text x="52" y="162" class="s">Built-in sample results</text>
+  <text x="52" y="180" class="s">No server, no network</text>
+
+  <rect x="38" y="208" width="254" height="104" rx="10" fill="#ffffff" stroke="#9bbf95"/>
+  <text x="52" y="232" class="t">Laptop server</text>
+  <text x="52" y="252" class="s">Sends the photo to the backend</text>
+  <text x="52" y="270" class="s">over Wi-Fi (HTTP, local network)</text>
+  <text x="52" y="292" class="s">Android app, or iPhone in Expo Go</text>
+  <text x="52" y="306" class="m">just share-iphone</text>
+
+  <rect x="38" y="326" width="254" height="140" rx="10" fill="#ffffff" stroke="#9bbf95"/>
+  <text x="52" y="350" class="t">On-device AI</text>
+  <text x="52" y="370" class="s">llama.rn runs the same Qwen model</text>
+  <text x="52" y="388" class="s">and add-ons on the phone</text>
+  <text x="52" y="410" class="s">Bundled guides, nutrition, recipes</text>
+  <text x="52" y="428" class="s">History stays on the phone</text>
+  <text x="52" y="450" class="s">Works offline after the download</text>
+
+  <rect x="38" y="480" width="254" height="72" rx="10" fill="#e4efe1" stroke="none"/>
+  <text x="52" y="502" class="s">Every mode: camera with square crop,</text>
+  <text x="52" y="520" class="s">result with stage scale, 7-day history,</text>
+  <text x="52" y="538" class="s">nutrition, recipe ideas, settings</text>
+
+  <!-- Laptop group -->
+  <rect x="350" y="56" width="420" height="514" rx="18" fill="#f8f8f6" stroke="#b3b3aa" stroke-width="1.5" stroke-dasharray="7 5"/>
+  <text x="370" y="84" class="g">LAPTOP · LAN ONLY</text>
+
+  <rect x="368" y="100" width="384" height="150" rx="10" fill="#ffffff" stroke="#6b8fb3" stroke-width="1.5"/>
+  <text x="384" y="124" class="t">Backend · FastAPI on port 8000</text>
+  <text x="384" y="146" class="m">POST · GET · DELETE /api/v1/scans</text>
+  <text x="384" y="164" class="m">GET /api/v1/guides/{fruit}</text>
+  <text x="384" y="182" class="m">GET /api/v1/facts/{fruit}</text>
+  <text x="384" y="200" class="m">GET /api/v1/recipes · GET /health</text>
+  <text x="384" y="224" class="s">Scan: pass 1 names the fruit, pass 2 grades</text>
+  <text x="384" y="241" class="s">its stage; mock mode needs no model</text>
+
+  <rect x="368" y="290" width="180" height="120" rx="10" fill="#ffffff" stroke="#6b8fb3" stroke-width="1.5"/>
+  <text x="382" y="314" class="t">SQLite</text>
+  <text x="382" y="334" class="m">scans</text>
+  <text x="382" y="351" class="m">produce_guides</text>
+  <text x="382" y="368" class="m">guide_points</text>
+  <text x="382" y="385" class="m">guide_sources</text>
+  <text x="382" y="402" class="m">facts_cache</text>
+
+  <rect x="572" y="290" width="180" height="120" rx="10" fill="#fff8ea" stroke="#d1a03f" stroke-width="1.5"/>
+  <text x="586" y="314" class="t">Model server</text>
+  <text x="586" y="333" class="s">llama-server :8090</text>
+  <text x="586" y="351" class="s">Qwen3.5-0.8B + vision</text>
+  <text x="586" y="369" class="s">Add-ons: 0 fruit name,</text>
+  <text x="586" y="386" class="s">1 banana, 2 apple,</text>
+  <text x="586" y="403" class="s">3 tomato</text>
+
+  <rect x="368" y="440" width="180" height="112" rx="10" fill="#ffffff" stroke="#6b8fb3" stroke-width="1.5"/>
+  <text x="382" y="464" class="t">MCP server</text>
+  <text x="382" y="483" class="s">stdio, 5 read-only</text>
+  <text x="382" y="500" class="s">tools on SQLite</text>
+  <text x="382" y="520" class="m">just mcp-client</text>
+  <text x="382" y="538" class="m">app.model --mcp</text>
+
+  <rect x="572" y="440" width="180" height="112" rx="10" fill="#ffffff" stroke="#6b8fb3" stroke-width="1.5"/>
+  <text x="586" y="464" class="t">Recipe RAG</text>
+  <text x="586" y="483" class="m">data/recipes/</text>
+  <text x="586" y="501" class="s">Filter by fruit and stage,</text>
+  <text x="586" y="518" class="s">then rank the matches;</text>
+  <text x="586" y="535" class="s">Qwen writes the suggestion</text>
+
+  <!-- External -->
+  <text x="810" y="84" class="g">INTERNET</text>
+  <rect x="808" y="100" width="172" height="80" rx="10" fill="#f4f1fa" stroke="#9a88c4" stroke-width="1.5"/>
+  <text x="822" y="124" class="t">Fruityvice API</text>
+  <text x="822" y="144" class="s">Nutrition facts,</text>
+  <text x="822" y="161" class="s">cached for 24 hours</text>
+
+  <rect x="20" y="604" width="290" height="96" rx="10" fill="#f4f1fa" stroke="#9a88c4" stroke-width="1.5"/>
+  <text x="34" y="628" class="t">Hugging Face</text>
+  <text x="34" y="648" class="s">Model files for On-device AI</text>
+  <text x="34" y="666" class="s">(813 MB, downloaded once,</text>
+  <text x="34" y="684" class="s">checked with SHA-256)</text>
+
+  <rect x="350" y="604" width="290" height="96" rx="10" fill="#f4f1fa" stroke="#9a88c4" stroke-width="1.5"/>
+  <text x="364" y="628" class="t">GitHub Releases</text>
+  <text x="364" y="648" class="s">Signed Android APK and the</text>
+  <text x="364" y="666" class="s">update check in Settings</text>
+
+  <!-- Arrows -->
+  <path class="line" d="M292,250 L330,250 L330,175 L366,175" marker-end="url(#arrow)"/>
+  <text x="325" y="228" class="lbl" transform="rotate(-90 325 228)">HTTP</text>
+
+  <path class="line" d="M458,250 L458,288" marker-end="url(#arrow)"/>
+  <path class="line" d="M662,250 L662,288" marker-end="url(#arrow)"/>
+  <text x="656" y="274" class="lbl" text-anchor="end">scan passes</text>
+  <path class="line" d="M560,250 L560,424 L612,424 L612,438" marker-end="url(#arrow)"/>
+  <path class="line" d="M662,438 L662,412" marker-end="url(#arrow)"/>
+  <path class="line dash" d="M458,438 L458,412" marker-end="url(#arrow)"/>
+  <text x="464" y="430" class="lbl">read only</text>
+
+  <path class="line" d="M752,140 L806,140" marker-end="url(#arrow)"/>
+
+  <path class="line" d="M120,570 L120,602" marker-end="url(#arrow)"/>
+  <text x="126" y="591" class="lbl">On-device AI</text>
+  <path class="line dash" d="M250,570 L250,585 L470,585 L470,602" marker-end="url(#arrow)"/>
+  <text x="300" y="580" class="lbl">update check, on tap</text>
+
+  <!-- Legend -->
+  <line x1="680" y1="630" x2="716" y2="630" class="line"/>
+  <text x="724" y="634" class="lbl">network or process call</text>
+  <line x1="680" y1="654" x2="716" y2="654" class="line dash"/>
+  <text x="724" y="658" class="lbl">read only / on demand</text>
+  <text x="680" y="684" class="lbl">Ports are local: 8000 on the LAN,</text>
+  <text x="680" y="700" class="lbl">8090 on the laptop loopback only.</text>
+</svg>
