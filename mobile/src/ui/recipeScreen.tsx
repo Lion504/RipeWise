@@ -1,5 +1,5 @@
-import React from "react";
-import { Text, View } from "react-native";
+import React, { useState } from "react";
+import { Image, Text, View } from "react-native";
 import {
   capitalFirst,
   foodSafetyNote,
@@ -8,6 +8,8 @@ import {
 } from "../ideas/ideaSource";
 import type { IdeaOrigin } from "../ideas/ragIdeas";
 import type { Idea } from "../ideas/types";
+import { photoCreditLine } from "../ideas/recipePhotoCredits";
+import { recipePhoto } from "../ideas/recipePhotos";
 import { Header, Screen } from "./components";
 import { GlassCard, pillSurface } from "./glass";
 import { useType } from "./lists";
@@ -63,6 +65,8 @@ export function RecipeScreen({
   const { colors: c } = useTheme();
   const type = useType();
   const stageChip = fruitAtStage(idea.produce, idea.stage);
+  const photo = recipePhoto(idea.id);
+  const [photoWidth, setPhotoWidth] = useState(0);
   return (
     <Screen header={<Header title="Recipe" back={() => navigation.goBack()} />}>
       {origin === "server" || origin === "device" ? null : <SamplePill />}
@@ -77,6 +81,40 @@ export function RecipeScreen({
         <Chip>{idea.time}</Chip>
         <Chip>{servesText(idea.serves)}</Chip>
       </View>
+      {photo ? (
+        <View style={{ gap: 8, alignSelf: "stretch" }}>
+          <View
+            accessible={false}
+            importantForAccessibility="no-hide-descendants"
+            onLayout={(e) => {
+              const w = Math.round(e.nativeEvent.layout.width);
+              if (w !== photoWidth) setPhotoWidth(w);
+            }}
+            style={{
+              width: "100%",
+              aspectRatio: 3 / 2,
+              borderRadius: 28,
+              overflow: "hidden",
+            }}
+          >
+            {photoWidth > 0 ? (
+              <Image
+                source={photo.image}
+                accessible={false}
+                importantForAccessibility="no"
+                resizeMode="cover"
+                style={{
+                  width: photoWidth,
+                  height: Math.round(photoWidth / 1.5),
+                }}
+              />
+            ) : null}
+          </View>
+          <Text style={[type(400, 13, 18, c.muted), { paddingHorizontal: 4 }]}>
+            {photoCreditLine(photo.credit)}
+          </Text>
+        </View>
+      ) : null}
       <GlassCard tone="green" radius={28} style={{ padding: 20, gap: 8 }}>
         <Text style={type(700, 13, 18, c.accent)}>Why this stage</Text>
         <Text style={type(400, 16, 24)}>{capitalFirst(idea.why)}</Text>
