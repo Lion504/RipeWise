@@ -34,4 +34,5 @@ The first-launch mode comes from `EXPO_PUBLIC_DEFAULT_MODE` (`preview`, `api` or
 
 - From `mobile/`: `bun run export:android` writes `dist/android`; `bun run export:web` writes `dist/web`.
 - Release builds need a keystore kept outside the repository, configured in `~/.ripewise-release/credentials.properties` or `RIPEWISE_*` Gradle properties (see `plugins/withReleaseSigning.js`). Without it, a release task stops unless `RIPEWISE_ALLOW_DEBUG_SIGNING=1` is set, which signs with the debug key.
+- Release APK (arm64 only, as every release so far): `bunx expo prebuild --platform android`, then in `android/` run `./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a`. Without the flag the APK holds four CPU types and is about 215 MB instead of about 119 MB. The on-device model needs a 64-bit ARM phone anyway (`src/onPhone/support.ts`).
 - The generated `android/` folder, exports and APKs are git-ignored.

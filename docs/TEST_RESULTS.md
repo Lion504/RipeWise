@@ -1,6 +1,31 @@
 # Test results
 
-Status of release 1.0.2 and what has been checked. Early model runs are in [data/evaluation.csv](../data/evaluation.csv). Model accuracy is in [MODEL_TRAINING.md](MODEL_TRAINING.md).
+Status of release 1.1.0 and what has been checked. Early model runs are in [data/evaluation.csv](../data/evaluation.csv). Model accuracy is in [MODEL_TRAINING.md](MODEL_TRAINING.md).
+
+## Release 1.1.0 (5 December 2026)
+
+Signed APK, package `fi.ripewise.mobile`, version 1.1.0 (build 6), arm64-v8a only, minimum API 24 (Android 7.0), target API 36, 119,097,758 bytes, signed with the same certificate as 1.0.2. Built from commit f8e9bd5, which has the same files as release commit 468e8ef. Attached to the GitHub release `v1.1.0`.
+
+- APK SHA256: `7d427dc7b7c311703be465e8507f9ec0c56c4e4ea64f5468fd6e832d5f57c4f1`
+
+**Automated checks.** The local Jenkins job `RipeWise-PR-checks` (build 51) passed on commit f8e9bd5. Locally on the same files: **413 backend tests** and **397 mobile tests** pass, with formatting, lint and TypeScript.
+
+**Phone checks.** One phone: Xiaomi MI 8, Android 10.
+
+- The released APK: checksum checked, installed over the previous build, keeping all scans and the on-device model. Scan, History, a saved scan with its recipe idea and photo thumbnail, the recipe screen with its photo and credit line, back navigation and scrolling.
+- Laptop server mode with the released APK, against the backend from the same commit and the real model on a Mac over USB: a real banana read as Turning ripe; the app fetched recipe ideas from the server and showed the server's model-written suggestion; recipe screen and History. The address and mode were set back afterwards.
+- On-device AI mode, with a build from the same files: a real banana read as Turning ripe about 35 s after Analyse (including loading the model); the model's own suggestion appeared about 10 s later, inside the 20 s limit.
+- With an earlier 1.1.0 build: install over 1.0.2 keeping data, the new launcher icon, Settings, Nutrition, press-and-hold, edge swipe back, and rotation to landscape and back.
+
+**Not checked.**
+
+- Ripeness accuracy on phone photos (two real bananas were scanned; accuracy was measured on held-out test photos only).
+- A fresh install with the first-launch model download, and a model update, with this release.
+- The "Version X is available" result of "Check for updates" (the repository is private).
+- Phones other than the MI 8, and Android versions other than 10.
+- Screen-reader and TalkBack use; speed, memory, battery and temperature over many scans.
+
+**Known limits.** A suggestion written on the phone falls back to the template sentence when the model's reply names no recipe or fails another check. In landscape the result screen shows only a narrow strip between the header and the bottom buttons; it scrolls. After switching from Laptop server back to On-device AI with a server scan open, its suggestion is shown as the template sentence.
 
 ## Release 1.0.2 (28 November 2026)
 
