@@ -80,7 +80,7 @@ After round 29, the add-ons were trained further in the separate training reposi
 
 | Version | Date | Change | Shop and home photos (Packeat test): real fruit named, of 303 |
 | --- | --- | --- | --- |
-| 1.0.0 | 20 Nov 2026 | First release | 231 |
+| 1.0.0 | 21 Nov 2026 | First release | 231 |
 | 1.0.1 | 28 Nov 2026 | Fruit naming retrained with everyday non-fruit photos | 40 (answered "none" for most real fruit) |
 | 1.1.0 | 5 Dec 2026 | Fruit naming retrained with real shop and home photos | 295 (97.4%) |
 

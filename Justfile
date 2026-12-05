@@ -37,7 +37,12 @@ share-iphone:
     trap cleanup EXIT
     trap 'exit 130' INT TERM
     # Sample answers (MODEL_MODE=mock) need no model server.
-    if [ "${MODEL_MODE:-mock}" = "model" ]; then just model-server >/dev/null 2>&1 & pids+=($!); fi
+    if [ "${MODEL_MODE:-mock}" = "model" ]; then
+      if [ ! -f "{{model_dir}}/addons/fruit_naming.gguf" ] || [ ! -f "{{model_dir}}/base/Qwen3.5-0.8B-Q4_K_M.gguf" ]; then
+        echo "The model is not in {{model_dir}}: run just model-download first." >&2; exit 1
+      fi
+      just model-server >/dev/null 2>&1 & pids+=($!)
+    fi
     just dev-backend >/dev/null 2>&1 & pids+=($!)
     echo "Waiting for the backend at http://$ip:8000 ..."
     for _ in $(seq 1 90); do curl -sf "http://127.0.0.1:8000/health" >/dev/null && break; sleep 1; done
@@ -100,11 +105,11 @@ model-download:
 # Serve the base model with the four add-ons (loaded off) on 127.0.0.1:8090.
 model-server:
     (until curl -sf http://127.0.0.1:8090/health >/dev/null; do sleep 1; done; just model-addons-off >/dev/null) &
-    llama-server -m {{model_dir}}/base/Qwen3.5-0.8B-Q4_K_M.gguf --mmproj {{model_dir}}/base/mmproj-BF16.gguf \
-      --lora {{model_dir}}/addons/fruit_naming.gguf \
-      --lora {{model_dir}}/addons/banana_stage.gguf \
-      --lora {{model_dir}}/addons/apple_stage.gguf \
-      --lora {{model_dir}}/addons/tomato_stage.gguf \
+    llama-server -m "{{model_dir}}/base/Qwen3.5-0.8B-Q4_K_M.gguf" --mmproj "{{model_dir}}/base/mmproj-BF16.gguf" \
+      --lora "{{model_dir}}/addons/fruit_naming.gguf" \
+      --lora "{{model_dir}}/addons/banana_stage.gguf" \
+      --lora "{{model_dir}}/addons/apple_stage.gguf" \
+      --lora "{{model_dir}}/addons/tomato_stage.gguf" \
       --lora-init-without-apply --jinja -c 8192 -np 1 --alias qwen3.5-0.8b --host 127.0.0.1 --port 8090
 
 # Switch all four add-ons off on a running model-server (run once after it starts).

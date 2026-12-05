@@ -77,6 +77,6 @@ Stop with Ctrl-C. The app only works while this command runs.
 | "You need to be signed in to Expo Go and Expo CLI" | Run `cd mobile && npx expo login`, then tap Try Again |
 | "these accounts need to match" | Sign in to the same account on both, then restart `just share-iphone` |
 | The app loads forever | Check the iPhone and the Mac are on the same Wi-Fi |
-| "The assessment model is unavailable" | Check both model files finished downloading, then stop and run `just share-iphone` again |
+| "The assessment model is unavailable" | Run `just model-download` again (it only fetches what is missing or damaged), then stop and run `just share-iphone` again |
 
 Expo Go only opens a project from a laptop signed in to the same Expo account, so one person's QR code does not work on another person's iPhone.
