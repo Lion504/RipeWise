@@ -55,6 +55,6 @@ The fine-tuned ripeness model is released under CC BY-NC 4.0, so it is for non-c
 - [docs/DATABASE.md](docs/DATABASE.md): database design
 - [docs/MODEL_TRAINING.md](docs/MODEL_TRAINING.md): model training and datasets
 - [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md): verified results and limitations
-- [docs/IPHONE.md](docs/IPHONE.md): try RipeWise on an iPhone
+- [docs/IPHONE.md](docs/IPHONE.md): try RipeWise on an iPhone, served from a Mac, Windows or Linux computer
 
 Run `just` to list the commands. Setup and details are in [DEV.md](DEV.md).
