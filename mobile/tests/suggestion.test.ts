@@ -37,6 +37,13 @@ const EVAL = {
     "Fried green tomatoes: The firmness ensures the coating stays crisp without turning mushy, making the tartness perfect for a crisp coating. Green tomato chutney: The long cooking time holds the shape, and the sourness balances the sugar well. Quick pickled green tomatoes: The crunchy texture is maintained by the pickling process.",
 };
 
+// The base model's reply on a Mac with the phone's exact request (temperature
+// 0, thinking off), 5 Dec 2026.
+const MAC = {
+  bananaUnripe:
+    "Since the banana is unripe, you can make a **Green banana curry** (35 minutes) or **Boiled green bananas** (25 minutes). The unripe stage provides the necessary firmness and texture that these specific recipes rely on, ensuring the food holds together well without falling apart.",
+};
+
 describe("prompt", () => {
   test("is the backend's prompt and recipe lines", () => {
     const { system, user } = buildSuggestionPrompt(
@@ -193,7 +200,7 @@ describe("resolveSuggestion with real model output", () => {
       const out = run(raw, produce, stage);
       expect(out.problem).toBeNull();
       expect(out.source).toBe("model");
-      expect(out.text.length).toBeLessThanOrEqual(240);
+      expect(out.text.split(/\s+/).length).toBeLessThan(60);
     }
   });
   test("evaluation sentences", () => {
@@ -201,8 +208,23 @@ describe("resolveSuggestion with real model output", () => {
     expect(run(EVAL.appleUnripe, "apple", "unripe").source).toBe("model");
     expect(run(EVAL.appleOverripe, "apple", "overripe").source).toBe("model");
   });
-  test("a text that is too long falls back to the template", () => {
-    const out = run(EVAL.tomatoUnripe, "tomato", "unripe");
+  test("a long reply under 60 words is shown, as on the server", () => {
+    // 51 words, 330 characters: the old 240-character limit dropped it.
+    expect(run(EVAL.tomatoUnripe, "tomato", "unripe").source).toBe("model");
+    // The base model's reply for banana/unripe (274 characters, 45 words).
+    expect(run(MAC.bananaUnripe, "banana", "unripe").source).toBe("model");
+  });
+  test("59 words is shown and 60 words is not, as on the server", () => {
+    const words = (n: number) =>
+      `Make Frozen banana bites ${"now ".repeat(n - 4)}`.trim() + ".";
+    const ripe = recipesFor("banana", "ripe");
+    expect(words(59).split(/\s+/)).toHaveLength(59);
+    expect(checkSuggestion(words(59), ripe)).toBeNull();
+    expect(checkSuggestion(words(60), ripe)).toBe("too long");
+  });
+  test("a text of 60 words or more falls back to the template", () => {
+    const long = `${EVAL.tomatoUnripe} ${"Really ".repeat(9)}good.`;
+    const out = run(long, "tomato", "unripe");
     expect(out.source).toBe("template");
     expect(out.problem).toBe("too long");
     expect(out.text).toBe(
