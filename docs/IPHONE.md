@@ -2,7 +2,7 @@
 
 RipeWise has no iPhone app in the App Store. You run it from your own Mac and open it on your iPhone with Expo Go. The Mac runs the model; the iPhone takes the photo and shows the result. It takes about 20 minutes the first time, mostly the model download.
 
-You need a Mac and an iPhone on the same Wi-Fi, and access to this repository.
+You need a Mac and an iPhone on the same Wi-Fi.
 
 ## 1. On the iPhone
 
