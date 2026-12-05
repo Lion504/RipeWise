@@ -2,7 +2,7 @@
 // repository, never to a branch, so every phone gets the same bytes. Sizes and
 // SHA-256 values are the repository's own (LFS) values at that commit.
 export const MODEL_REPO = "timo6677/qwen3.5-0.8b-fruit-ripeness-lora";
-export const MODEL_REVISION = "e1474948ab85a440178421a6f8f1a44ae99edccf";
+export const MODEL_REVISION = "aca54ebe8b75a2209fb956e097c9e76d5794ff43";
 
 export type ModelFile = { path: string; size: number; sha256: string };
 
@@ -20,7 +20,7 @@ export const MODEL_FILES: ModelFile[] = [
   {
     path: "addons/fruit_naming.gguf",
     size: 12792832,
-    sha256: "9ce7e32d37e5a78f6a3264be4ce8a405f3825ae3176b7dbe6a697518fcc011d4",
+    sha256: "2d972c20c5ff45eaea047877c9c7cb259570f079e8a9170f8457fa651c6c0501",
   },
   {
     path: "addons/banana_stage.gguf",

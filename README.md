@@ -37,7 +37,7 @@ The app needs Android 7.0 or later on a 64-bit ARM phone, which most phones are.
 
 - Android app: Expo / React Native and TypeScript, managed with Bun (`mobile/`).
 - Backend: Python FastAPI, LangChain and SQLite, managed with uv (`backend/`).
-- Model: Qwen3.5-0.8B through llama.cpp, with four ripeness add-ons (see [models/ripeness-addons](models/ripeness-addons/README.md)).
+- Model: Qwen3.5-0.8B through llama.cpp, with four ripeness add-ons from [Hugging Face](https://huggingface.co/timo6677/qwen3.5-0.8b-fruit-ripeness-lora) (see [models/ripeness-addons](models/ripeness-addons/README.md)).
 - Experiments: Colab with PyTorch and reusable Python modules (`experiments/`).
 
 ## Licences
