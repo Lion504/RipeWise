@@ -94,4 +94,4 @@ Physical phone checks are in [TEST_RESULTS.md](TEST_RESULTS.md).
 
 ## Configuration
 
-Settings load from the `.env` file at the repository root. Copy [`.env.example`](../.env.example) to `.env` and list every key there. Exported environment variables take precedence over `.env`. Restart the backend after any change, because settings are cached. `MODEL_*` settings are read by the backend only. The model server runs with `just model-server` on port 8090 with the alias `qwen3.5-0.8b`, then `just model-addons-off` switches the add-ons off. Set `MODEL_MODE=model` for the backend to use it.
+Settings load from the `.env` file at the repository root. Copy [`.env.example`](../.env.example) to `.env` and list every key there. Exported environment variables take precedence over `.env`. Restart the backend after any change, because settings are cached. `MODEL_*` settings are read by the backend only. The model server runs with `just model-server` on port 8090 with the alias `qwen3.5-0.8b` and switches the add-ons off once it is up (`just model-addons-off` does it again by hand). Set `MODEL_MODE=model` for the backend to use it.

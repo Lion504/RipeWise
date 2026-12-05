@@ -27,7 +27,7 @@ Backend and experiments use uv; the phone app uses Bun. Each project keeps its o
 
 ## Dependency setup
 
-Install [Just](https://just.systems/man/en/installation.html) (macOS: `brew install just`), [uv](https://docs.astral.sh/uv/) (CI uses 0.10.4) and [Bun](https://bun.sh) (CI uses 1.4.4). Expo needs Node.js 24.3.0 or later, below 25 (see `engines` in `mobile/package.json`). Model laptop server mode needs llama.cpp (`llama-server`). Python 3.12 is set in each Python project.
+Install [Just](https://just.systems/man/en/installation.html) (macOS: `brew install just`; Windows and Linux: see [the iPhone guide](docs/IPHONE.md#2-on-the-computer-once)), [uv](https://docs.astral.sh/uv/) (CI uses 0.10.4) and [Bun](https://bun.sh) (CI uses 1.4.4). Expo needs Node.js 24.3.0 or later, below 25 (see `engines` in `mobile/package.json`). Model laptop server mode needs llama.cpp (`llama-server`). Python 3.12 is set in each Python project.
 
 ```sh
 just setup-backend
@@ -47,7 +47,7 @@ Set `EXPO_PUBLIC_API_URL` to the laptop's LAN address. Never put secrets in `EXP
 
 Machine setup:
 
-- macOS: use the normal Terminal app. Windows: use Git Bash. Native Windows execution has not been verified.
+- macOS and Linux: use a normal terminal. Windows: use PowerShell; the Justfile runs its recipes in `cmd.exe` and needs no Git Bash. The iPhone path (`just share-iphone`) has been tested on macOS and Linux, not yet on Windows.
 - Keep `.env`, the database, model files and build output on each machine. Share source and lockfiles only.
 - Open port 8000 only on a trusted network. Never disable the firewall.
 
@@ -64,7 +64,7 @@ just test-mobile        # TypeScript and API/preview contract checks
 - Laptop server mode: run `just model-download` once (about 813 MB into `MODEL_DIR`, default `models/ripewise-model/`), then `just model-server` (listens on 127.0.0.1:8090), and set `MODEL_MODE=model`. A `MODEL_DIR` set up before December 2026 also works: `just model-download` moves its two base files into `base/` and downloads only the add-ons. The default `MODEL_MODE=mock` needs no model.
 - `python3 scripts/export_mobile_data.py` rebuilds `mobile/src/data/bundled.json` (latest guides and nutrition facts) from `backend/data/ripewise.db`.
 - `just` loads `.env` for its commands; commands run directly in `mobile/` do not.
-- iPhone: `just share-iphone` serves the backend and a QR code on the local network only. Scans run on the laptop, and the on-device model does not run in Expo Go. Steps: [Try RipeWise on your iPhone](docs/IPHONE.md).
+- iPhone (from macOS, Windows or Linux): `just share-iphone` serves the backend and a QR code on the local network only. Scans run on the laptop, and the on-device model does not run in Expo Go. Steps: [Try RipeWise on your iPhone](docs/IPHONE.md).
 
 ## Local checks
 
