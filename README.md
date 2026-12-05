@@ -17,9 +17,9 @@ Version 1.1.0 is released as a signed Android APK (see [Install on Android](#ins
 
 ## See it on a phone
 
-A real scan of an apple in "On-device AI" mode: photo, assessment, result with recipe ideas, then History and Nutrition.
+A real scan of an apple in "On-device AI" mode (version 1.1.0 design): photo, assessment, result with recipe ideas and the suggestion written on the phone, a recipe with its photo, then History and Nutrition.
 
-<img src="docs/phone-demo.gif" alt="RipeWise on an Android phone: taking a photo of an apple, the on-device assessment, the result with recipe ideas, History and Nutrition" width="260">
+<img src="docs/phone-demo.gif" alt="RipeWise on an Android phone: taking a photo of an apple, the on-device assessment, the result with recipe ideas and a suggestion, a recipe with its photo, History and Nutrition" width="260">
 
 ## How it fits together
 
