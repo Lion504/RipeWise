@@ -1,6 +1,32 @@
 # Test results
 
-Status of release 1.1.0 and what has been checked. Early model runs are in [data/evaluation.csv](../data/evaluation.csv). Model accuracy is in [MODEL_TRAINING.md](MODEL_TRAINING.md).
+Status of release 1.1.1 and what has been checked. Early model runs are in [data/evaluation.csv](../data/evaluation.csv). Model accuracy is in [MODEL_TRAINING.md](MODEL_TRAINING.md).
+
+## Release 1.1.1 (5 December 2026)
+
+Signed APK, package `fi.ripewise.mobile`, version 1.1.1 (build 7), arm64-v8a only, minimum API 24 (Android 7.0), target API 36, 119,101,762 bytes, signed with the same certificate as 1.0.2 and 1.1.0. Built from commit babe72b, which has the same files as release commit 788299d. Attached to the GitHub release `v1.1.1`, which is also the file the README's QR code downloads. The only change from 1.1.0 is the newer model, Hugging Face release `aca54eb` (model version 1.1.0, see [MODEL_TRAINING.md](MODEL_TRAINING.md#published-model-versions)).
+
+- APK SHA256: `be8f60084c082b41539cd13b55f1a542d6001e5975d544616291e815722a58ae`
+
+**Automated checks.** The local Jenkins job `RipeWise-PR-checks` (build 59) passed on commit babe72b. Locally on the same files: **413 backend tests** and **397 mobile tests** pass.
+
+**Phone checks.** One phone: Xiaomi MI 8, Android 10.
+
+- The released APK: checksum checked, installed over 1.1.0 keeping the downloaded model (no model update offered, because the phone already had `aca54eb`). About shows Version 1.1.1, and "Check for updates" says "You have the latest version".
+- On-device AI mode: a real apple read as Apple, ripe, with two recipe ideas and the model's own suggestion; the scan details show "release aca54eb" and 28.3 s. Scrolling, press-and-hold, edge swipe back and rotation to landscape and back.
+- With a development build of the same model change (pull request #45): a phone with the previous model downloaded only the 13 MB fruit-naming add-on, and its scans then showed "release aca54eb".
+- The README QR link (`releases/latest/download/RipeWise.apk`), opened without signing in, downloads this APK with the same SHA-256.
+
+**Not checked.**
+
+- Laptop server mode with this APK (the server side was checked on a Mac with the same model in pull request #45).
+- A fresh install with the first-launch model download, and the 13 MB model update with the released APK itself.
+- Ripeness accuracy on phone photos beyond single test scans; accuracy was measured on held-out test photos only.
+- The "Version X is available" result of "Check for updates", which needs a newer release than the installed one.
+- Phones other than the MI 8, and Android versions other than 10.
+- Screen-reader and TalkBack use; photo quality cases such as low light, blur and obstruction; speed, memory, battery and temperature over many scans.
+
+**Known limits.** A suggestion written on the phone falls back to the template sentence when the model's reply names no recipe or fails another check. In landscape the result screen shows only a narrow strip between the header and the bottom buttons; it scrolls. After switching from Laptop server back to On-device AI with a server scan open, its suggestion is shown as the template sentence.
 
 ## Release 1.1.0 (5 December 2026)
 

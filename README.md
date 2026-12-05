@@ -1,6 +1,6 @@
 # RipeWise
 
-[![Release](https://img.shields.io/badge/release-1.1.0-2e7d32)](https://github.com/Lion504/RipeWise/releases/latest)
+[![Release](https://img.shields.io/badge/release-1.1.1-2e7d32)](https://github.com/Lion504/RipeWise/releases/latest)
 [![Android](https://img.shields.io/badge/Android-7.0%2B%20%28arm64%29-3ddc84?logo=android&logoColor=white)](#install-on-android)
 [![Code licence](https://img.shields.io/badge/code%20licence-MIT-blue)](LICENSE)
 [![Model licence](https://img.shields.io/badge/model%20licence-CC%20BY--NC%204.0-lightgrey)](THIRD_PARTY_NOTICES.md)
@@ -13,7 +13,7 @@ An Android school project that reads the visible ripeness stage of a banana, app
 
 ## Status
 
-Version 1.1.0 is released as a signed Android APK (see [Install on Android](#install-on-android)). The app has three modes: **On-device AI** downloads the ripeness model once (813 MB) and then scans on the phone with no network; **Laptop server** sends the photo to the FastAPI backend in `backend/`, which runs the model on the laptop; **Preview** shows sample results. After every scan the app shows recipe ideas for the fruit's ripeness stage, with a short suggestion written by the model (on the phone or on the laptop server) and a recipe screen with a photo. Mode details are in the [phone app guide](mobile/README.md).
+Version 1.1.1 is released as a signed Android APK (see [Install on Android](#install-on-android)). The app has three modes: **On-device AI** downloads the ripeness model once (813 MB) and then scans on the phone with no network; **Laptop server** sends the photo to the FastAPI backend in `backend/`, which runs the model on the laptop; **Preview** shows sample results. After every scan the app shows recipe ideas for the fruit's ripeness stage, with a short suggestion written by the model (on the phone or on the laptop server) and a recipe screen with a photo. Mode details are in the [phone app guide](mobile/README.md).
 
 ## See it on a phone
 
