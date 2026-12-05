@@ -29,6 +29,8 @@ A real scan of an apple in "On-device AI" mode: photo, assessment, result with r
 
 Scan the code, or open the [latest release](https://github.com/Lion504/RipeWise/releases/latest), and download the APK. The release page lists the SHA-256 of the file. While this repository is private, the link only opens for people with access.
 
+The app needs Android 7.0 or later on a 64-bit ARM phone, which most phones are. Open the APK on the phone and allow the install when Android asks. On first start, On-device AI downloads the 813 MB model, so use Wi-Fi and keep about 1 GB free; "Skip for now" lets you look around first.
+
 <img src="docs/install-qr.png" alt="QR code for the latest RipeWise release on GitHub" width="180">
 
 ## Stack

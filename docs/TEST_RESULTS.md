@@ -8,7 +8,7 @@ Signed APK, package `fi.ripewise.mobile`, version 1.1.0 (build 6), arm64-v8a onl
 
 - APK SHA256: `7d427dc7b7c311703be465e8507f9ec0c56c4e4ea64f5468fd6e832d5f57c4f1`
 
-**Automated checks.** The local Jenkins job `RipeWise-PR-checks` (build 51) passed on commit f8e9bd5. Locally on the same files: **413 backend tests** and **397 mobile tests** pass, with formatting, lint and TypeScript.
+**Automated checks.** The local Jenkins job `RipeWise-PR-checks` (build 51) passed on commit f8e9bd5: Python lock checks, backend formatting and lint, backend tests, mobile formatting, TypeScript, mobile tests and the Expo dependency check. Locally on the same files: **413 backend tests** and **397 mobile tests** pass.
 
 **Phone checks.** One phone: Xiaomi MI 8, Android 10.
 
@@ -19,11 +19,12 @@ Signed APK, package `fi.ripewise.mobile`, version 1.1.0 (build 6), arm64-v8a onl
 
 **Not checked.**
 
-- Ripeness accuracy on phone photos (two real bananas were scanned; accuracy was measured on held-out test photos only).
+- Ripeness accuracy on phone photos. Only real bananas were scanned on the phone; apples and tomatoes were not. Accuracy was measured on held-out test photos only.
+- The new launcher icon, Settings, Nutrition, press-and-hold and rotation on the released APK itself (checked on an earlier 1.1.0 build only).
 - A fresh install with the first-launch model download, and a model update, with this release.
 - The "Version X is available" result of "Check for updates" (the repository is private).
 - Phones other than the MI 8, and Android versions other than 10.
-- Screen-reader and TalkBack use; speed, memory, battery and temperature over many scans.
+- Screen-reader and TalkBack use; photo quality cases such as low light, blur and obstruction; speed, memory, battery and temperature over many scans.
 
 **Known limits.** A suggestion written on the phone falls back to the template sentence when the model's reply names no recipe or fails another check. In landscape the result screen shows only a narrow strip between the header and the bottom buttons; it scrolls. After switching from Laptop server back to On-device AI with a server scan open, its suggestion is shown as the template sentence.
 
