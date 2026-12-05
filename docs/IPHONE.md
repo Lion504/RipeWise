@@ -100,6 +100,8 @@ Sign in with the **same Expo account** as on the iPhone:
 just expo-login
 ```
 
+It opens a browser to sign in. On a computer without a screen or browser (for example over SSH), use `just expo-login --no-browser`, which asks for the username and password in the terminal.
+
 ## 3. Start it
 
 ```sh

@@ -36,8 +36,8 @@ use-model:
     {{tools}} use-model
 
 # Sign in to Expo with the same account as Expo Go on the iPhone.
-expo-login:
-    cd mobile && npx expo login
+expo-login *args:
+    cd mobile && npx expo login {{args}}
 
 # Build and install the local Android development app.
 mobile-android *args:
