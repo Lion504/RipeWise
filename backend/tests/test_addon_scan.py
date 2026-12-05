@@ -206,7 +206,8 @@ async def test_each_pass_binds_its_schema_prompt_and_add_on(
         assert kw["max_tokens"] <= 64
         assert kw["extra_body"] == {
             "chat_template_kwargs": {"enable_thinking": False},
-            "lora": [{"id": lora, "scale": 1}],
+            "lora": [{"id": i, "scale": int(i == lora)} for i in range(4)],
+            "cache_prompt": False,
             "max_tokens": 64,
         }
     assert msgs1[0].content == PASS1_PROMPT
@@ -264,9 +265,10 @@ async def test_lora_field_reaches_the_http_request_body(db_conn):
 
     assert scan.ripeness == "turning"
     assert [b["lora"] for b in bodies] == [
-        [{"id": 0, "scale": 1}],
-        [{"id": 2, "scale": 1}],
+        [{"id": i, "scale": int(i == 0)} for i in range(4)],
+        [{"id": i, "scale": int(i == 2)} for i in range(4)],
     ]
+    assert all(b["cache_prompt"] is False for b in bodies)
     for body, fmt in zip(bodies, [PASS1_FORMAT, stage_format("apple")], strict=True):
         assert body["chat_template_kwargs"] == {"enable_thinking": False}
         assert body["response_format"] == fmt

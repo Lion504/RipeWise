@@ -1,8 +1,12 @@
 set dotenv-load := true
 set dotenv-path := ".env"
 
-# Folder with Qwen3.5-0.8B-Q4_K_M.gguf and mmproj-BF16.gguf (set MODEL_DIR in .env to use another folder).
-model_dir := env_var_or_default("MODEL_DIR", justfile_directory() / "models/qwen3.5-0.8b-addons-r29")
+# The model release on Hugging Face that the laptop server uses (the same commit the
+# phone app downloads, mobile/src/onPhone/manifest.ts).
+model_repo := "timo6677/qwen3.5-0.8b-fruit-ripeness-lora"
+model_revision := "aca54ebe8b75a2209fb956e097c9e76d5794ff43"
+# Folder that `just model-download` fills with base/ and addons/ (set MODEL_DIR in .env to use another folder).
+model_dir := env_var_or_default("MODEL_DIR", justfile_directory() / "models/ripewise-model")
 
 # List available commands without installing anything.
 default:
@@ -69,18 +73,39 @@ db-init *args:
 dev-backend:
     cd backend && uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
+# Files that are already there and correct are kept; every file's SHA-256 is checked.
+# Download the model release (about 813 MB) from Hugging Face into MODEL_DIR.
+model-download:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    base="https://huggingface.co/{{model_repo}}/resolve/{{model_revision}}"
+    for part in base addons; do
+      mkdir -p "{{model_dir}}/$part"
+      curl -fsSL "$base/$part/SHA256SUMS" -o "{{model_dir}}/$part/SHA256SUMS"
+    done
+    for file in base/Qwen3.5-0.8B-Q4_K_M.gguf base/mmproj-BF16.gguf addons/fruit_naming.gguf \
+        addons/banana_stage.gguf addons/apple_stage.gguf addons/tomato_stage.gguf; do
+      dir="{{model_dir}}/$(dirname "$file")"; name="$(basename "$file")"
+      if [ -f "$dir/$name" ] && (cd "$dir" && grep " $name\$" SHA256SUMS | shasum -a 256 -c --status -); then
+        echo "ok   $file"; continue
+      fi
+      echo "get  $file"
+      curl -fL --retry 3 --progress-bar -o "$dir/$name" "$base/$file"
+    done
+    for part in base addons; do (cd "{{model_dir}}/$part" && shasum -a 256 -c SHA256SUMS); done
+
 # Add-on ids follow the --lora order: 0 fruit naming, 1 banana, 2 apple, 3 tomato.
 # A background job waits for /health, then runs model-addons-off, so a request
 # without a "lora" field runs the plain model.
-# Serve the base model with the four round 29 add-ons (loaded off) on 127.0.0.1:8090.
+# Serve the base model with the four add-ons (loaded off) on 127.0.0.1:8090.
 model-server:
     (until curl -sf http://127.0.0.1:8090/health >/dev/null; do sleep 1; done; just model-addons-off >/dev/null) &
-    llama-server -m {{model_dir}}/Qwen3.5-0.8B-Q4_K_M.gguf --mmproj {{model_dir}}/mmproj-BF16.gguf \
-      --lora {{justfile_directory()}}/models/ripeness-addons/pass1_ep4.gguf \
-      --lora {{justfile_directory()}}/models/ripeness-addons/banana_ep6.gguf \
-      --lora {{justfile_directory()}}/models/ripeness-addons/apple_ep6.gguf \
-      --lora {{justfile_directory()}}/models/ripeness-addons/tomato_ep5.gguf \
-      --lora-init-without-apply --jinja -c 8192 --alias qwen3.5-0.8b --host 127.0.0.1 --port 8090
+    llama-server -m {{model_dir}}/base/Qwen3.5-0.8B-Q4_K_M.gguf --mmproj {{model_dir}}/base/mmproj-BF16.gguf \
+      --lora {{model_dir}}/addons/fruit_naming.gguf \
+      --lora {{model_dir}}/addons/banana_stage.gguf \
+      --lora {{model_dir}}/addons/apple_stage.gguf \
+      --lora {{model_dir}}/addons/tomato_stage.gguf \
+      --lora-init-without-apply --jinja -c 8192 -np 1 --alias qwen3.5-0.8b --host 127.0.0.1 --port 8090
 
 # Switch all four add-ons off on a running model-server (run once after it starts).
 model-addons-off:

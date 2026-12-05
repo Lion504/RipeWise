@@ -49,7 +49,7 @@ Illustrative example:
   "guide": { "id": "banana-selection", "version": "2" },
   "inference": {
     "mode": "model",
-    "model": "qwen3.5-0.8b + ripeness add-ons r29",
+    "model": "qwen3.5-0.8b + ripeness add-ons (release aca54eb)",
     "duration_ms": 2400
   }
 }

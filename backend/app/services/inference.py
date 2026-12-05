@@ -428,12 +428,26 @@ def _with_stored_guide(conn: sqlite3.Connection, scan: ScanCreate) -> ScanCreate
     return scan
 
 
-ADDON_MODEL_LABEL = "qwen3.5-0.8b + ripeness add-ons r29"
+# The Hugging Face model release that `just model-download` fetches (Justfile
+# model_revision); the phone app pins the same one.
+MODEL_RELEASE = "aca54eb"
+ADDON_MODEL_LABEL = f"qwen3.5-0.8b + ripeness add-ons (release {MODEL_RELEASE})"
 # One word or a short stage name: a small cap stops a looping model early.
 PASS_MAX_TOKENS = 64
 # The guide tool step gets its own short deadline, so a slow reply falls back
 # to the database lookup instead of using up the whole scan deadline.
 GUIDE_TOOL_TIMEOUT_SECONDS = 10.0
+
+
+def _lora_scales(active: int | None) -> list[dict[str, int]]:
+    """Every add-on by id, scale 1 for the active one and 0 for the rest.
+
+    The model card asks for all add-ons in every request: a request that names
+    only one keeps the scales the previous request left on the others.
+    """
+    return [
+        {"id": i, "scale": 1 if i == active else 0} for i in sorted(LORA_IDS.values())
+    ]
 
 
 def _pass_model(llm: Any, response_format: dict, lora_id: int) -> Any:
@@ -444,7 +458,10 @@ def _pass_model(llm: Any, response_format: dict, lora_id: int) -> Any:
         max_tokens=PASS_MAX_TOKENS,
         extra_body={
             "chat_template_kwargs": {"enable_thinking": False},
-            "lora": [{"id": lora_id, "scale": 1}],
+            "lora": _lora_scales(lora_id),
+            # llama-server would reuse the cached start of the previous prompt,
+            # even one run with another add-on, so the answer could depend on it.
+            "cache_prompt": False,
             # Sent raw as well: newer OpenAI clients rename the typed field to
             # max_completion_tokens, which llama-server may not read.
             "max_tokens": PASS_MAX_TOKENS,
@@ -454,7 +471,7 @@ def _pass_model(llm: Any, response_format: dict, lora_id: int) -> Any:
 
 # Guide step: the plain model (every add-on at scale 0) calls get_produce_guide.
 GUIDE_TOOL_MAX_TOKENS = 128
-ALL_ADDONS_OFF = [{"id": i, "scale": 0} for i in sorted(LORA_IDS.values())]
+ALL_ADDONS_OFF = _lora_scales(None)
 
 
 def _guide_tool_model(llm: Any, tool: Any) -> Any:
@@ -467,6 +484,7 @@ def _guide_tool_model(llm: Any, tool: Any) -> Any:
             "chat_template_kwargs": {"enable_thinking": False},
             # Explicit, so the plain model runs even if the server's scales are wrong.
             "lora": ALL_ADDONS_OFF,
+            "cache_prompt": False,
             "max_tokens": GUIDE_TOOL_MAX_TOKENS,
         },
     )

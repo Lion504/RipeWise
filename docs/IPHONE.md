@@ -37,13 +37,13 @@ just setup-backend
 just setup-mobile
 ```
 
-Download the model (about 750 MB):
+Download the model (about 813 MB) from Hugging Face. This gets the same model release as the Android app and checks every file:
 
 ```sh
-mkdir -p models/qwen3.5-0.8b-addons-r29
-curl -L -o models/qwen3.5-0.8b-addons-r29/Qwen3.5-0.8B-Q4_K_M.gguf https://huggingface.co/timo6677/qwen3.5-0.8b-fruit-ripeness-lora/resolve/main/base/Qwen3.5-0.8B-Q4_K_M.gguf
-curl -L -o models/qwen3.5-0.8b-addons-r29/mmproj-BF16.gguf https://huggingface.co/timo6677/qwen3.5-0.8b-fruit-ripeness-lora/resolve/main/base/mmproj-BF16.gguf
+just model-download
 ```
+
+After a model update, run it again: it downloads only the files that changed.
 
 Create the settings file and switch it to the model:
 

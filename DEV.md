@@ -9,7 +9,7 @@ Setup, commands and layout. For the project overview, see the [README](README.md
 | `backend/` | FastAPI API, SQLite layer, model tools and tests (uv project) |
 | `mobile/` | Expo / React Native Android app and browser preview (Bun project); see [phone app guide](mobile/README.md) |
 | `experiments/` | Model evaluation and LoRA training code (uv project) |
-| `models/ripeness-addons/` | The four ripeness add-ons; the base model is not in the repository |
+| `models/ripeness-addons/` | How the four ripeness add-ons are downloaded and served; the model files come from Hugging Face |
 | `data/`, `notebooks/`, `scripts/`, `docs/` | Datasets and recipes; Colab notebooks; development utilities; project documents |
 | `evaluation/results/` | Local evaluation output (git-ignored) |
 | `.github/workflows/checks.yml` | The "Formatting and dependencies" GitHub check |
@@ -61,7 +61,7 @@ just test-mobile        # TypeScript and API/preview contract checks
 ```
 
 - Entry point: `app.main:app`. `uv run python -m app.model "question"` (from `backend/`) asks the text assistant; see [BACKEND](docs/BACKEND.md#mcp-tools).
-- Laptop server mode: set `MODEL_DIR` in `.env` to the folder with `Qwen3.5-0.8B-Q4_K_M.gguf` and `mmproj-BF16.gguf`. Run `just model-server` (listens on 127.0.0.1:8090), then set `MODEL_MODE=model`. The default `MODEL_MODE=mock` needs no model.
+- Laptop server mode: run `just model-download` once (about 813 MB into `MODEL_DIR`, default `models/ripewise-model/`), then `just model-server` (listens on 127.0.0.1:8090), and set `MODEL_MODE=model`. A `MODEL_DIR` from before December 2026 that holds only the two base files needs `just model-download` too. The default `MODEL_MODE=mock` needs no model.
 - `python3 scripts/export_mobile_data.py` rebuilds `mobile/src/data/bundled.json` (latest guides and nutrition facts) from `backend/data/ripewise.db`.
 - `just` loads `.env` for its commands; commands run directly in `mobile/` do not.
 - iPhone: `just share-iphone` serves the backend and a QR code on the local network only. Scans run on the laptop, and the on-device model does not run in Expo Go. Steps: [Try RipeWise on your iPhone](docs/IPHONE.md).
