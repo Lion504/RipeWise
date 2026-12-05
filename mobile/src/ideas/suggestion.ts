@@ -6,12 +6,15 @@ import type { Produce, Ripeness } from "../types";
 import { sampleIdeas } from "./sampleIdeas";
 import type { Idea } from "./types";
 
-/** The longest sentence we show. The prompt asks for under 50 words. */
-export const MAX_SUGGESTION_CHARS = 240;
+/**
+ * A reply must stay under this many words, as on the server (recipes.py
+ * MAX_SUGGESTION_WORDS). The prompt asks for under 50 words.
+ */
+export const MAX_SUGGESTION_WORDS = 60;
 /** A list reply is kept only when it has at most this many items. */
 export const MAX_LIST_ITEMS = 2;
-/** How many tokens the model may write. */
-export const SUGGESTION_MAX_TOKENS = 96;
+/** How many tokens the model may write: room for a full 60-word reply. */
+export const SUGGESTION_MAX_TOKENS = 128;
 
 export const SUGGESTION_PROMPT =
   "You are RipeWise. A user just scanned their produce. Write a short " +
@@ -165,7 +168,8 @@ export function checkSuggestion(
   if (!text.trim()) return "empty";
   if (/<\/?think>/.test(text)) return "unfinished thinking";
   if (SAFETY_VERDICT.test(text)) return "food-safety verdict";
-  if (text.length > MAX_SUGGESTION_CHARS) return "too long";
+  if (text.split(/\s+/).filter(Boolean).length >= MAX_SUGGESTION_WORDS)
+    return "too long";
   if (!recipes.some((r) => mentions(r.name, text)))
     return "names no retrieved recipe";
   const retrieved = new Set(recipes.map((r) => r.id));
