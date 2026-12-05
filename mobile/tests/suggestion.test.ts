@@ -214,6 +214,14 @@ describe("resolveSuggestion with real model output", () => {
     // The base model's reply for banana/unripe (274 characters, 45 words).
     expect(run(MAC.bananaUnripe, "banana", "unripe").source).toBe("model");
   });
+  test("59 words is shown and 60 words is not, as on the server", () => {
+    const words = (n: number) =>
+      `Make Frozen banana bites ${"now ".repeat(n - 4)}`.trim() + ".";
+    const ripe = recipesFor("banana", "ripe");
+    expect(words(59).split(/\s+/)).toHaveLength(59);
+    expect(checkSuggestion(words(59), ripe)).toBeNull();
+    expect(checkSuggestion(words(60), ripe)).toBe("too long");
+  });
   test("a text of 60 words or more falls back to the template", () => {
     const long = `${EVAL.tomatoUnripe} ${"Really ".repeat(9)}good.`;
     const out = run(long, "tomato", "unripe");
