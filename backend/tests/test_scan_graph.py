@@ -111,7 +111,11 @@ async def test_apple_photo_visits_sorter_apple_expert_result_and_guide(db_conn):
     ):
         visited.extend(update)
     assert visited == ["sorter", "apple_expert", "build_result", "guide_agent"]
-    assert [kw["extra_body"]["lora"][0]["id"] for kw, _ in llm.invocations] == [0, 2]
+    active = [
+        [a["id"] for a in kw["extra_body"]["lora"] if a["scale"]]
+        for kw, _ in llm.invocations
+    ]
+    assert active == [[0], [2]]
 
 
 @pytest.mark.anyio

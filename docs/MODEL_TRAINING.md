@@ -1,6 +1,6 @@
 # Model training summary
 
-How the ripeness model used by the app was reached, from 9 to 18 November 2026,
+How the ripeness model was reached, from 9 to 18 November 2026,
 in 29 measured rounds. Each round was picked on a validation set and tested
 once on held-out photos.
 
@@ -73,6 +73,18 @@ The test sets are apple (304 photos), tomato (418) and banana (80), plus harder 
 - **Weak spots:** bananas that are small in the frame or cut off by its edge
   (pass 1 misses them), apple semi-mature, and tomato ready. The banana
   validation set is small, so that epoch choice is less certain.
+
+## Published model versions
+
+After round 29, the add-ons were trained further in the separate training repository ([fruit-ripeness-vlm](https://github.com/Lion504/fruit-ripeness-vlm)) and published on [Hugging Face](https://huggingface.co/timo6677/qwen3.5-0.8b-fruit-ripeness-lora). The app and the laptop server use the published files, not the round-29 files above.
+
+| Version | Date | Change | Shop and home photos (Packeat test): real fruit named, of 303 |
+| --- | --- | --- | --- |
+| 1.0.0 | 21 Nov 2026 | First release | 231 |
+| 1.0.1 | 28 Nov 2026 | Fruit naming retrained with everyday non-fruit photos | 40 (answered "none" for most real fruit) |
+| 1.1.0 | 5 Dec 2026 | Fruit naming retrained with real shop and home photos | 295 (97.4%) |
+
+Only the fruit-naming add-on changed between these versions. Details, the other test sets and the limits are on the model card.
 
 ## Where things are
 

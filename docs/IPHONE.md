@@ -37,13 +37,13 @@ just setup-backend
 just setup-mobile
 ```
 
-Download the model (about 750 MB):
+Download the model (about 813 MB) from Hugging Face. This gets the same model release as the Android app and checks every file:
 
 ```sh
-mkdir -p models/qwen3.5-0.8b-addons-r29
-curl -L -o models/qwen3.5-0.8b-addons-r29/Qwen3.5-0.8B-Q4_K_M.gguf https://huggingface.co/timo6677/qwen3.5-0.8b-fruit-ripeness-lora/resolve/main/base/Qwen3.5-0.8B-Q4_K_M.gguf
-curl -L -o models/qwen3.5-0.8b-addons-r29/mmproj-BF16.gguf https://huggingface.co/timo6677/qwen3.5-0.8b-fruit-ripeness-lora/resolve/main/base/mmproj-BF16.gguf
+just model-download
 ```
+
+After a model update, run it again: it downloads only the files that changed.
 
 Create the settings file and switch it to the model:
 
@@ -77,6 +77,6 @@ Stop with Ctrl-C. The app only works while this command runs.
 | "You need to be signed in to Expo Go and Expo CLI" | Run `cd mobile && npx expo login`, then tap Try Again |
 | "these accounts need to match" | Sign in to the same account on both, then restart `just share-iphone` |
 | The app loads forever | Check the iPhone and the Mac are on the same Wi-Fi |
-| "The assessment model is unavailable" | Check both model files finished downloading, then stop and run `just share-iphone` again |
+| "The assessment model is unavailable" | Run `just model-download` again (it only fetches what is missing or damaged), then stop and run `just share-iphone` again |
 
 Expo Go only opens a project from a laptop signed in to the same Expo account, so one person's QR code does not work on another person's iPhone.
