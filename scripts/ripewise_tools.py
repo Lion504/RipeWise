@@ -354,6 +354,9 @@ def share_iphone() -> None:
             os.environ,
             EXPO_PUBLIC_API_URL=f"http://{ip}:8000",
             EXPO_PUBLIC_DEFAULT_MODE="api",
+            # The QR code's address: the same one as the backend, also on computers
+            # with more than one network (Wi-Fi and Ethernet).
+            REACT_NATIVE_PACKAGER_HOSTNAME=ip,
         )
         expo = spawn([bun, "run", "start", "--go"], cwd=ROOT / "mobile", env=env)
         processes.append(expo)
