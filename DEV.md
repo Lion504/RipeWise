@@ -61,7 +61,7 @@ just test-mobile        # TypeScript and API/preview contract checks
 ```
 
 - Entry point: `app.main:app`. `uv run python -m app.model "question"` (from `backend/`) asks the text assistant; see [BACKEND](docs/BACKEND.md#mcp-tools).
-- Laptop server mode: run `just model-download` once (about 813 MB into `MODEL_DIR`, default `models/ripewise-model/`), then `just model-server` (listens on 127.0.0.1:8090), and set `MODEL_MODE=model`. A `MODEL_DIR` from before December 2026 holds only the two base files in a flat layout: `just model-download` downloads every file again into `base/` and `addons/` inside it, and the two old files are no longer used and can be deleted. The default `MODEL_MODE=mock` needs no model.
+- Laptop server mode: run `just model-download` once (about 813 MB into `MODEL_DIR`, default `models/ripewise-model/`), then `just model-server` (listens on 127.0.0.1:8090), and set `MODEL_MODE=model`. A `MODEL_DIR` set up before December 2026 also works: `just model-download` moves its two base files into `base/` and downloads only the add-ons. The default `MODEL_MODE=mock` needs no model.
 - `python3 scripts/export_mobile_data.py` rebuilds `mobile/src/data/bundled.json` (latest guides and nutrition facts) from `backend/data/ripewise.db`.
 - `just` loads `.env` for its commands; commands run directly in `mobile/` do not.
 - iPhone: `just share-iphone` serves the backend and a QR code on the local network only. Scans run on the laptop, and the on-device model does not run in Expo Go. Steps: [Try RipeWise on your iPhone](docs/IPHONE.md).

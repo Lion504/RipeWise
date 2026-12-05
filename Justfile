@@ -88,6 +88,13 @@ model-download:
       mkdir -p "{{model_dir}}/$part"
       curl -fsSL "$base/$part/SHA256SUMS" -o "{{model_dir}}/$part/SHA256SUMS"
     done
+    # A MODEL_DIR set up before December 2026 held the two base files directly:
+    # move them into base/ (they are checked below like any other file).
+    for name in Qwen3.5-0.8B-Q4_K_M.gguf mmproj-BF16.gguf; do
+      if [ -f "{{model_dir}}/$name" ] && [ ! -f "{{model_dir}}/base/$name" ]; then
+        mv "{{model_dir}}/$name" "{{model_dir}}/base/$name"; echo "moved $name into base/"
+      fi
+    done
     for file in base/Qwen3.5-0.8B-Q4_K_M.gguf base/mmproj-BF16.gguf addons/fruit_naming.gguf \
         addons/banana_stage.gguf addons/apple_stage.gguf addons/tomato_stage.gguf; do
       dir="{{model_dir}}/$(dirname "$file")"; name="$(basename "$file")"
