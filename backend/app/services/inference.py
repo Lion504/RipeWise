@@ -286,6 +286,11 @@ def _build_chat_model(settings: Settings) -> ChatOpenAI:
 
     With MODEL_THINKING=false the request asks for thinking off and sends no
     budget. With it on, the budget (if set) turns thinking on as before.
+
+    Every request also switches all ripeness add-ons off and skips llama-server's
+    prompt cache: a request that names no add-on would otherwise run with
+    whichever add-on the previous request left on (for example a recipe
+    suggestion after an unclear scan). The scan passes bind their own add-on.
     """
     kwargs: dict[str, Any] = {
         "base_url": settings.model_base_url,
@@ -296,13 +301,13 @@ def _build_chat_model(settings: Settings) -> ChatOpenAI:
         "temperature": 0.2,
         "max_tokens": settings.model_max_tokens,
     }
+    extra_body: dict[str, Any] = {"lora": _lora_scales(None), "cache_prompt": False}
     if not settings.model_thinking:
-        kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
+        extra_body["chat_template_kwargs"] = {"enable_thinking": False}
     elif settings.model_thinking_budget is not None:
-        kwargs["extra_body"] = {
-            "chat_template_kwargs": {"enable_thinking": True},
-            "thinking_budget_tokens": settings.model_thinking_budget,
-        }
+        extra_body["chat_template_kwargs"] = {"enable_thinking": True}
+        extra_body["thinking_budget_tokens"] = settings.model_thinking_budget
+    kwargs["extra_body"] = extra_body
     return ChatOpenAI(**kwargs)
 
 

@@ -359,6 +359,8 @@ async def test_chat_model_gets_token_cap_and_thinking_budget(
     kwargs = constructed[0]
     assert kwargs["max_tokens"] == 1024
     assert kwargs["extra_body"] == {
+        "lora": [{"id": i, "scale": 0} for i in range(4)],
+        "cache_prompt": False,
         "chat_template_kwargs": {"enable_thinking": True},
         "thinking_budget_tokens": 256,
     }
@@ -386,7 +388,11 @@ async def test_chat_model_sends_thinking_off_without_budget(
     await execute_langchain_inference(db_conn, make_test_image_bytes(), None, settings)
 
     kwargs = constructed[0]
-    assert kwargs["extra_body"] == {"chat_template_kwargs": {"enable_thinking": False}}
+    assert kwargs["extra_body"] == {
+        "lora": [{"id": i, "scale": 0} for i in range(4)],
+        "cache_prompt": False,
+        "chat_template_kwargs": {"enable_thinking": False},
+    }
     assert "thinking_budget_tokens" not in kwargs["extra_body"]
 
 
@@ -400,7 +406,7 @@ def test_settings_parse_model_thinking_from_env(monkeypatch):
 
 
 @pytest.mark.anyio
-async def test_chat_model_has_no_extra_body_without_thinking_budget(
+async def test_chat_model_sends_no_thinking_settings_without_budget(
     db_conn: sqlite3.Connection, monkeypatch
 ):
     constructed: list[dict[str, Any]] = []
@@ -415,7 +421,11 @@ async def test_chat_model_has_no_extra_body_without_thinking_budget(
     await execute_langchain_inference(db_conn, make_test_image_bytes(), None, settings)
 
     assert constructed[0]["max_tokens"] == settings.model_max_tokens
-    assert "extra_body" not in constructed[0]
+    # Only the add-ons-off and no-cache settings; nothing about thinking.
+    assert constructed[0]["extra_body"] == {
+        "lora": [{"id": i, "scale": 0} for i in range(4)],
+        "cache_prompt": False,
+    }
 
 
 def test_settings_reject_thinking_budget_not_below_max_tokens():

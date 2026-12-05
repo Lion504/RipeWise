@@ -71,6 +71,12 @@ def get_chat_model() -> ChatOpenAI:
         model=get_model_name(),
         temperature=0,
         timeout=120,
+        # The laptop server also holds the ripeness add-ons: switch them all off
+        # and skip the prompt cache, so the plain model answers.
+        extra_body={
+            "lora": [{"id": i, "scale": 0} for i in range(4)],
+            "cache_prompt": False,
+        },
     )
 
 
