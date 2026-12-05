@@ -1,5 +1,6 @@
 // llama.rn glue: loads the base model and the vision projector once, then
 // switches the LoRA add-on between passes. Everything runs on the phone.
+import { SUGGESTION_MAX_TOKENS } from "../ideas/suggestion";
 import type { LlamaContext } from "llama.rn";
 import type { PassRequest, PassRunner } from "./scan";
 
@@ -18,7 +19,7 @@ export const THREADS = 4;
 /** Each pass answers with one short JSON object. */
 export const PASS_MAX_TOKENS = 64;
 /** A plain-text request (the recipe suggestion) is capped at this many tokens. */
-export const TEXT_MAX_TOKENS = 96;
+export const TEXT_MAX_TOKENS = SUGGESTION_MAX_TOKENS;
 
 /** A text-only request with no image and no add-on. */
 export type TextRequest = { system: string; user: string };

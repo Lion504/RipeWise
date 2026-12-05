@@ -65,7 +65,7 @@ function fake(textMs = 30, clearFails = false) {
 }
 
 describe("engine text", () => {
-  test("writes text with no add-on, no image, thinking off, 96 tokens", async () => {
+  test("writes text with no add-on, no image, thinking off, 128 tokens", async () => {
     const { engine, order, params } = fake(5);
     expect(await engine.text(text)).toBe("<think>\n\n</think>\n\nHello");
     expect(order).toEqual(["text-start", "text-end"]);
@@ -76,7 +76,7 @@ describe("engine text", () => {
       ],
       enable_thinking: false,
       temperature: 0,
-      n_predict: 96,
+      n_predict: 128,
     });
   });
   test("clears the add-on first, and the next scan applies its own again", async () => {
