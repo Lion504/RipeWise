@@ -2,13 +2,13 @@
   "expo": {
     "name": "RipeWise",
     "slug": "ripewise",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "scheme": "ripewise",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#F5F9F3",
     "android": {
       "package": "fi.ripewise.mobile",
-      "versionCode": 6,
+      "versionCode": 7,
       "permissions": ["CAMERA"],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
