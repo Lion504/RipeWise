@@ -46,6 +46,7 @@ The fine-tuned ripeness model is released under CC BY-NC 4.0, so the model is fo
 - [Assessment label definitions](docs/ASSESSMENT_LABELS.md)
 - [Dataset sources and evaluation method](docs/DATASETS.md)
 - [Implementation and testing status](docs/TEST_RESULTS.md)
+- [Sprint 3 final evaluation report](evaluation/results/FINAL_EVALUATION_REPORT.md)
 
 For Laptop server mode, start the model server with `just model-server` (the model folder is set with `MODEL_DIR`), then run the backend with `MODEL_MODE=model` in `.env`. The default is `mock`, which needs no model.
 

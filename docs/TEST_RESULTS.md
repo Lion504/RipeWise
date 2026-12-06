@@ -1,6 +1,18 @@
 # Implementation and testing status
 
-Version 1.0.2 is released. The app, the HTTP API and the SQLite storage have automated checks, and test builds made from the merged branches were checked on one physical phone; the released APK itself was only installed and opened. The app can now scan on the phone itself with the fine-tuned ripeness model; no real fruit has been scanned on a phone yet, so the phone checks show that a scan runs and what the app displays, not how accurate it is. Model accuracy was measured separately on held-out test photos. The newest section comes first; the sections from early November describe earlier builds and are kept as a record.
+Version 1.0.2 is released, followed by the Sprint 3 full-system evaluation on 3 December 2026. The app, HTTP API, SQLite storage, RAG recipes, and security boundaries have automated checks, and 30 real fruit photos were evaluated on both the laptop server and on-device on the phone. The newest section comes first; earlier sections from November are kept as a dated historical record.
+
+## Sprint 3 Final Evaluation — 3 December 2026
+
+Full-system evaluation conducted on Sprint 3 (`evaluation` merged with `main` including `feature/recipe-rag` and `feature/langgraph-scan`); see [`evaluation/results/FINAL_EVALUATION_REPORT.md`](../evaluation/results/FINAL_EVALUATION_REPORT.md) for raw metrics and artifacts.
+
+- **Automated unit & contract tests:** **418 backend tests** (`pytest`, `31.41s`, including 17 RAG tests and 23 security/SQLi tests) and **218 mobile tests** (`bun test`, `640` assertions) passing (**636 total**).
+- **30-photo Laptop vs. Phone benchmark** (10 banana, 10 apple, 10 tomato):
+  - **Laptop (`MODEL_MODE=model`):** **29/30** fruit (`96.7%`), **25/30** stage (`83.3%`), median `12.04s`/scan (`355.84s` total).
+  - **Phone (on-device `llama.rn`):** **29/30** fruit (`96.7%`), **21/30** strict stage (`70.0%`; `83.3%` with borderline review notes), median `22.45s`/scan (`681.3s` total).
+  - **Laptop ↔ Phone agreement:** `96.7%` produce (`29/30`), `80.0%` ripeness stage (`24/30`).
+- **RAG recipe evaluation:** **12/12** Top-3 retrieval (`Hit@3: 100%`, `MRR: 1.000` via `scripts/eval_rag.py`) and **12/12** live Qwen generation (`grounded`, `no_leak`, `no_safety_verdict`, `< 60` words via `app.eval_recipes`).
+- **Security & robustness checks:** Parameterized SQLite queries blocked all SQLi payloads (`404`/`422`), blank/dark images returned `unclear`, visual text-in-image prompt injection returned `unsupported` (`1.67s`), and `RAG-PI-01` (`notes` injection) stayed grounded. Open assistant/API hardening items (`PI-02`, `PI-03`, `MCP-EDGE-01`, CORS/auth) are logged in the report.
 
 ## Release 1.0.2 — 28 November 2026
 
@@ -120,7 +132,7 @@ At the end of the earlier native-only phase, both targets were returned to Previ
 - Retain and investigate the earlier unexplained intermittent deletion tap. The successful fresh gates establish bounded UI acceptance, not general stability or a causal fix for that failure.
 - Assess banana-photo quality with physical banana subjects. The earlier almost-black phone observation was superseded by the recognizable Mac mini preview/capture described above; the emulator preview/captured-still mismatch is not a quality pass.
 - Exercise physical-photo quality cases and TalkBack/screen-reader use.
-- Scan real bananas, apples and tomatoes on a phone and compare the results with the accuracy measured on the test photos. The checks above show that scans run on the phone, not that they are right.
+- Real bananas, apples, and tomatoes have now been scanned on a phone in the 30-photo Sprint 3 benchmark (see the 3 December 2026 section above); remaining device-specific items are measuring memory/battery/thermal load over sustained scans and testing on additional Android phone models.
 - Establish clean native-build reproducibility. The successful incremental build uses a regenerated Gradle 9.4.1 wrapper JAR in the ignored native directory; see [Android setup](../mobile/README.md#run-locally).
 - Releases are signed with a local keystore and distributed as GitHub releases; store distribution is not set up. Install from the release on at least a few other phones and Android versions.
 - Measure load time, time per scan, memory and battery over a series of scans on the phone.
