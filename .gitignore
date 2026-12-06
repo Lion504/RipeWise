@@ -56,6 +56,9 @@ local.properties
 !/experiments/outputs/.gitkeep
 *.gguf
 *.safetensors
+# Small ripeness add-ons (about 13 MB each) are kept in the repository
+!/models/ripeness-addons/
+!/models/ripeness-addons/*.gguf
 
 # Notebook checkpoints, logs and operating-system metadata
 .ipynb_checkpoints/

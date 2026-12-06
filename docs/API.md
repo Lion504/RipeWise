@@ -1,24 +1,25 @@
 # API contract
 
-Version 1 specification for the Android-to-FastAPI interface, implemented in `backend/app/`. Responses use JSON except the photo-upload request. Field names and labels are shared with [BANANA_LABELS](BANANA_LABELS.md).
+Version 1 specification for the Android-to-FastAPI interface, implemented in `backend/app/`. Responses use JSON except the photo-upload request. Field names and labels are shared with [ASSESSMENT_LABELS](ASSESSMENT_LABELS.md).
 
 Persistence and guide-version mappings are defined in [DATABASE](DATABASE.md); backend architectural details are documented in [BACKEND](BACKEND.md).
 
 ## Endpoints
 
-| Method and path               | Request                                                            | Success response                                                                              |
-| ----------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| `GET /health`                 | None                                                               | `200`: `{"status":"ok","model_mode":"mock"}`; backend availability only, not model readiness  |
-| `POST /api/v1/scans`          | Multipart photo request below                                      | `200`: saved scan object                                                                      |
-| `GET /api/v1/scans`           | `limit` (default 20, range 1–100), `offset` (default 0, minimum 0) | `200`: `{"items":[],"total":0,"limit":20,"offset":0}`; newest first, ID breaks timestamp ties |
-| `GET /api/v1/scans/{id}`      | Scan ID                                                            | `200`: saved scan object                                                                      |
-| `DELETE /api/v1/scans/{id}`   | Scan ID                                                            | `204`: empty body; unknown ID returns `404`                                                   |
-| `GET /api/v1/guides/banana`   | None                                                               | `200`: reviewed guide object                                                                  |
-| `GET /api/v1/facts/{produce}` | Initially supports `banana`                                        | `200`: nutrition reference and availability state                                             |
+| Method and path                | Request                                                            | Success response                                                                              |
+| ------------------------------ | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `GET /health`                  | None                                                               | `200`: `{"status":"ok","model_mode":"mock"}`; backend availability only, not model readiness  |
+| `POST /api/v1/scans`           | Multipart photo request below                                      | `200`: saved scan object                                                                      |
+| `GET /api/v1/scans`            | `limit` (default 20, range 1–100), `offset` (default 0, minimum 0) | `200`: `{"items":[],"total":0,"limit":20,"offset":0}`; newest first, ID breaks timestamp ties |
+| `GET /api/v1/scans/{id}`       | Scan ID                                                            | `200`: saved scan object                                                                      |
+| `DELETE /api/v1/scans/{id}`    | Scan ID                                                            | `204`: empty body; unknown ID returns `404`                                                   |
+| `GET /api/v1/guides/{produce}` | `produce`: `banana`, `apple` or `tomato`                           | `200`: reviewed guide object                                                                  |
+| `GET /api/v1/facts/{produce}`  | Supports `banana`, `apple`, `tomato`                               | `200`: nutrition reference and availability state                                             |
+| `GET /api/v1/recipes`          | `produce`, `stage` (required), optional `notes`, `limit` (1–10, default 3) | `200`: matching recipes and a short `suggestion` written from them; called after a scan |
 
 History items use the same scan shape as the create response. The first version stores assessment records without retaining uploaded photos. Technical failures do not create scan records; `unclear` and `unsupported` assessments do.
 
-Model inference has one aggregate deadline across its existing model/tool turns, defaulting to 75 seconds (`MODEL_TIMEOUT_SECONDS`, finite and greater than zero but below 90). Automatic model-client retries are disabled. This budget is below the phone's 90-second scan deadline; it does not include upload time or guarantee the complete HTTP request finishes within 90 seconds.
+Model inference has one aggregate deadline across its model calls (two passes, the guide call, plus one retry of a pass if its answer is invalid), defaulting to 85 seconds (`MODEL_TIMEOUT_SECONDS`, finite and greater than zero but below 90). Automatic model-client retries are disabled. This budget is below the phone's 90-second scan deadline; it does not include upload time or guarantee the complete HTTP request finishes within 90 seconds.
 
 ## Photo request
 
@@ -27,7 +28,7 @@ Model inference has one aggregate deadline across its existing model/tool turns,
 | Field              | Rule                                                                                  |
 | ------------------ | ------------------------------------------------------------------------------------- |
 | `image`            | Required JPEG or PNG; maximum 10 MiB (10,485,760 bytes) and 20 million decoded pixels |
-| `expected_produce` | Optional; initially accepts only `banana`                                             |
+| `expected_produce` | Optional; one of `banana`, `apple`, `tomato`; other values → `422 INVALID_REQUEST`    |
 
 We validate the decoded image and dimensions, not just its filename or declared type. `expected_produce` supplies context and never overrides recognition. Multiple fruit with no clear single target produce an `unclear` result.
 
@@ -42,19 +43,19 @@ Illustrative example, not a measured model result:
   "status": "assessed",
   "produce": "banana",
   "ripeness": "ripe",
-  "visible_condition": "minor_defects",
+  "visible_condition": null,
   "observations": [
-    "The peel is mostly yellow.",
-    "Small superficial scratches are visible."
+    "The peel looks mostly yellow."
   ],
-  "selection_note": "The visible peel suggests a ripe banana with minor surface damage.",
+  "selection_note": "The photo suggests a ripe banana.",
   "limitations": [
-    "Firmness and internal condition cannot be assessed from this photo."
+    "Visible condition (bruises, decay) is not checked by this model.",
+    "Firmness, taste and inside quality cannot be judged from a photo."
   ],
   "guide": { "id": "banana-selection", "version": "1" },
   "inference": {
     "mode": "model",
-    "model": "qwen3.5-0.8b",
+    "model": "qwen3.5-0.8b + ripeness add-ons r29",
     "duration_ms": 2400
   }
 }
@@ -62,17 +63,27 @@ Illustrative example, not a measured model result:
 
 All keys are required. IDs are opaque strings; timestamps are UTC RFC 3339 strings. Observations and limitations are arrays of nonblank strings; `selection_note` is a nonblank string describing evidence or explaining why another photo is needed. Missing or invalid model-owned fields return `502 INVALID_MODEL_RESPONSE` before storage, without exposing raw model output.
 
-| Field                           | Allowed values and rules                                                              |
-| ------------------------------- | ------------------------------------------------------------------------------------- |
-| `status`                        | `assessed`, `unclear`, `unsupported`                                                  |
-| `produce`                       | `banana` or `null`; never inferred from the expected-produce hint alone               |
-| `ripeness`, `visible_condition` | Enums defined in BANANA_LABELS, or `null`                                             |
-| `guide`                         | Reviewed guide ID/version, or `null` when no guide was used; assigned by the backend  |
-| `inference.mode`                | `model` or `mock`; mock results must remain visibly marked in the UI/history          |
-| `inference.model`               | Exact served model ID; `null` in mock mode                                            |
-| `inference.duration_ms`         | Nonnegative integer measuring inference processing, not total phone-to-result latency |
+| Field                           | Allowed values and rules                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------------------ |
+| `status`                        | `assessed`, `unclear`, `unsupported`                                                       |
+| `produce`                       | `banana`, `apple`, `tomato` or `null`; never inferred from the expected-produce hint alone |
+| `ripeness`, `visible_condition` | Enums defined in ASSESSMENT_LABELS, or `null`                                                  |
+| `guide`                         | Reviewed guide ID/version, or `null` when no guide was used; assigned by the backend       |
+| `inference.mode`                | `model` or `mock`; mock results must remain visibly marked in the UI/history               |
+| `inference.model`               | Exact served model ID; `null` in mock mode                                                 |
+| `inference.duration_ms`         | Nonnegative integer measuring inference processing, not total phone-to-result latency      |
 
-`assessed` requires recognized banana and at least one determined assessment label. An undetermined dimension remains `null` with a limitation. `unclear` means recognition or assessment is insufficient; both assessment labels are `null`, while `produce` may be `banana` if recognizable. `unsupported` means the image clearly contains no supported target; `produce`, both assessment labels and `guide` are `null`.
+`assessed` requires a recognized supported item and at least one determined assessment label. An undetermined dimension remains `null` with a limitation. `unclear` means recognition or assessment is insufficient; both assessment labels are `null`, while `produce` may be set if recognizable. `unsupported` means the image clearly contains no supported target; `produce`, both assessment labels and `guide` are `null`.
+
+Model scans use two passes (see [BACKEND](BACKEND.md#the-4-step-scan-process)). The first names the fruit and the second gives its stage:
+
+- `visible_condition` is always `null`; a limitation says condition is not checked.
+- The model names `none`: status `unsupported`. The model names `unclear`, or the stage is `unclear`: status `unclear` (the stage case keeps `produce` set).
+- Add-on stages map to the four ripeness values as listed in [ASSESSMENT_LABELS](ASSESSMENT_LABELS.md#per-fruit-stages). Apple and tomato scans never return `overripe`.
+- `expected_produce` is not sent to the model. If it differs from the fruit in the photo, a limitation says what the photo looks like.
+- Observations, `selection_note` and limitations are fixed texts per fruit and stage.
+- For an assessed scan the backend makes a third model call that fetches the guide with the `get_produce_guide` tool. If that call is missing or invalid, or fails, the backend looks the guide up itself. The response is the same either way. `MODEL_SCAN_GUIDE_TOOL=false` skips the call.
+- `MODEL_SCAN_FLOW=graph` runs the same model calls as LangGraph agents instead of one function (see [BACKEND.md](BACKEND.md#multi-agent-scan-flow-model_scan_flowgraph)). The response is the same either way; the default is `pipeline`.
 
 All three assessment statuses return HTTP `200`. Invalid model output is a technical failure rather than an invented `unclear` assessment.
 

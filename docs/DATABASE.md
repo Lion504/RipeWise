@@ -1,6 +1,6 @@
 # Database design
 
-Version 2 schema for SQLite at `backend/data/ripewise.db`, configured by the root `.env.example`. The schema, query functions, nutrition cache storage and seed loading are implemented in `backend/app/db/`. Banana guide v2 supersedes draft v1 with corrected appearance guidance and storage wording; both versions remain available so existing scan references are preserved. Guide content awaits teammate review. The root `data/` folder is for datasets, not application storage.
+Version 3 schema for SQLite at `backend/data/ripewise.db`, configured by the root `.env.example`. The schema, query functions, nutrition cache storage and seed loading are implemented in `backend/app/db/`. Banana guide v2 supersedes draft v1 with corrected appearance guidance and storage wording; both versions remain available so existing scan references are preserved. Guide content awaits teammate review. The root `data/` folder is for datasets, not application storage.
 
 ## Relationships
 
@@ -76,7 +76,7 @@ All columns are required (`NOT NULL`) except the nullable scan fields listed bel
 
 For `scans`, `produce`, `ripeness`, `visible_condition`, `guide_id` and `model` are nullable. `observations_json` and `limitations_json` are arrays of strings. `selection_note` remains required even when it explains why assessment was inconclusive.
 
-Use database `CHECK` constraints for allowed statuses, inference modes and [banana labels](BANANA_LABELS.md), while permitting the documented null values. Backend validation enforces the [API cross-field rules](API.md#scan-response): assessed results require a recognized banana and at least one assessment label; unclear/unsupported results cannot contain assessment labels; mock results have no model ID. The backend also ensures the referenced guide matches the assessed produce.
+Use database `CHECK` constraints for allowed statuses, inference modes and [assessment labels](ASSESSMENT_LABELS.md), while permitting the documented null values. Backend validation enforces the [API cross-field rules](API.md#scan-response): assessed results require a recognized supported item and at least one assessment label; unclear/unsupported results cannot contain assessment labels; mock results have no model ID. The backend also ensures the referenced guide matches the assessed produce.
 
 ## API mapping
 
@@ -132,6 +132,8 @@ Commit schema migrations and reviewed guide seed data, not the SQLite file. Appl
 
 Migration 0002 adds explicit non-null text identities while preserving existing scans, guides and cached facts. Invalid legacy null identities abort the migration without deleting records; inspect and correct the data before retrying.
 
+Migration 0003 (`0003_multi_produce.sql`) rebuilds `produce_guides` and `scans` so `produce` accepts any non-empty identifier instead of only banana, keeping existing rows.
+
 Run `just db-init` to create or update the database at `DATABASE_PATH` and load any new guide versions; `just db-init --samples` also loads the sample history. Both are safe to repeat. Sample scans are dated relative to the time they are loaded, so date filters keep working in demos, and they are always stored with `inference_mode = 'mock'`.
 
 A guide seed file lists its sources with a short `ref` and cites one `ref` per point:
@@ -151,15 +153,18 @@ A guide seed file lists its sources with a short `ref` and cites one `ref` per p
 }
 ```
 
-Guide text must come from the cited sources and be reviewed by a teammate before it is committed; follow the [banana label rules](BANANA_LABELS.md#annotation-and-output-rules).
+Guide text must come from the cited sources and be reviewed by a teammate before it is committed; follow the [assessment label rules](ASSESSMENT_LABELS.md#annotation-and-output-rules).
 
 ## Model tools
 
-`backend/app/tools.py` exposes two read-only LangChain tools. `make_database_tools(conn)` returns them bound to one connection, ready for `model.bind_tools(...)`.
+`backend/app/tools.py` exposes read-only LangChain tools. `make_database_tools(conn)` returns them bound to one connection, ready for `model.bind_tools(...)`.
 
 | Tool                | Arguments (all validated against the shared labels)                                                  | Returns                                                                                             |
 | ------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `get_produce_guide` | `stage` (required ripeness label); optional `topic`                                                    | Latest banana guide ID/version and the matching points (stage-specific plus `any`) with source title and URL |
+| `get_produce_guide` | Optional `stage` (ripeness label, default `ripe`), `topic` and `produce` (supported produce, default `banana`) | Latest guide ID/version for that produce and the matching points (stage-specific plus `any`) with source title and URL |
 | `get_scan_history`  | Optional `ripeness`, `visible_condition`, `status`, `days` (1–365); `limit` (1–20, default 5)        | Matching scans, newest first, with ID, timestamp, labels, note and `sample: true` for mock records  |
+| `list_supported_produce` | None | Supported produce types, each with its latest stored guide ID/version or `null` |
+| `compare_scans` | `first_scan_id`, `second_scan_id` (from `get_scan_history`) | Both scan records, the labels that are the same or different, and plain sentences comparing ripeness and visible condition along the label order; unknown IDs return `found: false` and a message |
+| `get_nutrition_facts` | Optional `produce` (default `banana`) | The [nutrition facts](API.md#nutrition-facts) response: values per 100 g with source and `live`/`cached`/`stale`/`unavailable` status. Async; may call Fruityvice |
 
-Both results include the applied `filters` and a `count`, so answers can be checked against stored records. Empty results add a `message` stating that nothing matched; the tools never fill gaps. Arguments outside the allowed values return an error message to the model instead of raising, so it can correct the call.
+Guide and history results include the applied `filters` and a `count`, so answers can be checked against stored records. Empty results add a `message` stating that nothing matched; the tools never fill gaps. The history tool tells the model to set only the filters the user asked for, and an empty result with more than one filter suggests searching again without the extra ones. Arguments outside the allowed values return an error message to the model instead of raising, so it can correct the call. Supported produce types and their guide keys come from one list, `PRODUCE_GUIDE_KEYS` in `backend/app/schemas.py`, used by the tools, the guides API and inference. The photo scan offers the model no tools; the backend attaches the stored guide itself. `SCAN_TOOL_NAMES` is kept only for the experiment runner's frozen copy of the old scan flow. The text assistant and MCP server offer every tool.

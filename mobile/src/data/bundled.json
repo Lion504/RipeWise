@@ -1,0 +1,257 @@
+{
+  "guides": {
+    "banana": {
+      "id": "banana-selection",
+      "version": "2",
+      "produce": "banana",
+      "title": "Choosing bananas by visible appearance",
+      "points": [
+        "A predominantly green or light green peel corresponds to USDA colour stages 1\u20132.",
+        "A peel that is a mix of green and yellow (USDA colour stages 3\u20134) shows the banana is turning ripe.",
+        "A yellow peel with green tips (stage 5) or a fully yellow peel (stage 6) shows a ripe banana.",
+        "Limited brown spotting on a yellow peel can be present on a ripe banana (USDA colour stage 7).",
+        "Extensive spotting or darkening can be consistent with advanced ripeness, described here as overripe. Dark patches may also reflect damage; spotting alone does not establish decay.",
+        "Chilled bananas can ripen to a dull or smoky yellow instead of bright yellow. Frozen bananas turn black and will not ripen.",
+        "Store bananas in a dry place at 60\u00b0F\u201370\u00b0F (about 16\u00b0C\u201321\u00b0C)."
+      ],
+      "sources": [
+        {
+          "title": "USDA Visual Aid: Color Index Numbers for Banana Ripening",
+          "url": "https://www.ams.usda.gov/sites/default/files/media/Bananas_Visual_Aid%5B1%5D.pdf",
+          "accessed_at": "2026-11-01"
+        },
+        {
+          "title": "USDA Shipping Point and Market Inspection Instructions for Bananas",
+          "url": "https://www.ams.usda.gov/sites/default/files/media/Bananas_Inspection_Instructions%5B1%5D.pdf",
+          "accessed_at": "2026-11-01"
+        },
+        {
+          "title": "USDA Food and Nutrition Administration: Storing Fresh Produce",
+          "url": "https://www.fna.usda.gov/fs/produce-safety/storage",
+          "accessed_at": "2026-11-01"
+        }
+      ],
+      "stage_points": [
+        {
+          "stage": "unripe",
+          "topic": "appearance",
+          "text": "A predominantly green or light green peel corresponds to USDA colour stages 1\u20132."
+        },
+        {
+          "stage": "turning",
+          "topic": "appearance",
+          "text": "A peel that is a mix of green and yellow (USDA colour stages 3\u20134) shows the banana is turning ripe."
+        },
+        {
+          "stage": "ripe",
+          "topic": "appearance",
+          "text": "A yellow peel with green tips (stage 5) or a fully yellow peel (stage 6) shows a ripe banana."
+        },
+        {
+          "stage": "ripe",
+          "topic": "appearance",
+          "text": "Limited brown spotting on a yellow peel can be present on a ripe banana (USDA colour stage 7)."
+        },
+        {
+          "stage": "overripe",
+          "topic": "appearance",
+          "text": "Extensive spotting or darkening can be consistent with advanced ripeness, described here as overripe. Dark patches may also reflect damage; spotting alone does not establish decay."
+        },
+        {
+          "stage": "any",
+          "topic": "defects",
+          "text": "Chilled bananas can ripen to a dull or smoky yellow instead of bright yellow. Frozen bananas turn black and will not ripen."
+        },
+        {
+          "stage": "any",
+          "topic": "storage",
+          "text": "Store bananas in a dry place at 60\u00b0F\u201370\u00b0F (about 16\u00b0C\u201321\u00b0C)."
+        }
+      ]
+    },
+    "apple": {
+      "id": "apple-selection",
+      "version": "1",
+      "produce": "apple",
+      "title": "Choosing apples by visible appearance and condition",
+      "points": [
+        "Unripe apples often display a dull green ground color, lack characteristic varietal redness, and feel excessively hard.",
+        "Ground color shifts from green to pale yellow-green with developing blush, indicating transitioning starch to sugars.",
+        "Ripe apples show vibrant, full varietal coloration with bright, taut skin and no wrinkling or surface dullness.",
+        "Overripe apples often exhibit dull or yellowing ground color, skin wrinkling, or soft mealy texture. Severe softening or dark sunken spots suggest internal breakdown.",
+        "Minor superficial russeting or limb rubs are cosmetic; large soft bruises, puncture cuts, or dark sunken water-soaked areas indicate damage or decay.",
+        "Store apples in the refrigerator crisper drawer at 32\u00b0F\u201339\u00b0F (about 0\u00b0C\u20134\u00b0C) with high humidity; keep away from strong-smelling items.",
+        "Crisp ripe apples are ideal for fresh eating and salads; slightly softer or turning apples can be used for baking, cooking, or applesauce."
+      ],
+      "sources": [
+        {
+          "title": "USDA United States Standards for Grades of Apples",
+          "url": "https://www.ams.usda.gov/grades-standards/apple-grades-standards",
+          "accessed_at": "2026-11-15"
+        },
+        {
+          "title": "USDA Food and Nutrition Service: Proper Storage of Fresh Apples",
+          "url": "https://www.fna.usda.gov/fs/produce-safety/storage-apples",
+          "accessed_at": "2026-11-15"
+        }
+      ],
+      "stage_points": [
+        {
+          "stage": "unripe",
+          "topic": "appearance",
+          "text": "Unripe apples often display a dull green ground color, lack characteristic varietal redness, and feel excessively hard."
+        },
+        {
+          "stage": "turning",
+          "topic": "appearance",
+          "text": "Ground color shifts from green to pale yellow-green with developing blush, indicating transitioning starch to sugars."
+        },
+        {
+          "stage": "ripe",
+          "topic": "appearance",
+          "text": "Ripe apples show vibrant, full varietal coloration with bright, taut skin and no wrinkling or surface dullness."
+        },
+        {
+          "stage": "overripe",
+          "topic": "appearance",
+          "text": "Overripe apples often exhibit dull or yellowing ground color, skin wrinkling, or soft mealy texture. Severe softening or dark sunken spots suggest internal breakdown."
+        },
+        {
+          "stage": "any",
+          "topic": "defects",
+          "text": "Minor superficial russeting or limb rubs are cosmetic; large soft bruises, puncture cuts, or dark sunken water-soaked areas indicate damage or decay."
+        },
+        {
+          "stage": "any",
+          "topic": "storage",
+          "text": "Store apples in the refrigerator crisper drawer at 32\u00b0F\u201339\u00b0F (about 0\u00b0C\u20134\u00b0C) with high humidity; keep away from strong-smelling items."
+        },
+        {
+          "stage": "any",
+          "topic": "uses",
+          "text": "Crisp ripe apples are ideal for fresh eating and salads; slightly softer or turning apples can be used for baking, cooking, or applesauce."
+        }
+      ]
+    },
+    "tomato": {
+      "id": "tomato-selection",
+      "version": "1",
+      "produce": "tomato",
+      "title": "Choosing tomatoes by visible color stage and condition",
+      "points": [
+        "Green tomatoes show a completely green surface varying from light to dark green, with firm flesh and no red or pink coloration.",
+        "Breaker to turning tomatoes display the first break in green color, showing yellowish, pink, or red coloration over 10% to 30% of the surface.",
+        "Ripe tomatoes show full pink to red coloration over more than 90% of the surface, with smooth taut skin yielding slightly to gentle pressure.",
+        "Overripe tomatoes exhibit very deep red to dull coloration, skin wrinkling, excessive softness, and water-soaked areas vulnerable to rapid breakdown.",
+        "Minor radial growth cracks near the stem or superficial scars are acceptable; avoid tomatoes with soft rot, mold, deep punctures, or blossom-end rot.",
+        "Store ripe tomatoes stem-side down at room temperature (55\u00b0F\u201370\u00b0F / 13\u00b0C\u201321\u00b0C) out of direct sunlight; avoid refrigeration which impairs flavor and causes mealiness.",
+        "Firm ripe tomatoes are best for slicing, salads, and fresh sandwiches; softer fully ripe tomatoes are ideal for sauces, soups, and roasting."
+      ],
+      "sources": [
+        {
+          "title": "USDA United States Standards for Grades of Fresh Tomatoes",
+          "url": "https://www.ams.usda.gov/grades-standards/tomato-grades-standards",
+          "accessed_at": "2026-11-15"
+        },
+        {
+          "title": "USDA Agricultural Research Service: Tomato Postharvest Quality and Temperature Management",
+          "url": "https://www.ars.usda.gov/research/publications/publication/?seqNo115=247854",
+          "accessed_at": "2026-11-15"
+        }
+      ],
+      "stage_points": [
+        {
+          "stage": "unripe",
+          "topic": "appearance",
+          "text": "Green tomatoes show a completely green surface varying from light to dark green, with firm flesh and no red or pink coloration."
+        },
+        {
+          "stage": "turning",
+          "topic": "appearance",
+          "text": "Breaker to turning tomatoes display the first break in green color, showing yellowish, pink, or red coloration over 10% to 30% of the surface."
+        },
+        {
+          "stage": "ripe",
+          "topic": "appearance",
+          "text": "Ripe tomatoes show full pink to red coloration over more than 90% of the surface, with smooth taut skin yielding slightly to gentle pressure."
+        },
+        {
+          "stage": "overripe",
+          "topic": "appearance",
+          "text": "Overripe tomatoes exhibit very deep red to dull coloration, skin wrinkling, excessive softness, and water-soaked areas vulnerable to rapid breakdown."
+        },
+        {
+          "stage": "any",
+          "topic": "defects",
+          "text": "Minor radial growth cracks near the stem or superficial scars are acceptable; avoid tomatoes with soft rot, mold, deep punctures, or blossom-end rot."
+        },
+        {
+          "stage": "any",
+          "topic": "storage",
+          "text": "Store ripe tomatoes stem-side down at room temperature (55\u00b0F\u201370\u00b0F / 13\u00b0C\u201321\u00b0C) out of direct sunlight; avoid refrigeration which impairs flavor and causes mealiness."
+        },
+        {
+          "stage": "any",
+          "topic": "uses",
+          "text": "Firm ripe tomatoes are best for slicing, salads, and fresh sandwiches; softer fully ripe tomatoes are ideal for sauces, soups, and roasting."
+        }
+      ]
+    }
+  },
+  "facts": {
+    "banana": {
+      "produce": "banana",
+      "status": "cached",
+      "basis_g": 100,
+      "nutrients": {
+        "energy_kcal": 96.0,
+        "fat_g": 0.2,
+        "sugars_g": 17.2,
+        "carbohydrates_g": 22.0,
+        "protein_g": 1.0
+      },
+      "source": {
+        "provider": "fruityvice",
+        "url": "https://www.fruityvice.com/api/fruit/banana"
+      },
+      "fetched_at": "2026-11-18T19:14:16.704Z",
+      "expires_at": "2026-11-19T19:14:16.704Z"
+    },
+    "apple": {
+      "produce": "apple",
+      "status": "cached",
+      "basis_g": 100,
+      "nutrients": {
+        "energy_kcal": 52.0,
+        "fat_g": 0.4,
+        "sugars_g": 10.3,
+        "carbohydrates_g": 11.4,
+        "protein_g": 0.3
+      },
+      "source": {
+        "provider": "fruityvice",
+        "url": "https://www.fruityvice.com/api/fruit/apple"
+      },
+      "fetched_at": "2026-11-18T19:14:20.133Z",
+      "expires_at": "2026-11-19T19:14:20.133Z"
+    },
+    "tomato": {
+      "produce": "tomato",
+      "status": "cached",
+      "basis_g": 100,
+      "nutrients": {
+        "energy_kcal": 74.0,
+        "fat_g": 0.2,
+        "sugars_g": 2.6,
+        "carbohydrates_g": 3.9,
+        "protein_g": 0.9
+      },
+      "source": {
+        "provider": "fruityvice",
+        "url": "https://www.fruityvice.com/api/fruit/tomato"
+      },
+      "fetched_at": "2026-11-18T19:14:21.378Z",
+      "expires_at": "2026-11-19T19:14:21.378Z"
+    }
+  }
+}

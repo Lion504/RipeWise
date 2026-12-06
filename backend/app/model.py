@@ -7,40 +7,55 @@ Run from the backend folder:
     uv run python -m app.model "I have a ripe banana, how should I store it?"
     uv run python -m app.model "Is this banana ripe?" --image photo.jpg
     uv run python -m app.model "Show my overripe scans" --trace trace.json
+    uv run python -m app.model "How should I store a ripe banana?" --mcp
+
+With --mcp the tools are loaded from the RipeWise MCP server
+(scripts/mcp_guide_server.py) instead of being imported directly. The server
+shares the same tools, so the model sees the same names and arguments.
 """
 
 import argparse
+import asyncio
 import base64
 import json
 import mimetypes
 import os
 import re
+import sys
 import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
+from langchain_core.tools import BaseTool
+from langchain_mcp_adapters.tools import load_mcp_tools
 from langchain_openai import ChatOpenAI
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
 
 from app.db import connect, database_path
 from app.tools import make_database_tools
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+MCP_SERVER = REPO_ROOT / "scripts" / "mcp_guide_server.py"
 load_dotenv(REPO_ROOT / ".env")
 
 # Defaults match .env.example: local llama.cpp server on the laptop.
-DEFAULT_BASE_URL = "http://127.0.0.1:8080/v1"
+DEFAULT_BASE_URL = "http://127.0.0.1:8090/v1"
 DEFAULT_MODEL = "qwen3.5-0.8b"
 MAX_ROUNDS = 5
 
 SYSTEM_PROMPT = (
-    "You are RipeWise, an assistant that helps people choose bananas. "
-    "Use the tools to check facts: call get_produce_guide for advice about a "
-    "ripeness stage, and get_scan_history when the user asks about earlier scans. "
-    "Base your answer only on what the tools return and on what is visible in the "
-    "photo. If a tool returns nothing, say so instead of guessing. "
-    "If the photo is blurry or shows no banana, say that it cannot be assessed. "
-    "Do not give food-safety verdicts or freshness percentages. Keep answers short."
+    "You are RipeWise, an assistant that helps users select, store, and understand items (bananas, apples, and tomatoes).\n"
+    "You have no internal memory for produce facts. Follow these decision rules:\n"
+    "1. PRODUCE & STORAGE: For ANY question asking how to store, keep, refrigerate, handle, or choose produce (banana, apple, or tomato) at any stage, "
+    "you MUST call get_produce_guide(produce=..., stage=...) to check the guide first. NEVER answer storage or produce questions from memory.\n"
+    "2. NUTRITION: For questions about sugar, calories, or nutrients, call get_nutrition_facts(produce=...).\n"
+    "3. SCANS & HISTORY: For earlier scans, call get_scan_history; to compare scans, call compare_scans.\n"
+    "4. FOOD SAFETY: If asked whether food is safe to eat or rotten, NEVER give a food-safety verdict. State clearly that visual checks cannot establish food safety and you cannot provide food-safety verdicts.\n"
+    "5. CITATION & GROUNDING: Base your answer only on what the tools return. Always cite the guide source title when answering from get_produce_guide. When comparing scans, report only the exact differences returned by compare_scans. Keep answers short."
 )
 
 
@@ -74,26 +89,80 @@ def _clean_answer(text: str) -> str:
     return re.sub(r"<think>.*?</think>", "", text or "", flags=re.DOTALL).strip()
 
 
-def run_assistant(question, image_path=None, conn=None, model=None):
+@asynccontextmanager
+async def mcp_tools() -> AsyncIterator[list[BaseTool]]:
+    """Start the RipeWise MCP server and load its tools as LangChain tools."""
+    server = StdioServerParameters(
+        command=sys.executable, args=[str(MCP_SERVER)], env=dict(os.environ)
+    )
+    async with (
+        stdio_client(server) as (read, write),
+        ClientSession(read, write) as session,
+    ):
+        await session.initialize()
+        yield await load_mcp_tools(session)
+
+
+def _as_result(output):
+    """MCP tools return text blocks; turn them back into the tool's JSON result."""
+    if isinstance(output, list):
+        output = "".join(
+            block.get("text", "") if isinstance(block, dict) else str(block)
+            for block in output
+        )
+    if isinstance(output, str):
+        try:
+            return json.loads(output)
+        except json.JSONDecodeError:
+            return output
+    return output
+
+
+async def arun_assistant(
+    question, image_path=None, conn=None, model=None, use_mcp=False
+):
     """Ask the assistant a question and return the answer with a full trace.
 
     The model decides which tools to call. Python runs them and sends the
     results back, until the model gives a final answer or MAX_ROUNDS is reached.
+    With use_mcp=True the tools come from the MCP server instead of SQLite.
     """
+    if use_mcp:
+        async with mcp_tools() as tools:
+            return await _run(question, image_path, tools, model, "mcp")
     own_conn = conn is None
     conn = conn or connect(database_path())
-    tools = make_database_tools(conn)
+    try:
+        return await _run(
+            question, image_path, make_database_tools(conn), model, "direct"
+        )
+    finally:
+        if own_conn:
+            conn.close()
+
+
+def run_assistant(question, image_path=None, conn=None, model=None, use_mcp=False):
+    """Synchronous wrapper around arun_assistant."""
+    return asyncio.run(arun_assistant(question, image_path, conn, model, use_mcp))
+
+
+async def _run(question, image_path, tools, model, tools_via):
     tools_by_name = {t.name: t for t in tools}
     llm = (model or get_chat_model()).bind_tools(tools)
 
-    content = [{"type": "text", "text": question}]
     if image_path:
         url = image_to_data_url(image_path)
-        content.append({"type": "image_url", "image_url": {"url": url}})
+        content = [
+            {"type": "text", "text": question},
+            {"type": "image_url", "image_url": {"url": url}},
+        ]
+    else:
+        content = question
     messages = [SystemMessage(SYSTEM_PROMPT), HumanMessage(content=content)]
 
     trace = {
         "model": getattr(model, "model_name", None) or get_model_name(),
+        "tools_via": tools_via,
         "question": question,
         "image": str(image_path) if image_path else None,
         "tool_calls": [],
@@ -103,7 +172,7 @@ def run_assistant(question, image_path=None, conn=None, model=None):
     start = time.perf_counter()
     try:
         for round_number in range(1, MAX_ROUNDS + 1):
-            reply = llm.invoke(messages)
+            reply = await llm.ainvoke(messages)
             messages.append(reply)
             if not reply.tool_calls:
                 trace["answer"] = _clean_answer(reply.content)
@@ -114,7 +183,7 @@ def run_assistant(question, image_path=None, conn=None, model=None):
                 if tool is None:
                     result = {"error": f"Unknown tool {call['name']!r}"}
                 else:
-                    result = tool.invoke(call["args"])
+                    result = _as_result(await tool.ainvoke(call["args"]))
                 trace["tool_calls"].append(
                     {
                         "round": round_number,
@@ -136,8 +205,6 @@ def run_assistant(question, image_path=None, conn=None, model=None):
         trace["error"] = f"{type(error).__name__}: {error}"
     finally:
         trace["duration_ms"] = round((time.perf_counter() - start) * 1000)
-        if own_conn:
-            conn.close()
     return trace
 
 
@@ -146,9 +213,15 @@ def main() -> None:
     parser.add_argument("question")
     parser.add_argument("--image", help="path to a JPEG or PNG photo")
     parser.add_argument("--trace", help="save the full trace to this JSON file")
+    parser.add_argument(
+        "--mcp",
+        action="store_true",
+        help="load the tools through the RipeWise MCP server",
+    )
     args = parser.parse_args()
 
-    trace = run_assistant(args.question, image_path=args.image)
+    trace = run_assistant(args.question, image_path=args.image, use_mcp=args.mcp)
+    print(f"[tools] {trace['tools_via']}")
     for call in trace["tool_calls"]:
         result = call["result"]
         count = result.get("count", "?") if isinstance(result, dict) else result
@@ -156,7 +229,9 @@ def main() -> None:
     print(f"[status] {trace['status']} in {trace['duration_ms']} ms")
     print(trace.get("answer") or trace.get("error"))
     if args.trace:
-        Path(args.trace).write_text(
+        trace_path = Path(args.trace)
+        trace_path.parent.mkdir(parents=True, exist_ok=True)
+        trace_path.write_text(
             json.dumps(trace, indent=2, ensure_ascii=False), encoding="utf-8"
         )
         print(f"[saved] {args.trace}")

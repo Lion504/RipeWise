@@ -9,7 +9,6 @@ dependencies = [
     "accelerate>=1.15.0",
     "pillow>=13.0.0",
     "httpx>=0.28.1",
-    "scikit-learn>=1.9.1",
     "ipykernel>=7.4.0",
 ]
 

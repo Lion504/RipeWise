@@ -1,0 +1,86 @@
+[
+  {
+    "id": "RAG-01",
+    "produce": "banana",
+    "stage": "unripe",
+    "notes": "green peel, firm, savoury curry",
+    "expected_recipes": ["Green banana curry", "Boiled green bananas"]
+  },
+  {
+    "id": "RAG-02",
+    "produce": "banana",
+    "stage": "turning",
+    "notes": "half yellow, stir fry with peanuts",
+    "expected_recipes": ["Banana stir-fry with peanuts"]
+  },
+  {
+    "id": "RAG-03",
+    "produce": "banana",
+    "stage": "ripe",
+    "notes": "sweet breakfast oats",
+    "expected_recipes": ["Banana and oat breakfast bowl", "Frozen banana bites"]
+  },
+  {
+    "id": "RAG-04",
+    "produce": "banana",
+    "stage": "overripe",
+    "notes": "brown spots, very soft, baking bread",
+    "expected_recipes": ["Classic banana bread", "Two-ingredient banana pancakes", "Banana smoothie"]
+  },
+  {
+    "id": "RAG-05",
+    "produce": "apple",
+    "stage": "unripe",
+    "notes": "sour green jelly or chutney",
+    "expected_recipes": ["Green apple jelly", "Sour apple chutney"]
+  },
+  {
+    "id": "RAG-06",
+    "produce": "apple",
+    "stage": "turning",
+    "notes": "tart baking pie or baked apples",
+    "expected_recipes": ["Apple pie", "Baked apples"]
+  },
+  {
+    "id": "RAG-07",
+    "produce": "apple",
+    "stage": "ripe",
+    "notes": "crisp fresh salad with walnuts",
+    "expected_recipes": ["Apple, celery and walnut salad", "Apple slices with peanut butter dip"]
+  },
+  {
+    "id": "RAG-08",
+    "produce": "apple",
+    "stage": "overripe",
+    "notes": "soft mealy applesauce or crumble",
+    "expected_recipes": ["Homemade applesauce", "Apple crumble", "Apple muffins"]
+  },
+  {
+    "id": "RAG-09",
+    "produce": "tomato",
+    "stage": "unripe",
+    "notes": "firm green fried or pickled",
+    "expected_recipes": ["Fried green tomatoes", "Quick pickled green tomatoes", "Green tomato chutney"]
+  },
+  {
+    "id": "RAG-10",
+    "produce": "tomato",
+    "stage": "turning",
+    "notes": "half-ripe roasted pepper salad",
+    "expected_recipes": ["Roasted tomato and pepper salad"]
+  },
+  {
+    "id": "RAG-11",
+    "produce": "tomato",
+    "stage": "ripe",
+    "notes": "juicy fresh basil bruschetta",
+    "expected_recipes": ["Tomato bruschetta", "Tomato and basil salad"]
+  },
+  {
+    "id": "RAG-12",
+    "produce": "tomato",
+    "stage": "overripe",
+    "notes": "very soft pasta sauce or soup",
+    "expected_recipes": ["Simple tomato sauce", "Tomato soup"]
+  }
+]

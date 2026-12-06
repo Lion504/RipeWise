@@ -1,24 +1,31 @@
 # RipeWise developer notes
 
-Repository layout and development conventions. See [README](README.md) for project instructions and [PLAN](docs/PLAN.md) for architecture and workflow.
+Repository layout and development conventions. See [README](README.md) for project instructions.
 
 ## Repository map
 
 ```text
 RipeWise/
 ├── .github/workflows/
-│   └── checks.yml        Formatting and dependency checks
+│   └── checks.yml        Formatting, dependencies and mobile type/contract checks
 ├── backend/
-│   ├── app/              Python API and model integration
+│   ├── app/              HTTP API, SQLite layer and model-facing database tools
 │   ├── tests/            backend tests
 │   ├── data/             local SQLite database
 │   ├── pyproject.toml    API and test dependencies
 │   ├── uv.lock           Resolved backend dependencies
 │   └── .python-version   Python version for uv
 ├── mobile/
-│   ├── src/              Android interface
+│   ├── index.ts          Expo entry point
+│   ├── App.tsx           App controller and navigation
+│   ├── app.json          Expo and Android configuration
+│   ├── assets/           App icon and illustration
+│   ├── plugins/          Local Android HTTP configuration
+│   ├── src/              Screens, API contracts/services and preview storage
+│   ├── tests/            Contract, service and persistence checks
 │   ├── package.json      Frontend dependencies
-│   └── bun.lock          Resolved frontend dependencies
+│   ├── bun.lock          Resolved frontend dependencies
+│   └── README.md         Phone UI setup, modes and build limitations
 ├── experiments/
 │   ├── outputs/          model experiment results
 │   ├── pyproject.toml    Evaluation and optional training dependencies
@@ -38,15 +45,15 @@ RipeWise/
 │   └── README.md         Evaluation plan
 ├── models/               local model weights
 ├── docs/
-│   ├── PLAN.md
 │   ├── API.md
 │   ├── DATABASE.md
-│   ├── BANANA_LABELS.md
+│   ├── ASSESSMENT_LABELS.md
 │   ├── DATASETS.md
+│   ├── MODEL_TRAINING.md
 │   └── TEST_RESULTS.md
 ├── README.md
 ├── DEV.md
-├── Justfile              Root dependency setup commands
+├── Justfile              Setup, development and verification commands
 ├── .env.example         Shared configuration template
 ├── ruff.toml            Python formatting and lint rules
 ├── .prettierrc.json      Mobile formatting rules
@@ -59,11 +66,11 @@ RipeWise/
 
 Bun manages `mobile/package.json`; uv manages the separate Python projects in `backend/` and `experiments/`. Both Python environments select Python 3.12. Dependencies use `>=` minimums with mobile compatibility bounds. React is pinned to the exact version required by the selected Expo SDK.
 
-| Project     | Included dependencies                                                                                                               |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Backend     | FastAPI, Uvicorn, HTTPX, Pillow, pydantic-settings, python-multipart, LangChain, langchain-openai; pytest and Ruff in the dev group |
-| Experiments | PyTorch, Transformers, Accelerate, Pillow, HTTPX, scikit-learn, ipykernel; PEFT in the optional `training` extra                    |
-| Mobile      | Expo, Expo Camera, React, React Native; TypeScript, React types and Prettier for development                                        |
+| Project     | Included dependencies                                                                                                                                               |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend     | FastAPI, Uvicorn, HTTPX, Pillow, pydantic-settings, python-multipart, LangChain, langchain-openai; pytest and Ruff in the dev group                                 |
+| Experiments | PyTorch, Transformers, Accelerate, Pillow, HTTPX, ipykernel; PEFT in the optional `training` extra                                                                  |
+| Mobile      | Expo, Expo Camera, React Native, React Navigation, safe areas, SVG and local settings/preview storage; React Native Web for browser review; TypeScript and Prettier |
 
 SQLite is built into Python. llama.cpp is a separate executable; the backend already includes an MCP guide interface. Experiments/training and native phone inference are separate from ordinary backend/mobile setup.
 
@@ -99,14 +106,16 @@ Native Android setup and build acceptance must be qualified separately on each h
 
 The root `Justfile` coordinates commands; each project retains its own dependency manifest, environment and lockfile. Run only the setup commands needed for the current work. After `just setup-backend`, `just db-init` creates the local SQLite database (`--samples` adds mock demo history) and `just test-backend` runs the backend tests; see [database implementation](docs/DATABASE.md#implementation-locations).
 
-Setup commands use `uv sync --locked` and `bun install --frozen-lockfile`. Each project has a generated lockfile; commit it alongside its manifest. Lockfiles reproduce resolved package versions but do not guarantee application behavior or GPU compatibility. The backend HTTP entry point is `app.main:app`; `just dev-backend` serves the API. The model assistant is available through `uv run python -m app.model` from `backend/`.
+Setup commands use `uv sync --locked` and `bun install --frozen-lockfile`. Each project has a generated lockfile; commit it alongside its manifest. Lockfiles reproduce resolved package versions but do not guarantee application behavior or GPU compatibility. The mobile entry point is `mobile/index.ts`; see [phone UI setup and modes](mobile/README.md). The backend HTTP entry point is `app.main:app`; `just dev-backend` serves the API. The model assistant is available through `uv run python -m app.model` from `backend/`. See [verified integration results and limitations](docs/TEST_RESULTS.md).
+
+For the phone UI, `just mobile-web` starts the browser preview, `just mobile-android` builds the local development app and `just test-mobile` checks TypeScript and API/preview contracts. Just loads the root public environment settings before these commands. Native Android builds require the listed JDK/SDK toolchain and the standard Node-based Expo CLI; see [Android setup](mobile/README.md#run-locally).
 
 Check GPU/PyTorch compatibility in Colab before installing the experiment environment. After mobile dependency changes, run `bun --bun node_modules/expo/bin/cli install --check` inside `mobile/` to verify Expo compatibility. See the [uv project guide](https://docs.astral.sh/uv/guides/projects/) and [Expo CLI dependency checks](https://docs.expo.dev/more/expo-cli/).
 
 ## Team contribution workflow
 
 1. Start a focused branch from current `main`, using a descriptive name such as `feature/banana-upload` or `fix/image-validation`.
-2. Follow [PLAN](docs/PLAN.md), the [API contract](docs/API.md), [database design](docs/DATABASE.md) and [banana labels](docs/BANANA_LABELS.md). Update the relevant document in the same change if a shared interface changes.
+2. Follow the [API contract](docs/API.md), [database design](docs/DATABASE.md) and [assessment labels](docs/ASSESSMENT_LABELS.md). Update the relevant document in the same change if a shared interface changes.
 3. Run local checks below and any tests relevant to the change. Record actual evaluation evidence in [TEST_RESULTS](docs/TEST_RESULTS.md).
 4. Open a pull request explaining the change, validation and remaining limitations. Review the diff for secrets, datasets, model weights and generated outputs.
 5. Merge after team review and a passing **Formatting and dependencies** check. GitHub enforces this only when configured as a required branch check.
@@ -117,12 +126,13 @@ After backend/mobile setup:
 
 ```sh
 just format-check  # Python formatting/lint and mobile JS/TS/JSON
+just test-mobile   # TypeScript and API/preview contract checks
 just format        # Apply formatting and Python import fixes
 uv lock --check --project backend
 uv lock --check --project experiments
 ```
 
-Ruff covers backend, experiments, scripts and notebooks; Prettier covers mobile. `just setup-mobile` verifies its frozen lockfile. The `Checks` workflow repeats formatting, lockfile and Expo compatibility checks on pushes and pull requests. Formatting runs through Bun locally and in CI; both mobile scripts load the root ignore file.
+Ruff covers backend, experiments, scripts and notebooks; Prettier covers mobile. `just setup-mobile` verifies its frozen lockfile. The `Checks` workflow repeats formatting, lockfile, mobile TypeScript/contract tests and Expo compatibility checks on pushes and pull requests. Formatting runs through Bun locally and in CI; both mobile formatting scripts load the root ignore file. Android builds and device checks run separately.
 
 ### Dependency changes
 

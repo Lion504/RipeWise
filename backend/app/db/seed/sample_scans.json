@@ -98,9 +98,9 @@
       "produce": null,
       "ripeness": null,
       "visible_condition": null,
-      "observations": ["The image shows an apple."],
-      "selection_note": "Sample record: no banana is visible in this photo.",
-      "limitations": ["Only bananas are supported in this version."]
+      "observations": ["The image shows an orange."],
+      "selection_note": "Sample record: no supported item is visible in this photo.",
+      "limitations": ["RipeWise currently supports bananas, apples, and tomatoes."]
     }
   },
   {

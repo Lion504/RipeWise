@@ -1,0 +1,58 @@
+{
+  "expo": {
+    "name": "RipeWise",
+    "slug": "ripewise",
+    "version": "1.0.2",
+    "scheme": "ripewise",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#F5F9F3",
+    "android": {
+      "package": "fi.ripewise.mobile",
+      "versionCode": 5,
+      "permissions": ["CAMERA"],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.VIBRATE"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "monochromeImage": "./assets/adaptive-monochrome.png",
+        "backgroundColor": "#267447"
+      }
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow RipeWise to photograph a banana, apple or tomato for a visible appearance assessment.",
+          "recordAudioAndroid": false
+        }
+      ],
+      "./plugins/withLocalApi.js",
+      "./plugins/withReleaseSigning.js",
+      "./plugins/withNoForcedDark.js",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#F5F9F3",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#0A0C0B"
+          }
+        }
+      ]
+    ],
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png"
+    },
+    "icon": "./assets/icon.png"
+  }
+}

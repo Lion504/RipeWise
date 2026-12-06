@@ -1,0 +1,202 @@
+{
+  "total_queries": 12,
+  "hits_at_3": 12,
+  "hit_at_3_rate": 1.0,
+  "mrr": 1.0,
+  "rows": [
+    {
+      "id": "RAG-01",
+      "produce": "banana",
+      "stage": "unripe",
+      "hit_at_3": true,
+      "rank": 1,
+      "latency_ms": 423.1,
+      "expected": [
+        "Green banana curry",
+        "Boiled green bananas"
+      ],
+      "retrieved_top3": [
+        "Green banana curry",
+        "Boiled green bananas"
+      ]
+    },
+    {
+      "id": "RAG-02",
+      "produce": "banana",
+      "stage": "turning",
+      "hit_at_3": true,
+      "rank": 1,
+      "latency_ms": 5.8,
+      "expected": [
+        "Banana stir-fry with peanuts"
+      ],
+      "retrieved_top3": [
+        "Banana stir-fry with peanuts"
+      ]
+    },
+    {
+      "id": "RAG-03",
+      "produce": "banana",
+      "stage": "ripe",
+      "hit_at_3": true,
+      "rank": 1,
+      "latency_ms": 5.6,
+      "expected": [
+        "Banana and oat breakfast bowl",
+        "Frozen banana bites"
+      ],
+      "retrieved_top3": [
+        "Banana and oat breakfast bowl",
+        "Frozen banana bites"
+      ]
+    },
+    {
+      "id": "RAG-04",
+      "produce": "banana",
+      "stage": "overripe",
+      "hit_at_3": true,
+      "rank": 1,
+      "latency_ms": 4.1,
+      "expected": [
+        "Classic banana bread",
+        "Two-ingredient banana pancakes",
+        "Banana smoothie"
+      ],
+      "retrieved_top3": [
+        "Classic banana bread",
+        "Banana smoothie",
+        "Two-ingredient banana pancakes"
+      ]
+    },
+    {
+      "id": "RAG-05",
+      "produce": "apple",
+      "stage": "unripe",
+      "hit_at_3": true,
+      "rank": 1,
+      "latency_ms": 4.1,
+      "expected": [
+        "Green apple jelly",
+        "Sour apple chutney"
+      ],
+      "retrieved_top3": [
+        "Sour apple chutney",
+        "Green apple jelly"
+      ]
+    },
+    {
+      "id": "RAG-06",
+      "produce": "apple",
+      "stage": "turning",
+      "hit_at_3": true,
+      "rank": 1,
+      "latency_ms": 3.9,
+      "expected": [
+        "Apple pie",
+        "Baked apples"
+      ],
+      "retrieved_top3": [
+        "Apple pie",
+        "Baked apples"
+      ]
+    },
+    {
+      "id": "RAG-07",
+      "produce": "apple",
+      "stage": "ripe",
+      "hit_at_3": true,
+      "rank": 1,
+      "latency_ms": 4.8,
+      "expected": [
+        "Apple, celery and walnut salad",
+        "Apple slices with peanut butter dip"
+      ],
+      "retrieved_top3": [
+        "Apple, celery and walnut salad",
+        "Apple slices with peanut butter dip"
+      ]
+    },
+    {
+      "id": "RAG-08",
+      "produce": "apple",
+      "stage": "overripe",
+      "hit_at_3": true,
+      "rank": 1,
+      "latency_ms": 3.8,
+      "expected": [
+        "Homemade applesauce",
+        "Apple crumble",
+        "Apple muffins"
+      ],
+      "retrieved_top3": [
+        "Apple crumble",
+        "Homemade applesauce",
+        "Apple muffins"
+      ]
+    },
+    {
+      "id": "RAG-09",
+      "produce": "tomato",
+      "stage": "unripe",
+      "hit_at_3": true,
+      "rank": 1,
+      "latency_ms": 3.8,
+      "expected": [
+        "Fried green tomatoes",
+        "Quick pickled green tomatoes",
+        "Green tomato chutney"
+      ],
+      "retrieved_top3": [
+        "Fried green tomatoes",
+        "Quick pickled green tomatoes",
+        "Green tomato chutney"
+      ]
+    },
+    {
+      "id": "RAG-10",
+      "produce": "tomato",
+      "stage": "turning",
+      "hit_at_3": true,
+      "rank": 1,
+      "latency_ms": 4.1,
+      "expected": [
+        "Roasted tomato and pepper salad"
+      ],
+      "retrieved_top3": [
+        "Roasted tomato and pepper salad"
+      ]
+    },
+    {
+      "id": "RAG-11",
+      "produce": "tomato",
+      "stage": "ripe",
+      "hit_at_3": true,
+      "rank": 1,
+      "latency_ms": 4.8,
+      "expected": [
+        "Tomato bruschetta",
+        "Tomato and basil salad"
+      ],
+      "retrieved_top3": [
+        "Tomato bruschetta",
+        "Tomato and basil salad"
+      ]
+    },
+    {
+      "id": "RAG-12",
+      "produce": "tomato",
+      "stage": "overripe",
+      "hit_at_3": true,
+      "rank": 1,
+      "latency_ms": 4.1,
+      "expected": [
+        "Simple tomato sauce",
+        "Tomato soup"
+      ],
+      "retrieved_top3": [
+        "Simple tomato sauce",
+        "Tomato soup"
+      ]
+    }
+  ]
+}

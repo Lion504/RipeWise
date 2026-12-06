@@ -29,7 +29,7 @@ IMAGE_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}
 
 
 def label_for_folder(name: str) -> str | None:
-    """Map BananaImageBD folder names to our labels (docs/BANANA_LABELS.md)."""
+    """Map BananaImageBD folder names to our labels (docs/ASSESSMENT_LABELS.md)."""
     name = name.lower().replace("_", " ").replace("-", " ")
     if "semi" in name:
         return "turning"
@@ -152,7 +152,7 @@ def main() -> None:
                 "mode": settings.model_mode,
                 "model_id": settings.model_name,
                 "model_revision": args.model_revision,
-                "prompt_version": "backend/app/services/inference.py SYSTEM_PROMPT",
+                "prompt_version": "backend/app/services/inference.py SCAN_PROMPT",
                 "hardware": args.hardware,
                 "expected_fruit": "banana",
                 "expected_status": "assessed",

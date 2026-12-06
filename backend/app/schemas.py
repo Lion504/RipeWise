@@ -1,10 +1,10 @@
-"""Shared result shapes from docs/API.md and docs/BANANA_LABELS.md."""
+"""Shared result shapes from docs/API.md and docs/ASSESSMENT_LABELS.md."""
 
 from typing import Literal, get_args
 
 from pydantic import BaseModel, Field, model_validator
 
-Produce = Literal["banana"]
+Produce = Literal["banana", "apple", "tomato"]
 Status = Literal["assessed", "unclear", "unsupported"]
 Ripeness = Literal["unripe", "turning", "ripe", "overripe"]
 VisibleCondition = Literal[
@@ -13,6 +13,9 @@ VisibleCondition = Literal[
 InferenceMode = Literal["model", "mock"]
 GuideStage = Literal["unripe", "turning", "ripe", "overripe", "any"]
 GuideTopic = Literal["appearance", "storage", "uses", "defects"]
+
+# The one list of supported items: each maps to the key of its stored guide.
+PRODUCE_GUIDE_KEYS: dict[str, str] = {p: f"{p}-selection" for p in get_args(Produce)}
 
 STATUSES = frozenset(get_args(Status))
 RIPENESS_LABELS = frozenset(get_args(Ripeness))
@@ -59,7 +62,7 @@ class ScanCreate(BaseModel):
         if self.status == "assessed":
             if self.produce is None or labels == (None, None):
                 raise ValueError(
-                    "assessed requires a recognized banana and at least one label"
+                    "assessed requires a recognized item and at least one label"
                 )
             if None in labels and not any(text.strip() for text in self.limitations):
                 raise ValueError("an undetermined dimension requires a limitation")
@@ -68,7 +71,7 @@ class ScanCreate(BaseModel):
         if self.status == "unsupported" and (
             self.produce is not None or self.guide is not None
         ):
-            raise ValueError("unsupported results have no produce or guide")
+            raise ValueError("unsupported results have no item or guide")
         return self
 
 
