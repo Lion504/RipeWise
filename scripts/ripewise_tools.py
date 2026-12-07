@@ -9,7 +9,8 @@ Commands:
     model-download REPO REVISION   download the model release into MODEL_DIR and check it
     model-server                   serve the model with the four add-ons on 127.0.0.1:8090
     addons-off                     switch the add-ons off on a running model server
-    share-iphone                   model server + backend + Expo QR code for an iPhone
+    share-iphone [--tunnel]        model server + backend + Expo QR code for an iPhone;
+                                   --tunnel reaches it over the internet, not the Wi-Fi
     use-model                      create .env if needed and set MODEL_MODE=model
     lan-ip                         print the address an iPhone on the same Wi-Fi can reach
 """
@@ -44,6 +45,10 @@ ADDON_FILES = [
 ]
 MODEL_URL = "http://127.0.0.1:8090"
 BACKEND_HEALTH = "http://127.0.0.1:8000/health"
+METRO_PORT = 8081
+# cloudflared prints the address of a quick tunnel, then one line per connection it opens.
+TUNNEL_ADDRESS = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
+TUNNEL_CONNECTED = "Registered tunnel connection"
 
 
 def model_dir() -> Path:
@@ -317,20 +322,106 @@ def wait_until_up(
     sys.exit(f"It did not start within {seconds} seconds. Run {command} to see why.")
 
 
-def share_iphone() -> None:
-    ip = lan_ip()
-    if not ip:
+def port_in_use(port: int) -> bool:
+    try:
+        socket.create_connection(("localhost", port), timeout=1).close()
+        return True
+    except OSError:
+        return False
+
+
+def wait_for_name(address: str, seconds: int = 30) -> None:
+    """Wait until the tunnel's DNS name exists, so the iPhone's first request finds it.
+
+    Asks Cloudflare's DNS over HTTPS, which leaves the computer's own DNS cache alone.
+    Gives up quietly: the name may still appear a little later.
+    """
+    host = address.removeprefix("https://")
+    request = urllib.request.Request(
+        f"https://cloudflare-dns.com/dns-query?name={host}&type=A",
+        headers={"Accept": "application/dns-json", "User-Agent": "ripewise-tools"},
+    )
+    for _ in range(seconds):
+        try:
+            with urllib.request.urlopen(
+                request, context=ssl_context(), timeout=5
+            ) as response:
+                if json.load(response).get("Answer"):
+                    return
+        except (OSError, ValueError, http.client.HTTPException):
+            pass
+        time.sleep(1)
+
+
+def start_tunnel(cloudflared: str, port: int) -> tuple[subprocess.Popen, str]:
+    """Open a Cloudflare quick tunnel to a local port; return it with its public address.
+
+    A quick tunnel needs no Cloudflare account and gets a new random address each time.
+    Returns once cloudflared reports a connection; its DNS name can take a few seconds
+    more (wait_for_name).
+    """
+    process = spawn(
+        # http2 (TCP): campus and guest networks often block cloudflared's default, QUIC (UDP).
+        [
+            cloudflared,
+            "tunnel",
+            "--no-autoupdate",
+            "--protocol",
+            "http2",
+            "--url",
+            f"http://localhost:{port}",
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    found: list[str] = []
+    connected = threading.Event()
+
+    def read_log() -> None:
+        # Keep reading after the tunnel is up, or cloudflared blocks on a full pipe.
+        for line in process.stderr:
+            if not found and (match := TUNNEL_ADDRESS.search(line)):
+                found.append(match.group())
+            if found and TUNNEL_CONNECTED in line:
+                connected.set()
+
+    threading.Thread(target=read_log, daemon=True).start()
+    deadline = time.monotonic() + 60
+    while not connected.wait(0.5):
+        if process.poll() is not None or time.monotonic() > deadline:
+            stop(process)
+            sys.exit(
+                f"The tunnel to port {port} did not start. Check the internet connection, "
+                f"or run cloudflared tunnel --protocol http2 --url http://localhost:{port} to see why."
+            )
+    return process, found[0]
+
+
+def share_iphone(tunnel: bool = False) -> None:
+    ip = None if tunnel else lan_ip()
+    if not tunnel and not ip:
         sys.exit(
             "No network address found: join a Wi-Fi network first, or set LAN_IP in .env."
         )
     just = require("just", "Install just as shown in docs/IPHONE.md.")
     bun = require("bun", "Install bun as shown in docs/IPHONE.md.")
+    cloudflared = (
+        require("cloudflared", "Install cloudflared as shown in docs/IPHONE.md.")
+        if tunnel
+        else None
+    )
     use_model = os.environ.get("MODEL_MODE", "mock") == "model"
     if use_model:
         require_model()
     for url, name in ((BACKEND_HEALTH, "8000"), (f"{MODEL_URL}/health", "8090")):
         if healthy(url):
             sys.exit(f"Something already answers on port {name}: stop it first.")
+    if tunnel and port_in_use(METRO_PORT):
+        # Expo would move to another port, and the tunnel would point at the wrong one.
+        sys.exit(f"Something already uses port {METRO_PORT}: stop it first.")
     subprocess.run(
         [just, "db-init"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL
     )  # a new checkout has no tables
@@ -341,24 +432,45 @@ def share_iphone() -> None:
             processes.append(model)
         backend = spawn([just, "dev-backend"], quiet=True, cwd=ROOT)
         processes.append(backend)
-        print(f"Waiting for the backend at http://{ip}:8000 ...", flush=True)
+        where = "" if tunnel else f" at http://{ip}:8000"
+        print(f"Waiting for the backend{where} ...", flush=True)
         wait_until_up(backend, BACKEND_HEALTH, 90, "just dev-backend")
         if model:
             print("Waiting for the model to load ...", flush=True)
             wait_until_up(model, f"{MODEL_URL}/health", 180, "just model-server")
-        print(
-            "Tester: install Expo Go, join the same Wi-Fi as this computer, and scan the QR code below."
-        )
-        print("On an iPhone, scan it with the Camera app.", flush=True)
-        env = dict(
-            os.environ,
-            EXPO_PUBLIC_API_URL=f"http://{ip}:8000",
-            EXPO_PUBLIC_DEFAULT_MODE="api",
+        env = dict(os.environ, EXPO_PUBLIC_DEFAULT_MODE="api")
+        command = [bun, "run", "start", "--go"]
+        if tunnel:
+            print("Opening two tunnels through Cloudflare ...", flush=True)
+            backend_tunnel, backend_address = start_tunnel(cloudflared, 8000)
+            processes.append(backend_tunnel)
+            expo_tunnel, expo_address = start_tunnel(cloudflared, METRO_PORT)
+            processes.append(expo_tunnel)
+            wait_for_name(backend_address)
+            wait_for_name(expo_address)
+            env["EXPO_PUBLIC_API_URL"] = backend_address
+            # Expo puts this address in the QR code in place of the computer's own.
+            env["EXPO_PACKAGER_PROXY_URL"] = expo_address
+            command += ["--port", str(METRO_PORT)]
+            print(f"Backend address for the app's Settings: {backend_address}")
+            print(
+                "Anyone who has these addresses can reach the app and the backend "
+                "until you stop this command."
+            )
+            print(
+                "Tester: install Expo Go and scan the QR code below. "
+                "The iPhone can be on any network."
+            )
+        else:
+            env["EXPO_PUBLIC_API_URL"] = f"http://{ip}:8000"
             # The QR code's address: the same one as the backend, also on computers
             # with more than one network (Wi-Fi and Ethernet).
-            REACT_NATIVE_PACKAGER_HOSTNAME=ip,
-        )
-        expo = spawn([bun, "run", "start", "--go"], cwd=ROOT / "mobile", env=env)
+            env["REACT_NATIVE_PACKAGER_HOSTNAME"] = ip
+            print(
+                "Tester: install Expo Go, join the same Wi-Fi as this computer, and scan the QR code below."
+            )
+        print("On an iPhone, scan it with the Camera app.", flush=True)
+        expo = spawn(command, cwd=ROOT / "mobile", env=env)
         processes.append(expo)
         # Ctrl-C either reaches Expo as a key (it exits; the poll sees it) or reaches
         # this script as a signal (exit_on_signal, then stop() in finally). Poll,
@@ -403,8 +515,8 @@ def main(args: list[str]) -> None:
         model_server()
     elif command == "addons-off":
         addons_off()
-    elif command == "share-iphone":
-        share_iphone()
+    elif command == "share-iphone" and args[1:] in ([], ["--tunnel"]):
+        share_iphone(tunnel=args[1:] == ["--tunnel"])
     elif command == "use-model":
         use_model()
     elif command == "lan-ip":
