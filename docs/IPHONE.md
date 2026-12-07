@@ -2,7 +2,7 @@
 
 RipeWise has no iPhone app in the App Store. You run it from your own computer (Mac, Windows or Linux) and open it on your iPhone with Expo Go. The computer runs the model; the iPhone takes the photo and shows the result. It takes about 20 minutes the first time, mostly installing tools and the model download.
 
-You need a computer and an iPhone on the same Wi-Fi.
+You need a computer and an iPhone on the same Wi-Fi. On a Wi-Fi that keeps devices apart (eduroam, most campus, office and guest networks), see [On a campus or guest Wi-Fi](#on-a-campus-or-guest-wi-fi).
 
 ## 1. On the iPhone
 
@@ -116,13 +116,35 @@ Take a photo of a banana, apple or tomato. The computer runs the model and sends
 
 Stop with Ctrl-C. The app only works while this command runs.
 
+## On a campus or guest Wi-Fi
+
+Some networks let every device reach the internet but not each other: eduroam, and most campus, office and guest Wi-Fi. The app then loads forever in Expo Go. There are two ways around it.
+
+**The iPhone's hotspot.** Turn on Personal Hotspot on the iPhone, join it from the computer, and run `just share-iphone` as above. Nothing else to install.
+
+**A tunnel.** The computer and the iPhone stay on their own networks, and the iPhone reaches the computer over the internet through [Cloudflare quick tunnels](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/). Install `cloudflared` once (no Cloudflare account is needed):
+
+- Mac: `brew install cloudflared`
+- Windows: `winget install -e --id Cloudflare.cloudflared`, then open a new PowerShell
+- Linux: follow [Cloudflare's downloads page](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)
+
+Then start with:
+
+```sh
+just share-iphone --tunnel
+```
+
+It prints a QR code as before. Each run gets two new random `trycloudflare.com` addresses, one for the app and one for the backend. Anyone who has an address can reach the app and the backend until you stop the command, so do not post them. Photos you scan travel through Cloudflare to your computer. The tunnel mode has not been tested on Windows or Linux yet.
+
 ## If it does not work
 
 | You see | Do this |
 | --- | --- |
 | "You need to be signed in to Expo Go and Expo CLI" | Run `just expo-login`, then tap Try Again |
 | "these accounts need to match" | Sign in to the same account on both, then restart `just share-iphone` |
-| The app loads forever | Check the iPhone and the computer are on the same Wi-Fi, and that the firewall allows ports 8000 and 8081 (see above) |
+| The app loads forever | Check the iPhone and the computer are on the same Wi-Fi, and that the firewall allows ports 8000 and 8081 (see above). On eduroam or another campus or guest Wi-Fi, see [On a campus or guest Wi-Fi](#on-a-campus-or-guest-wi-fi) |
+| With `--tunnel`, the app opens but a scan cannot reach the server | The app kept an older server address. Open Settings in the app and enter the "Backend address" the command printed |
+| "Something already uses port 8081" | Another Expo is still running: stop it, then run the command again |
 | The address after "Waiting for the backend at" is not your Wi-Fi address (for example with a VPN on) | Add `LAN_IP=` and the computer's Wi-Fi address to `.env`, then run `just share-iphone` again |
 | "llama-server was not found" | Install llama.cpp as shown for your system, then open a new terminal |
 | "The assessment model is unavailable" | Run `just model-download` again (it only fetches what is missing or damaged), then stop and run `just share-iphone` again |

@@ -28,8 +28,9 @@ mobile-start *args:
     cd mobile && bun run start {{args}}
 
 # Share the app with an iPhone on the same Wi-Fi: starts the model and backend, then shows an Expo Go QR code.
-share-iphone:
-    {{tools}} share-iphone
+# `just share-iphone --tunnel` goes over the internet, for a Wi-Fi that keeps devices apart.
+share-iphone *args:
+    {{tools}} share-iphone {{args}}
 
 # Create .env from .env.example if needed and switch it to the real model (MODEL_MODE=model).
 use-model:

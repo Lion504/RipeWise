@@ -248,7 +248,11 @@ export type ApiOptions = {
   nativeFile?: (uri: string) => Blob | Promise<Blob>;
 };
 async function nativePhotoFile(uri: string): Promise<Blob> {
-  const { File } = await import("expo-file-system");
+  // require, not import(): in a development app import() fetches a separate bundle, and
+  // Expo reloads the whole app when its hot-reload socket is down (as it is through
+  // `just share-iphone --tunnel`), so the scan never started.
+  const { File } =
+    require("expo-file-system") as typeof import("expo-file-system");
   const file = new File(uri);
   if (!file.exists)
     throw new AppError(
